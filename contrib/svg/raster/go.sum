@@ -2,6 +2,12 @@ github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c h1:km8GpoQut05eY3GiY
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c/go.mod h1:cNQ3dwVJtS5Hmnjxy6AgTPd0Inb3pW05ftPSX7NZO7Q=
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqdkI8FSpFyZDtCVBc2VmejdNrm5rRQ=
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef/go.mod h1:nXTWP6+gD5+LUJ8krVhhoeHjvHTutPxMYl5SvkcnJNE=
+github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
+github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
+github.com/ubgo/filesystem/contrib/imaging v0.1.0 h1:BBsDvD8udBdN0apYEyoOgMiT+YOzN7Eqna+AhSo/7vE=
+github.com/ubgo/filesystem/contrib/imaging v0.1.0/go.mod h1:jfAaAcfBfcpMdkcJiLnTbteYxMOI/lOIMfwn+dzAl6s=
+github.com/ubgo/filesystem/contrib/svg v0.1.0 h1:vt5Wq2D90Ma1bEks6oNv6PY0w2AO4seILopNFFkc56M=
+github.com/ubgo/filesystem/contrib/svg v0.1.0/go.mod h1:4ew9+MB4ENUajRYUoIozhrr8QhC8ltWE2O/UIUwdEUE=
 golang.org/x/image v0.46.0 h1:b1+oYj0Jbp6K5MDT4i4/eZpYlk3V8SJhhDKh6LBHAyQ=
 golang.org/x/image v0.46.0/go.mod h1:3B3W05VGVQyuXucLINLjXKrqISASfi4Xj+iCVkLMwew=
 golang.org/x/net v0.59.0 h1:5zfYln+w5XCxwrnMMJPufRgNoXEaGxl0wo5GqPXyues=
