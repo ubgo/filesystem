@@ -145,7 +145,7 @@ Migrations ([guide](../docs/records/migrations.md)):
 
 | Name | What it does |
 |---|---|
-| `Migrate(ctx)` | Applies new migrations under a cross-process lock; returns `owner/name` of each. |
+| `Migrate(ctx)` | Applies new migrations, under a cross-process lock on Postgres and MySQL (none on SQLite: run it from one process, see docs/records/migrations.md); returns `owner/name` of each. |
 | `Migrations()` | Every migration in apply order. |
 | `MigrationSQL()` | Every migration as one script, with the `fs_migrations` ledger and its inserts, so a later `Migrate` sees the script's migrations as applied. |
 | `NewDDL(engine)` with `CreateTable(Table{…})`, `CreateIndex`, `DropIndex`, `AddColumn`, `ModifyColumn`, `Raw`, then `Statements()` | A migration's statements built with `github.com/ubgo/sqlb/ddl` from typed columns (`Column(col, spelling)`, `Key(col)`), re-runnable on every engine. |

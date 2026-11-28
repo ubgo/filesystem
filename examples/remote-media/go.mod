@@ -10,7 +10,7 @@ replace (
 )
 
 require (
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/remote v0.0.0-00010101000000-000000000000
 )
 

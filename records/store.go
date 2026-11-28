@@ -102,8 +102,8 @@ const DefaultMigrationLockWait = 60 * time.Second
 
 // WithMigrationLockWait sets how long Migrate waits on MySQL for another
 // instance's migration lock (whole seconds; 0 fails at once if the lock is
-// held). Postgres waits for its advisory lock without a bound; SQLite has
-// one writer and needs no lock.
+// held). Postgres waits for its advisory lock without a bound; SQLite takes
+// no cross-process lock (see Migrate).
 func WithMigrationLockWait(d time.Duration) Option {
 	return func(s *Store) error {
 		if d < 0 {

@@ -15,7 +15,7 @@ replace (
 )
 
 require (
-	github.com/ubgo/filesystem/contrib/imaging v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/imaging v0.1.1
 	github.com/ubgo/filesystem/contrib/imaging/avif v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/imaging/icc v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/imaging/webp v0.0.0-00010101000000-000000000000
@@ -26,7 +26,7 @@ require (
 	github.com/gen2brain/avif v0.6.0 // indirect
 	github.com/gen2brain/webp v0.6.4 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000 // indirect
+	github.com/ubgo/filesystem v0.1.0 // indirect
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 )
