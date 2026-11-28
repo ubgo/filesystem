@@ -35,7 +35,7 @@ func TestScriptPerEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The script carries the ledger, so a later Migrate sees its migrations as applied.
-	if !strings.Contains(out.String(), "-- notes 0002_notes_author") || !strings.Contains(out.String(), "INSERT INTO fs_migrations") {
+	if !strings.Contains(out.String(), "-- notes 0002_notes_author") || !strings.Contains(out.String(), "INSERT INTO \"fs_sqlb_migrations\"") {
 		t.Fatalf("script:\n%s", out.String())
 	}
 	db, err := openSQLite(filepath.Join(t.TempDir(), "x.db"))

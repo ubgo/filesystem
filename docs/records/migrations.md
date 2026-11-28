@@ -1,6 +1,6 @@
 # Migrations
 
-The records module creates and evolves its own tables, and every plugin with a table ships its migrations alongside. This page covers running them at start-up (`Migrate`), rendering them as a script for review or an external tool (`MigrationSQL`), the cross-process lock that lets several instances start together on Postgres and MySQL, the ledger that refuses an edited migration, and how a plugin of yours writes portable migrations with `TypesFor` and `records.DDL`. Read it before your first production deploy, and before you write a plugin with a table.
+The records module creates and evolves its own tables, and every plugin with a table ships its migrations alongside. This page covers running them at start-up (`Migrate`), rendering them as a script for review or an external tool (`MigrationSQL`), the cross-process lock that lets several instances start together on every engine, the ledger that refuses an edited migration, upgrading a database set up by `records` `v0.1.2` or earlier, and how a plugin of yours writes portable migrations with `TypesFor` and `records.DDL`. Read it before your first production deploy, and before you write a plugin with a table.
 
 ## Before you start
 
@@ -9,7 +9,7 @@ The records module creates and evolves its own tables, and every plugin with a t
 
 ## Step 1 — Migrate on start
 
-`Migrate(ctx)` applies every migration that is not yet in the `fs_migrations` ledger, in order (the core's, then each plugin's in installation order), and returns the ones it applied as `owner/name`.
+`Migrate(ctx)` applies every migration that is not yet in the ledger (`fs_sqlb_migrations`, the ledger of [`github.com/ubgo/sqlb/contrib/migrate`](https://github.com/ubgo/sqlb/tree/main/contrib/migrate)), in order (the core's, then each plugin's in installation order), and returns the ones it applied as `owner/name`.
 
 <!-- ds:block id=newstore-2dna975c -->
 **newStore** · [`examples/records-migrations/main.go:111-121`](../../examples/records-migrations/main.go#L111-L121)
@@ -43,10 +43,10 @@ Check: the first start prints `first start applied: [records/0001_files_and_atta
 
 What `Migrate` does, step by step:
 
-1. Takes a dedicated connection and, on Postgres and MySQL, a cross-process lock on it, so instances starting together apply each migration once (see step 3; SQLite has no such lock).
-2. Creates the ledger `fs_migrations (owner, name, checksum, applied_at)` if needed and reads it.
-3. For each migration already in the ledger, compares the SHA-256 of its statements with the stored checksum. A difference stops `Migrate` with `invalid_argument` (step 4).
-4. Applies each new migration and records it. On SQLite and Postgres, a migration's statements and its ledger row commit in one transaction, so a crash never leaves it half applied. MySQL commits DDL implicitly, so there each statement runs on its own and the ledger row is written last; the statements are written to be re-runnable for that reason (`records.DDL`: `CREATE … IF NOT EXISTS`, inline indexes, and a catalogue check before an added MySQL column or index).
+1. Takes a dedicated connection and a cross-process lock on it (see step 3), so instances starting together apply each migration once.
+2. If the database still has the ledger of `records` `v0.1.2` or earlier (`fs_migrations`), carries its rows over (see [Upgrading from v0.1.2 or earlier](#upgrading-from-v012-or-earlier)); a database that never had it skips this.
+3. Creates the ledger `fs_sqlb_migrations (owner, name, checksum, applied_at)` if needed and reads it. For each migration already in the ledger, compares the checksum of its statements with the stored one. A difference stops `Migrate` with `invalid_argument` (step 4).
+4. Applies each new migration and records it. On SQLite and Postgres, a migration's statements and its ledger row commit in one transaction, so a crash never leaves it half applied. MySQL commits DDL implicitly, so there a failure part-way leaves the change without its row; the statements are written to be re-runnable for that reason (`records.DDL`: `CREATE … IF NOT EXISTS`, inline indexes, and a catalogue check before an added MySQL column or index), and the next `Migrate` runs the migration again.
 
 ## The tables the core creates
 
@@ -54,15 +54,17 @@ What `Migrate` does, step by step:
 |---|---|---|
 | `fs_files` | `id`, `scope`, `disk`, `storage_key`, `filename`, `content_type`, `size`, `sha256`, `visibility`, `metadata` (JSON text), `created_at`, `deleted_at` (null while live), `uploaded_by`, `status` (`ready`, `processing`, `failed`; migration `0003_files_status`), `status_detail` | `(scope, created_at, id)` for listings, `(scope, sha256)` for duplicate lookups, `(scope, status)` for listing one processing status (migration `0003_files_status`) |
 | `fs_attachments` | `id`, `scope`, `file_id`, `owner_type`, `owner_id`, `role`, `position`, `created_at` | unique `(scope, owner_type, owner_id, role, file_id)`, `(file_id)` |
-| `fs_migrations` | `owner`, `name`, `checksum`, `applied_at` | primary key `(owner, name)` |
+| `fs_sqlb_migrations` | `owner`, `name`, `checksum`, `applied_at` (RFC 3339 text, UTC) | primary key `(owner, name)` |
+| `fs_sqlb_migrations_lock` | SQLite only: one row while a `Migrate` runs | primary key `id` |
+| `fs_migrations` | Only in a database set up by `records` `v0.1.2` or earlier: that release's ledger, read once by `Migrate` and then unused | primary key `(owner, name)` |
 
 Every statement names the tables unqualified, so they live wherever the Store's connection points: put them in a Postgres schema of your own with `search_path=storage` (that schema alone) in the pgx DSN, a MySQL database per connection, or a SQLite file per Store. That is also how two Stores share one server. The Postgres and MySQL test suites run every test this way, each in a schema or database of its own.
 
 There are no foreign keys between them or to your tables: the Store keeps them consistent, and your owner rows live in tables it never reads. The SQLite script, from `go run ./records-migrations sql`:
 
 ```sql
--- fs_migrations (the ledger Migrate reads)
-CREATE TABLE IF NOT EXISTS "fs_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TIMESTAMP NOT NULL, PRIMARY KEY ("owner", "name"));
+-- fs_sqlb_migrations (the ledger Migrate reads)
+CREATE TABLE IF NOT EXISTS "fs_sqlb_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TEXT NOT NULL, PRIMARY KEY ("owner", "name"));
 
 -- records 0001_files_and_attachments
 CREATE TABLE IF NOT EXISTS "fs_files" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "disk" TEXT NOT NULL, "storage_key" TEXT NOT NULL, "filename" TEXT NOT NULL, "content_type" TEXT NOT NULL, "size" INTEGER NOT NULL, "sha256" TEXT NOT NULL, "visibility" TEXT NOT NULL, "metadata" TEXT NOT NULL, "created_at" TIMESTAMP NOT NULL, "deleted_at" TIMESTAMP, PRIMARY KEY ("id"));
@@ -71,32 +73,32 @@ CREATE INDEX IF NOT EXISTS "fs_files_scope_sha256" ON "fs_files" ("scope", "sha2
 CREATE TABLE IF NOT EXISTS "fs_attachments" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "file_id" TEXT NOT NULL, "owner_type" TEXT NOT NULL, "owner_id" TEXT NOT NULL, "role" TEXT NOT NULL, "position" INTEGER NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
 CREATE UNIQUE INDEX IF NOT EXISTS "fs_attachments_owner" ON "fs_attachments" ("scope", "owner_type", "owner_id", "role", "file_id");
 CREATE INDEX IF NOT EXISTS "fs_attachments_file" ON "fs_attachments" ("file_id");
-INSERT INTO fs_migrations (owner, name, checksum, applied_at) VALUES ('records', '0001_files_and_attachments', '9b05c159cf93d091de55e546575858878c817cb01e18fbac4f39b186b34c5aa9', CURRENT_TIMESTAMP) ON CONFLICT (owner, name) DO NOTHING;
+INSERT INTO "fs_sqlb_migrations" ("owner", "name", "checksum", "applied_at") VALUES ('records', '0001_files_and_attachments', 'de1458f2dbe99f5344237a60b654de726868122f20d8633b89793373bf28dff0', '2026-11-28T15:24:24.84929Z');
 
 -- records 0002_files_uploaded_by
 ALTER TABLE "fs_files" ADD COLUMN "uploaded_by" TEXT NOT NULL DEFAULT '';
-INSERT INTO fs_migrations (owner, name, checksum, applied_at) VALUES ('records', '0002_files_uploaded_by', 'd8b47bc5d946ab9ec47b516a984a9744ba7d0db5a5c9b10db0de300c1101037b', CURRENT_TIMESTAMP) ON CONFLICT (owner, name) DO NOTHING;
+INSERT INTO "fs_sqlb_migrations" ("owner", "name", "checksum", "applied_at") VALUES ('records', '0002_files_uploaded_by', '33603704ffd923c2b34c4f87c9def905762b70ce67ab1e79178bf0892fc5f751', '2026-11-28T15:24:24.84929Z');
 
 -- records 0003_files_status
 ALTER TABLE "fs_files" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'ready';
 ALTER TABLE "fs_files" ADD COLUMN "status_detail" TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS "fs_files_scope_status" ON "fs_files" ("scope", "status");
-INSERT INTO fs_migrations (owner, name, checksum, applied_at) VALUES ('records', '0003_files_status', '5f66e178b335a533d7fd81c9cf0e251aba8b3e61d130b507c65b8baa91205363', CURRENT_TIMESTAMP) ON CONFLICT (owner, name) DO NOTHING;
+INSERT INTO "fs_sqlb_migrations" ("owner", "name", "checksum", "applied_at") VALUES ('records', '0003_files_status', '6e3fea7f3882a034905f010e6e7cf6278f745951d1e634e65bd95f256495d225', '2026-11-28T15:24:24.84929Z');
 
 -- notes 0001_notes
-CREATE TABLE IF NOT EXISTS app_file_notes (file_id TEXT NOT NULL PRIMARY KEY, body TEXT NOT NULL);
-INSERT INTO fs_migrations (owner, name, checksum, applied_at) VALUES ('notes', '0001_notes', 'f41633b8d417c0055516fa5d1ebeaa8f2b9ffc876cb6f06fd2c49658af06091b', CURRENT_TIMESTAMP) ON CONFLICT (owner, name) DO NOTHING;
+CREATE TABLE IF NOT EXISTS "app_file_notes" ("file_id" TEXT NOT NULL, "body" TEXT NOT NULL, PRIMARY KEY ("file_id"));
+INSERT INTO "fs_sqlb_migrations" ("owner", "name", "checksum", "applied_at") VALUES ('notes', '0001_notes', '6ab6fbf982dac434be849a6ea17857e8483d9dd9bf29b2f070eda40df59058f0', '2026-11-28T15:24:24.84929Z');
 
 -- notes 0002_notes_author
-ALTER TABLE app_file_notes ADD COLUMN author TEXT NOT NULL DEFAULT '';
-INSERT INTO fs_migrations (owner, name, checksum, applied_at) VALUES ('notes', '0002_notes_author', '1612536f407195d96056cad347af80baa0e534e9edf97c8b2600db8fe3707f06', CURRENT_TIMESTAMP) ON CONFLICT (owner, name) DO NOTHING;
+ALTER TABLE "app_file_notes" ADD COLUMN "author" TEXT NOT NULL DEFAULT '';
+INSERT INTO "fs_sqlb_migrations" ("owner", "name", "checksum", "applied_at") VALUES ('notes', '0002_notes_author', 'eefba697f7cd12b9cb81000eaac1e860d9fb9289a8897e27215599c5efee4fad', '2026-11-28T15:24:24.84929Z');
 ```
 
 On MySQL the indexes are declared inside `CREATE TABLE` (MySQL has no `CREATE INDEX IF NOT EXISTS`), an index added later runs only when `information_schema` lacks it, and every table ends with ``ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin` ``, so keys and names compare byte for byte: with MySQL's default collation `a.png` would equal `A.png`. Identifiers are quoted on every engine, since the statements are built by `sqlb/ddl`.
 
 ## Step 2 — Render the script instead
 
-`MigrationSQL()` returns every migration as one script, each preceded by `-- owner name` and followed by the insert that records it in the `fs_migrations` ledger, which the script creates first, without touching the database. Use it to review a release's schema change, or to hand the change to an external migration tool when your deploy process requires one.
+`MigrationSQL()` returns every migration as one script, each preceded by `-- owner name` and followed by the insert that records it in the `fs_sqlb_migrations` ledger, which the script creates first, without touching the database. Use it to review a release's schema change, or to hand the change to an external migration tool when your deploy process requires one.
 
 <!-- ds:block id=script-54jkpwk3 -->
 **script** · [`examples/records-migrations/main.go:134-136`](../../examples/records-migrations/main.go#L134-L136)
@@ -108,7 +110,7 @@ func script(s *records.Store) (string, error) {
 ```
 <!-- /ds:block hash=9307cd -->
 
-The script records each migration in the ledger exactly as `Migrate` does (owner, name and the checksum of its statements), so after applying it with another tool a later `Migrate` sees those migrations as applied and does nothing for them; you can switch between the two from one release to the next. The ledger inserts skip a migration already recorded (`ON CONFLICT DO NOTHING`, `INSERT IGNORE` on MySQL), but not every statement is re-runnable (SQLite has no `ADD COLUMN IF NOT EXISTS`), so apply a script once, to a database `Migrate` has not set up. On MySQL, run it on one connection: the column additions use a session variable and a prepared statement.
+The script records each migration in the ledger with the statements sqlb's ledger itself runs (`Ledger.TableScript` and `Ledger.RecordStatement`: owner, name, the checksum of its statements, and the Store's clock when the script was rendered as `applied_at`, the same instant for every migration), so after applying it with another tool a later `Migrate` sees those migrations as applied and does nothing for them; you can switch between the two from one release to the next. The script reads no database and renders every migration, and neither its statements nor its inserts are re-runnable (SQLite has no `ADD COLUMN IF NOT EXISTS`, and the inserts fail on a migration already recorded), so apply a script once, to a database `Migrate` has not set up. A database that `Migrate` or an earlier script already set up moves forward with `Migrate`, which runs only what is missing; that includes one set up with the `fs_migrations` script of `v0.1.2` or earlier. On MySQL, run it on one connection: the column additions use a session variable and a prepared statement.
 
 ## Step 3 — Several instances at once
 
@@ -116,19 +118,19 @@ The script records each migration in the ledger exactly as `Migrate` does (owner
 
 | Engine | Lock | Waiting |
 |---|---|---|
-| Postgres | `pg_advisory_lock` on a fixed key, per database | waits without a bound until the other instance finishes |
-| MySQL | `GET_LOCK` on a name that includes a hash of the database name, so two apps on one server do not block each other | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable: records: another process holds the migration lock` |
-| SQLite | none | none |
+| Postgres | `pg_advisory_lock` on a fixed key, per database (the key `v0.1.2` and earlier took, so an instance still on such a release and one on this release never migrate at once) | waits without a bound until the other instance finishes; the server releases the lock if the holder's connection drops |
+| MySQL | `GET_LOCK` on a name that includes a hash of the database name, so two apps on one server do not block each other (the name `v0.1.2` and earlier took) | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable` |
+| SQLite | a row in `fs_sqlb_migrations_lock`, and every migration transaction begins `IMMEDIATE`, so a second process waits at the start instead of failing part-way | at most `WithMigrationLockWait`, then `unavailable`. A row left by a process that crashed mid-migration is taken over after 15 minutes (`migrate.DefaultStaleAfter`); delete it by hand to go on sooner |
 
-A stuck migration on MySQL therefore fails the next deploy instead of hanging it. A negative wait makes `records.New` fail with `invalid_argument`.
+A stuck migration on MySQL or SQLite therefore fails the next deploy instead of hanging it. A negative wait makes `records.New` fail with `invalid_argument`.
 
-SQLite has no cross-process lock here. Two processes running `Migrate` on one file at the same moment can both start the same migration, and the later one fails, for example with `duplicate column name` or `database is locked`. Its transaction rolls back, so nothing is half applied, and the next `Migrate` finds the migration recorded and applies nothing. Run `Migrate` from one process (a start-up step before the others), or call it again when it fails. The ledger is the module's own for now; it moves onto `github.com/ubgo/sqlb/contrib/migrate`, whose SQLite lock removes this, once that ledger can take over an existing `fs_migrations` history (see the comment on `records.Migration`).
+On SQLite, two processes migrating one fresh file at the same moment both succeed and apply each migration once (the module's tests run that 200 times in a row). Open the file with a busy timeout (`_pragma=busy_timeout(5000)`). One case is left: when the DSN also sets `journal_mode(WAL)`, the first connection a process opens to a file another connection is switching to WAL is refused at once (`database is locked`), whatever the busy timeout, because SQLite needs every other connection out of the way to change the journal mode. `Migrate` then fails before running anything, and the next `Migrate` succeeds. Switch the file to WAL once, before several processes start (`PRAGMA journal_mode=WAL` from a set-up step, or the first process alone), and the case does not arise: on a file already in WAL the pragma changes nothing.
 
 ## Step 4 — Never edit a migration that ran
 
-A migration's `Name` identifies it for ever; its checksum is the SHA-256 of its statements. Changing the statements of a migration that already ran makes the next `Migrate` stop with `invalid_argument` rather than skip it (the database would not match the code) or re-run it (it might not be re-runnable). Ship a change as a new migration instead.
+A migration's `Name` identifies it for ever; the ledger keeps a SHA-256 checksum of its statements (`migrate.Checksum`; `Migration.Checksum` is the one `v0.1.2` and earlier recorded). Changing the statements of a migration that already ran makes the next `Migrate` stop with `invalid_argument` rather than skip it (the database would not match the code) or re-run it (it might not be re-runnable). Ship a change as a new migration instead.
 
-Check: the demo builds a second Store whose `notes/0001_notes` statement was edited and prints `edited migration: invalid_argument: … records: migration notes/0001_notes changed after it was applied`.
+Check: the demo builds a second Store whose `notes/0001_notes` statement was edited and prints `edited migration: invalid_argument: … records: migrate: a migration changed after it was applied: notes/0001_notes`.
 
 ## Step 5 — Migrations for your own plugin
 
@@ -300,7 +302,7 @@ What it covers and what it does not:
 | | |
 |---|---|
 | Queries | Every statement the Store and its plugins run (`Exec`, `One`, `Each`, `Build`) names the mapped tables. |
-| Migrations | `Migrate`, `Migrations` and `MigrationSQL` create the mapped tables and indexes, and the ledger is the mapped `fs_migrations`. Their checksums are those of the mapped statements, so the default Store and a prefixed one keep separate ledgers in one database. |
+| Migrations | `Migrate`, `Migrations` and `MigrationSQL` create the mapped tables and indexes, and the ledger is the mapped `fs_sqlb_migrations` (and the SQLite lock table the mapped `fs_sqlb_migrations_lock`; an earlier ledger is looked for under the mapped `fs_migrations`). Their checksums are those of the mapped statements, so the default Store and a prefixed one keep separate ledgers in one database. |
 | Your SQL | Name the tables with `store.TableName(records.TableNameFiles)`; the typed columns (`records.FileID`) carry the default names, so a query you render yourself with them names `fs_files`. Run it through `store.Exec`, `One` or `Each`, which map it. |
 | Checks | `Migrate` refuses (`invalid_argument`) a mapping that gives two names one table, or a name that is not an identifier of letters, digits and `_` of at most 63 bytes (Postgres cuts longer names silently). `WithTablePrefix` takes `[a-z_][a-z0-9_]*`, at most 32 bytes. |
 | ORMs | `contrib/ent`: the mixins take the same mapping in `Names` (`fsent.FileMixin{Names: names}`; [ent](../integrations/ent.md#step-1--declare-the-schemas)). `contrib/gorm`: open GORM with `NamingStrategy: fsgorm.NewNamer(nil, names)` ([GORM](../integrations/gorm.md#step-1--open-gorm-on-the-stores-database)). `contrib/sqlc`: generate from `sqlc.FSWith(names)` ([sqlc](../integrations/sqlc.md#step-1--lay-out-the-files)). |
@@ -310,13 +312,26 @@ The module's tests render every migration under `WithTablePrefix("app_")` too (`
 
 Try it: [`examples/integrations-orm`](../../examples/integrations-orm) runs this section in `prefix.go` ([`openPrefixedStore`](ds:block?id=openprefixedstore-g4t8w2nc), [`prefixedReaders`](ds:block?id=prefixedreaders-u6m3x9kd)): `go run ./integrations-orm` from `examples/`, then look for `prefix: the Store writes app_fs_files`.
 
+## Upgrading from v0.1.2 or earlier
+
+`records` `v0.1.2` and earlier kept their own ledger, `fs_migrations`, and took no lock on SQLite. From `v0.1.3` the ledger is sqlb's (`fs_sqlb_migrations`). Nothing is needed to upgrade: the first `Migrate` of the new release carries the old ledger over, under the migration lock:
+
+1. It reads every row of `fs_migrations` and checks each one against the migration of the same owner and name with the checksum that ledger used (`Migration.Checksum`). One that differs stops `Migrate` with `invalid_argument` before anything is recorded or run. A row for a migration the Store no longer has (a plugin you removed) is left alone, as before.
+2. It records each of those migrations in `fs_sqlb_migrations` as applied, without running it, at the time `fs_migrations` says it ran (`migrate.Ledger.Adopt`), core and plugin migrations alike.
+3. It applies whatever is still missing, as on any start.
+
+Carrying over is repeatable: a first `Migrate` that stopped part-way (both tables exist, the new one lacks rows) finishes on the next one, and several instances upgrading at once carry over and apply each migration once. On Postgres and MySQL an instance still on `v0.1.2` takes the same lock, so a rolling deploy cannot interleave the two ledgers. `fs_migrations` is read and never written or dropped. Once no instance of `v0.1.2` or earlier is left, drop it by hand if you like (`DROP TABLE fs_migrations`, under your table names). Do not roll back to `v0.1.2` after a migration that release does not know has run: it reads only `fs_migrations` and would try to run again what the new ledger already applied.
+
+The module's tests (`records/upgrade_test.go`) build that earlier state with `v0.1.2`'s own code, kept in the test: by applying the script `v0.1.2`'s `MigrationSQL` rendered, byte for byte, and by doing what its `Migrate` did with known times. They check that nothing runs again and every time is kept, also under a table prefix, after an upgrade stopped half-way, and with several instances upgrading at once.
+
 ## What can go wrong
 
-- `invalid_argument: records: migration owner/name changed after it was applied`: someone edited a shipped migration. Restore its statements and add a new migration.
-- `unavailable: records: another process holds the migration lock` (MySQL): another instance is migrating, or crashed while holding the lock on a connection that is still open. Raise `WithMigrationLockWait` or find the stuck process.
+- `invalid_argument: records: migrate: a migration changed after it was applied: owner/name`: someone edited a shipped migration. Restore its statements and add a new migration. With `(in fs_migrations)` at the end, the edit is found while carrying over the `v0.1.2` ledger: nothing was carried over or run.
+- `unavailable: records: another process holds the migration lock` (MySQL, SQLite): another instance is migrating, or crashed while holding the lock (on MySQL on a connection that is still open; on SQLite the row in `fs_sqlb_migrations_lock`). Raise `WithMigrationLockWait` or find the stuck process.
 - A deploy hangs at start-up on Postgres: another instance holds the advisory lock. Look for it in `pg_locks`.
-- `records: migration owner/name: …` wrapping a database error: a statement failed. On MySQL earlier statements of the same migration may already be applied; fix the cause and run `Migrate` again, since the statements are re-runnable.
-- `duplicate column name` on SQLite: the script was applied outside `Migrate`, then `Migrate` ran.
+- `records: migrate: owner/name: …` wrapping a database error: a statement failed. On MySQL earlier statements of the same migration may already be applied; fix the cause and run `Migrate` again, since the statements are re-runnable.
+- `duplicate column name` on SQLite: the script was applied outside `Migrate` to a database `Migrate` had already set up, or twice.
+- `database is locked` on SQLite before anything ran: see the WAL case in step 3.
 - `invalid_argument: records: table names "fs_a" and "fs_b" both map to "x"` or `… not an identifier`: the `WithTableNames` function is not injective or returns a name the engines cannot take. Nothing was created.
 
 ## Next

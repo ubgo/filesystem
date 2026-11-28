@@ -112,7 +112,7 @@ func openStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*rec
 ```
 <!-- /ds:block hash=df0664 -->
 
-`records.WithOwnerTypes(ownerUser)` is the list of things a file may be attached to. Attaching to any other type, such as a typo like `"usr"`, is an error instead of an attachment to nothing. `Migrate` creates the tables and records each migration in `fs_migrations`; running it again does nothing. Migrating at start-up suits one process; [production](production.md) moves it into the deploy.
+`records.WithOwnerTypes(ownerUser)` is the list of things a file may be attached to. Attaching to any other type, such as a typo like `"usr"`, is an error instead of an attachment to nothing. `Migrate` creates the tables and records each migration in its ledger, `fs_sqlb_migrations`; running it again does nothing. Migrating at start-up suits one process; [production](production.md) moves it into the deploy.
 
 ## Step 5 — Wire it together
 

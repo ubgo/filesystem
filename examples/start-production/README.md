@@ -69,8 +69,8 @@ go run ./start-production migrate-sql
 ```
 
 ```text
--- fs_migrations (the ledger Migrate reads)
-CREATE TABLE IF NOT EXISTS "fs_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TIMESTAMP NOT NULL, PRIMARY KEY ("owner", "name"));
+-- fs_sqlb_migrations (the ledger Migrate reads)
+CREATE TABLE IF NOT EXISTS "fs_sqlb_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TEXT NOT NULL, PRIMARY KEY ("owner", "name"));
 ```
 
 The scheduled clean-up, for cron or a Kubernetes CronJob:

@@ -127,7 +127,7 @@ Rules the functions follow:
 - **Mirror:** a mirror that failed after the primary succeeded (the object exists on the primary only; retrying converges).
 - **scan:** clamd unreachable, an unexpected reply or an error reply; any scanner error without a code of its own.
 - **upload:** `FromURL` network failures, remote 5xx answers and a remote 429 (too many requests).
-- **records:** another process holding the MySQL migration lock past `WithMigrationLockWait`; quota's counter row racing on first insert.
+- **records:** another process holding the MySQL or SQLite migration lock past `WithMigrationLockWait`; quota's counter row racing on first insert.
 
 ### conflict
 
