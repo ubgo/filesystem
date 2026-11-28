@@ -7,8 +7,8 @@ go 1.26.0
 
 require (
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/contrib/pdf v0.1.0
-	github.com/ubgo/filesystem/records v0.1.0
+	github.com/ubgo/filesystem/contrib/pdf v0.1.1
+	github.com/ubgo/filesystem/records v0.1.1
 )
 
 require (
@@ -23,7 +23,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6 // indirect
+	github.com/ubgo/sqlb v0.1.3 // indirect
 	golang.org/x/crypto v0.37.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect

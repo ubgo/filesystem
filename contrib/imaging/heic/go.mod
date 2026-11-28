@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/gen2brain/heic v0.7.2
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/contrib/imaging v0.1.0
+	github.com/ubgo/filesystem/contrib/imaging v0.1.1
 )
 
 require (
