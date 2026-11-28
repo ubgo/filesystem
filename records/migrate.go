@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -459,19 +460,24 @@ func (s *Store) Migrate(ctx context.Context) ([]string, error) {
 	if err := lock.Lock(ctx, conn); err != nil {
 		return nil, migrationError(err)
 	}
-	defer func() { _ = lock.Unlock(context.WithoutCancel(ctx), conn) }()
+	defer func() {
+		// A session lock that could not be released must not go back to
+		// the pool with its connection, where it would stay held: the
+		// connection is discarded instead, and the server releases the
+		// lock when the session ends. Migrate's own result stands.
+		if err := lock.Unlock(context.WithoutCancel(ctx), conn); err != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+	}()
 	l, err := s.ledger(nil)
 	if err != nil {
 		return nil, err
 	}
-	earlier, err := s.readEarlierLedger(ctx, conn, ms)
-	if err != nil {
+	if err := s.carryOver(ms, func(read migrate.PrepareRan) error {
+		_, err := l.AdoptPrepared(ctx, conn, read, lms...)
+		return err
+	}); err != nil {
 		return nil, err
-	}
-	if len(earlier) > 0 {
-		if _, err := l.Adopt(ctx, conn, earlier.ran, lms...); err != nil {
-			return nil, migrationError(err)
-		}
 	}
 	done, err := l.Apply(ctx, conn, lms...)
 	return done, migrationError(err)
@@ -481,30 +487,45 @@ func (s *Store) Migrate(ctx context.Context) ([]string, error) {
 // handling: opening a connection to a file another process is switching to
 // WAL is refused for contention, and the ledger waits that out. Each call
 // takes the lock row; earlier releases took no lock on SQLite, so there is
-// no earlier instance to keep out between them.
-//
-// The earlier ledger is read through the pool, before the ledger pins its
-// own connection: sqlb's ledger has no way to run a caller's read on the
-// connection it pins. So with journal_mode(WAL) in the DSN that read, on a
-// fresh file another process is switching to WAL at the same moment, can
-// be refused with "database is locked" before anything ran; the next
-// Migrate succeeds, and a file switched to WAL beforehand never sees it.
+// no earlier instance to keep out between them. The earlier ledger is read
+// on the connection the ledger pinned, under its lock, so that read waits
+// with it too, whatever journal mode the DSN sets.
 func (s *Store) migrateSQLite(ctx context.Context, ms []Migration, lms []migrate.Migration) ([]string, error) {
 	l, err := s.ledger(s.migrationLock())
 	if err != nil {
 		return nil, err
 	}
-	earlier, err := s.readEarlierLedger(ctx, s.db, ms)
-	if err != nil {
+	if err := s.carryOver(ms, func(read migrate.PrepareRan) error {
+		_, err := l.AdoptPreparedDB(ctx, s.db, read, lms...)
+		return err
+	}); err != nil {
 		return nil, err
-	}
-	if len(earlier) > 0 {
-		if _, err := l.AdoptDB(ctx, s.db, earlier.ran, lms...); err != nil {
-			return nil, migrationError(err)
-		}
 	}
 	done, err := l.ApplyDB(ctx, s.db, lms...)
 	return done, migrationError(err)
+}
+
+// carryOver moves a database off the earlier ledger (TableNameMigrations):
+// adopt runs one of the ledger's AdoptPrepared forms with the step it is
+// given, which the ledger calls on its own connection, under its lock, and
+// which reads the earlier ledger there. A database without it answers that
+// nothing ran (never a nil Ran, which would adopt everything). When reading
+// the earlier ledger fails, its own error is returned as readEarlierLedger
+// built it; any other error is the ledger's, coded.
+func (s *Store) carryOver(ms []Migration, adopt func(migrate.PrepareRan) error) error {
+	var readErr error
+	err := adopt(func(ctx context.Context, conn *sql.Conn) (migrate.Ran, error) {
+		earlier, err := s.readEarlierLedger(ctx, conn, ms)
+		if err != nil {
+			readErr = err
+			return nil, err
+		}
+		return earlier.ran, nil
+	})
+	if readErr != nil {
+		return readErr
+	}
+	return migrationError(err)
 }
 
 // earlierLedger is what the ledger of records v0.1.2 and earlier
@@ -519,29 +540,22 @@ func (e earlierLedger) ran(m migrate.Migration) (time.Time, bool) {
 	return at, ok
 }
 
-// querier is what reading the earlier ledger needs: a pinned connection or
-// the pool.
-type querier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // readEarlierLedger reads TableNameMigrations, if the database has it, and
 // checks each row against the migration of the same owner and name with
 // the checksum that ledger used: one that differs is CodeInvalidArgument,
 // before anything is recorded. A row for a migration the Store no longer
 // has (a plugin removed) is left alone, as the earlier ledger left it.
-func (s *Store) readEarlierLedger(ctx context.Context, q querier, ms []Migration) (earlierLedger, error) {
+func (s *Store) readEarlierLedger(ctx context.Context, conn *sql.Conn, ms []Migration) (earlierLedger, error) {
 	table := s.TableName(TableNameMigrations)
 	var exists bool
 	var err error
 	switch engineOf(s.dialect) {
 	case EnginePostgres:
-		err = q.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists)
+		err = conn.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists)
 	case EngineMySQL:
-		err = q.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?)", table).Scan(&exists)
+		err = conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?)", table).Scan(&exists)
 	default:
-		err = q.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", table).Scan(&exists)
+		err = conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", table).Scan(&exists)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("records: look for the earlier ledger %s: %w", table, err)
@@ -549,7 +563,7 @@ func (s *Store) readEarlierLedger(ctx context.Context, q querier, ms []Migration
 	if !exists {
 		return nil, nil
 	}
-	rows, err := q.QueryContext(ctx, "SELECT owner, name, checksum, applied_at FROM "+table)
+	rows, err := conn.QueryContext(ctx, "SELECT owner, name, checksum, applied_at FROM "+table)
 	if err != nil {
 		return nil, fmt.Errorf("records: read the earlier ledger %s: %w", table, err)
 	}

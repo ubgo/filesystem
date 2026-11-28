@@ -124,7 +124,7 @@ The script records each migration in the ledger with the statements sqlb's ledge
 
 A stuck migration on MySQL or SQLite therefore fails the next deploy instead of hanging it. A negative wait makes `records.New` fail with `invalid_argument`.
 
-On SQLite, two processes migrating one fresh file at the same moment both succeed and apply each migration once (the module's tests run that 200 times in a row). Open the file with a busy timeout (`_pragma=busy_timeout(5000)`). One case is left: when the DSN also sets `journal_mode(WAL)`, the first connection a process opens to a file another connection is switching to WAL is refused at once (`database is locked`), whatever the busy timeout, because SQLite needs every other connection out of the way to change the journal mode. `Migrate` then fails before running anything, and the next `Migrate` succeeds. Switch the file to WAL once, before several processes start (`PRAGMA journal_mode=WAL` from a set-up step, or the first process alone), and the case does not arise: on a file already in WAL the pragma changes nothing.
+On SQLite, two processes migrating one fresh file at the same moment both succeed and apply each migration once, whether the DSN sets only a busy timeout (`_pragma=busy_timeout(5000)`) or also `journal_mode(WAL)`: the module's tests run each 200 times in a row. Open the file with a busy timeout. `Migrate` does all its work, including reading the `v0.1.2` ledger, on the one connection the ledger opens and holds the lock on, and that connection waits out the moment another process is switching a fresh file to WAL.
 
 ## Step 4 — Never edit a migration that ran
 
@@ -331,7 +331,6 @@ The module's tests (`records/upgrade_test.go`) build that earlier state with `v0
 - A deploy hangs at start-up on Postgres: another instance holds the advisory lock. Look for it in `pg_locks`.
 - `records: migrate: owner/name: …` wrapping a database error: a statement failed. On MySQL earlier statements of the same migration may already be applied; fix the cause and run `Migrate` again, since the statements are re-runnable.
 - `duplicate column name` on SQLite: the script was applied outside `Migrate` to a database `Migrate` had already set up, or twice.
-- `database is locked` on SQLite before anything ran: see the WAL case in step 3.
 - `invalid_argument: records: table names "fs_a" and "fs_b" both map to "x"` or `… not an identifier`: the `WithTableNames` function is not injective or returns a name the engines cannot take. Nothing was created.
 
 ## Next

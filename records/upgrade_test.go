@@ -354,10 +354,12 @@ func TestUpgradeRefusesAChangedMigration(t *testing.T) {
 	if !errors.Is(err, migrate.ErrChecksumMismatch) || !strings.Contains(err.Error(), "records/0003_files_status (in fs_migrations)") {
 		t.Fatalf("error = %v", err)
 	}
+	// The earlier ledger is read under the new ledger's lock, after the
+	// ledger has created its table, so the table is there and must be empty.
 	var exists int
 	q := "SELECT COUNT(*) FROM " + records.TableNameLedger
-	if err := db.QueryRowContext(t.Context(), q).Scan(&exists); err == nil && exists != 0 {
-		t.Fatalf("%d rows carried over despite the mismatch", exists)
+	if err := db.QueryRowContext(t.Context(), q).Scan(&exists); err != nil || exists != 0 {
+		t.Fatalf("%d rows carried over despite the mismatch (%v)", exists, err)
 	}
 }
 
@@ -420,15 +422,28 @@ func TestUpgradeConcurrent(t *testing.T) {
 // TestSQLiteTwoProcessesOnAFreshFile: two processes (two *sql.DB on one
 // file) migrating a fresh SQLite file at the same moment both succeed and
 // apply each migration once. records v0.1.2 took no lock on SQLite and
-// failed this in 7 to 12 of 20 rounds. FILESYSTEM_RECORDS_RACE_ROUNDS sets
-// the number of rounds (20 by default).
-//
-// The DSN sets a busy timeout and leaves the journal mode alone. With
-// journal_mode(WAL) in the DSN as well, the first connection a process
-// opens to a file another connection is switching to WAL is refused at
-// once, before Migrate runs a statement; see the SQLite section of
-// docs/records/migrations.md.
+// failed this in 7 to 12 of 20 rounds. The DSN sets a busy timeout and
+// leaves the journal mode alone. FILESYSTEM_RECORDS_RACE_ROUNDS sets the
+// number of rounds (20 by default).
 func TestSQLiteTwoProcessesOnAFreshFile(t *testing.T) {
+	twoProcessesOnFreshFiles(t, "?_pragma=busy_timeout(5000)")
+}
+
+// TestSQLiteTwoProcessesOnAFreshWALFile: the same with journal_mode(WAL)
+// in the DSN, as the guides open SQLite. Then the first statement on a new
+// connection to a file another connection is switching to WAL is refused
+// at once, whatever the busy timeout; records v0.1.3 read its earlier
+// ledger on such a connection before the ledger took over and failed 16
+// of 40 rounds. The read now runs on the ledger's own connection, under its
+// lock.
+func TestSQLiteTwoProcessesOnAFreshWALFile(t *testing.T) {
+	twoProcessesOnFreshFiles(t, "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+}
+
+// twoProcessesOnFreshFiles runs two processes' Migrate at once on a fresh
+// file opened with pragmas, for FILESYSTEM_RECORDS_RACE_ROUNDS rounds, and
+// requires every call to succeed and each migration to be applied once.
+func twoProcessesOnFreshFiles(t *testing.T, pragmas string) {
 	onlySQLite(t)
 	rounds := 20
 	if v := os.Getenv("FILESYSTEM_RECORDS_RACE_ROUNDS"); v != "" {
@@ -439,7 +454,7 @@ func TestSQLiteTwoProcessesOnAFreshFile(t *testing.T) {
 		rounds = n
 	}
 	for round := range rounds {
-		dsn := "file:" + filepath.Join(t.TempDir(), "race.db") + "?_pragma=busy_timeout(5000)"
+		dsn := "file:" + filepath.Join(t.TempDir(), "race.db") + pragmas
 		var wg sync.WaitGroup
 		dones := make([][]string, 2)
 		errs := make([]error, 2)
