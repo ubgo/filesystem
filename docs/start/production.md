@@ -264,7 +264,7 @@ applied audit/0002_audit_subject_detail
 schema is up to date
 ```
 
-The core's migrations come first, then each plugin's in the order it was installed. `Migrate` takes a lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, waiting up to 60 seconds by default, `records.WithMigrationLockWait`; SQLite has one writer and needs none), so two deploy jobs started together apply each migration once. A migration whose statements changed after it ran stops `Migrate` with `CodeInvalidArgument` instead of skipping or re-running it.
+The core's migrations come first, then each plugin's in the order it was installed. `Migrate` takes a lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, waiting up to 60 seconds by default, `records.WithMigrationLockWait`), so two deploy jobs started together apply each migration once. SQLite gets no such lock: two processes migrating one file at the same moment can both start a migration and the later one fails without leaving anything half applied, so migrate a SQLite file from one process ([Migrations, step 3](../records/migrations.md#step-3--several-instances-at-once)). A migration whose statements changed after it ran stops `Migrate` with `CodeInvalidArgument` instead of skipping or re-running it.
 
 Teams that apply schema changes with their own tool (Atlas, Flyway, a DBA's review) print the SQL instead:
 

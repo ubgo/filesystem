@@ -1,6 +1,6 @@
 # Migrations
 
-The records module creates and evolves its own tables, and every plugin with a table ships its migrations alongside. This page covers running them at start-up (`Migrate`), rendering them as a script for review or an external tool (`MigrationSQL`), the cross-process lock that lets several instances start together, the ledger that refuses an edited migration, and how a plugin of yours writes portable migrations with `TypesFor` and `records.DDL`. Read it before your first production deploy, and before you write a plugin with a table.
+The records module creates and evolves its own tables, and every plugin with a table ships its migrations alongside. This page covers running them at start-up (`Migrate`), rendering them as a script for review or an external tool (`MigrationSQL`), the cross-process lock that lets several instances start together on Postgres and MySQL, the ledger that refuses an edited migration, and how a plugin of yours writes portable migrations with `TypesFor` and `records.DDL`. Read it before your first production deploy, and before you write a plugin with a table.
 
 ## Before you start
 
@@ -43,7 +43,7 @@ Check: the first start prints `first start applied: [records/0001_files_and_atta
 
 What `Migrate` does, step by step:
 
-1. Takes a dedicated connection and a cross-process lock on it, so instances starting together apply each migration once (see step 3).
+1. Takes a dedicated connection and, on Postgres and MySQL, a cross-process lock on it, so instances starting together apply each migration once (see step 3; SQLite has no such lock).
 2. Creates the ledger `fs_migrations (owner, name, checksum, applied_at)` if needed and reads it.
 3. For each migration already in the ledger, compares the SHA-256 of its statements with the stored checksum. A difference stops `Migrate` with `invalid_argument` (step 4).
 4. Applies each new migration and records it. On SQLite and Postgres, a migration's statements and its ledger row commit in one transaction, so a crash never leaves it half applied. MySQL commits DDL implicitly, so there each statement runs on its own and the ledger row is written last; the statements are written to be re-runnable for that reason (`records.DDL`: `CREATE … IF NOT EXISTS`, inline indexes, and a catalogue check before an added MySQL column or index).
@@ -118,9 +118,11 @@ The script records each migration in the ledger exactly as `Migrate` does (owner
 |---|---|---|
 | Postgres | `pg_advisory_lock` on a fixed key, per database | waits without a bound until the other instance finishes |
 | MySQL | `GET_LOCK` on a name that includes a hash of the database name, so two apps on one server do not block each other | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable: records: another process holds the migration lock` |
-| SQLite | none needed: one writer | none |
+| SQLite | none | none |
 
 A stuck migration on MySQL therefore fails the next deploy instead of hanging it. A negative wait makes `records.New` fail with `invalid_argument`.
+
+SQLite has no cross-process lock here. Two processes running `Migrate` on one file at the same moment can both start the same migration, and the later one fails, for example with `duplicate column name` or `database is locked`. Its transaction rolls back, so nothing is half applied, and the next `Migrate` finds the migration recorded and applies nothing. Run `Migrate` from one process (a start-up step before the others), or call it again when it fails. The ledger is the module's own for now; it moves onto `github.com/ubgo/sqlb/contrib/migrate`, whose SQLite lock removes this, once that ledger can take over an existing `fs_migrations` history (see the comment on `records.Migration`).
 
 ## Step 4 — Never edit a migration that ran
 

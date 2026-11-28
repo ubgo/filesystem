@@ -30,9 +30,13 @@ const CoreOwner = "records"
 // identifies it for ever; changing its Statements after it ran makes the
 // next Migrate fail with CodeInvalidArgument rather than skip or re-run it.
 //
-// The ledger is this package's own rather than sqlb's contrib/migrate,
-// which cannot be imported until sqlb is tagged (its go.mod requires an
-// untagged v0.1.0); ubgo/auth carries one for the same reason.
+// The ledger is this package's own rather than sqlb's contrib/migrate
+// Ledger, because that Ledger cannot yet take over a database this ledger
+// already migrated without re-running its migrations: it has no way to
+// record a migration as applied without running it (to carry over the
+// fs_migrations rows), and no way to render its own table and record
+// statement for MigrationSQL. Both are to be added to sqlb; this ledger
+// then moves onto it.
 type Migration struct {
 	Owner      string
 	Name       string
@@ -287,9 +291,13 @@ var migrationLockKey = func() int64 {
 }()
 
 // Migrate applies every migration not yet in the ledger and returns the
-// ones it applied, as "owner/name". It takes a cross-process lock
-// (Postgres advisory lock, MySQL GET_LOCK; SQLite has one writer), so
-// several instances starting together apply each migration once. A
+// ones it applied, as "owner/name". On Postgres and MySQL it takes a
+// cross-process lock (advisory lock, GET_LOCK), so several instances
+// starting together apply each migration once. SQLite gets no such lock:
+// two processes migrating one file at the same moment can both start the
+// same migration, and the later one fails (for example "duplicate column
+// name"); its transaction rolls back, nothing is half applied, and calling
+// Migrate again finds the work done. Run it from one process, or retry. A
 // migration whose statements changed after it ran stops Migrate with
 // CodeInvalidArgument.
 func (s *Store) Migrate(ctx context.Context) ([]string, error) {
