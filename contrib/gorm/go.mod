@@ -2,15 +2,10 @@ module github.com/ubgo/filesystem/contrib/gorm
 
 go 1.26.0
 
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/records => ../../records
-)
-
 require (
 	github.com/ncruces/go-sqlite3/gormlite v0.34.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/records v0.1.0
 	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
 	gorm.io/driver/mysql v1.6.0
 	gorm.io/driver/postgres v1.6.3

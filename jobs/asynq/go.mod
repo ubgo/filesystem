@@ -2,15 +2,10 @@ module github.com/ubgo/filesystem/jobs/asynq
 
 go 1.26.0
 
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/jobs/diskjobs => ../diskjobs
-)
-
 require (
 	github.com/hibiken/asynq v0.26.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/jobs/diskjobs v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/jobs/diskjobs v0.1.0
 )
 
 require (

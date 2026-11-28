@@ -2,18 +2,13 @@ module github.com/ubgo/filesystem/jobs/river
 
 go 1.26.0
 
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/jobs/diskjobs => ../diskjobs
-)
-
 require (
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/riverqueue/river v0.49.0
 	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.49.0
 	github.com/riverqueue/river/rivertype v0.49.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/jobs/diskjobs v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/jobs/diskjobs v0.1.0
 )
 
 require (

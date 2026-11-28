@@ -157,13 +157,15 @@ func writeModule(t *testing.T, dir string) {
 	}
 	text := string(mod)
 	text = strings.Replace(text, "module github.com/ubgo/filesystem/contrib/ent", "module "+checkModule, 1)
-	oldReplace := "replace (\n\tgithub.com/ubgo/filesystem => ../../\n\tgithub.com/ubgo/filesystem/records => ../../records\n)\n"
-	if !strings.Contains(text, oldReplace) {
-		t.Fatalf("go.mod has no replace block to rewrite:\n%s", text)
+	// The released go.mod has no replace directives (Go ignores them for
+	// users); the temporary module adds its own, so the generated client
+	// builds against this working tree's fsent, core and records.
+	if strings.Contains(text, "\nreplace ") {
+		t.Fatalf("go.mod has a replace directive, which a released module must not carry:\n%s", text)
 	}
-	text = strings.Replace(text, oldReplace, "require github.com/ubgo/filesystem/contrib/ent v0.0.0-00010101000000-000000000000\n\n"+
-		"replace (\n\tgithub.com/ubgo/filesystem => "+root+"\n\tgithub.com/ubgo/filesystem/records => "+filepath.Join(root, "records")+
-		"\n\tgithub.com/ubgo/filesystem/contrib/ent => "+here+"\n)\n", 1)
+	text += "\nrequire github.com/ubgo/filesystem/contrib/ent v0.0.0-00010101000000-000000000000\n\n" +
+		"replace (\n\tgithub.com/ubgo/filesystem => " + root + "\n\tgithub.com/ubgo/filesystem/records => " + filepath.Join(root, "records") +
+		"\n\tgithub.com/ubgo/filesystem/contrib/ent => " + here + "\n)\n"
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
