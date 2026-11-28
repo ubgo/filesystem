@@ -4,6 +4,28 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## v0.1.1 (2026-11-28)
+
+**[bug fix]** `v0.1.0` of `records` and of every module built on it cannot be installed: they require `github.com/ubgo/sqlb` at `v0.0.0-20260928141554-6bca77f855f6`, a commit that is no longer on any branch or tag of `ubgo/sqlb`, so `go get` from a clean module cache fails with `github.com/ubgo/sqlb@v0.0.0-20260928141554-6bca77f855f6: invalid version: unknown revision 6bca77f855f6`. The release checks passed only because the local module cache still held that version. Do not use `v0.1.0` of the modules listed below; use `v0.1.1` (`go get <module path>@latest`).
+
+These modules now require the tagged `github.com/ubgo/sqlb v0.1.3` (directly, or through a sibling at `v0.1.1`) and are released as `<module path>/v0.1.1`:
+
+- `records`
+- `adapters/sqlblob`, `jobs`, `contrib/internal/fwtest`
+- `contrib/ent`, `contrib/gorm`, `contrib/gqlgen`, `contrib/sqlc`
+- `contrib/chi`, `contrib/echo`, `contrib/fiber`, `contrib/gin`
+- `contrib/imaging`, `contrib/imaging/avif`, `contrib/imaging/heic`, `contrib/imaging/webp`, `contrib/svg/raster`
+- `contrib/pdf`, `contrib/ocr`, `contrib/office`
+- `contrib/video`, `contrib/audio`, `contrib/videoplatform`, `contrib/vision`
+
+The core and every other module stay at `v0.1.0`; they never required sqlb and install as before.
+
+No Go code changed. sqlb `v0.1.2` changed how its `ddl` builder spells the portable timestamp and date types on SQLite (`TIMESTAMP` and `DATE` instead of `TEXT`), but `records` and `adapters/sqlblob` spell every column type themselves (`records.TypesFor`, which already said `TIMESTAMP` on SQLite), so the tables they create and the checksums their migration ledger records are byte-identical to `v0.1.0`: a database created by `v0.1.0` needs no change, and `TestMigrationSQLGolden` pins it.
+
+### Release process
+
+- `task release:check` resolves and vets every released module with `GOWORK=off` and an empty module cache, and `task release:verify` installs every released module from outside the repository the same way after tagging; both are part of the release order in CONTRIBUTING.md, so a requirement that only a developer's cache can satisfy fails before a tag instead of on a user's machine.
+
 ## v0.1.0 (2026-11-28)
 
 The first version of the library, and its first tags. Every module is tagged on its own: the core as `v0.1.0`, every other module as `<module path>/v0.1.0` (for example `adapters/s3/v0.1.0`). Each module now requires its sibling modules at that released version instead of a placeholder version resolved through `replace` directives, which Go ignores outside the repository; so any module installs on its own with `go get <module path>@v0.1.0` (or `@latest`), and `go install github.com/ubgo/filesystem/cmd/fs@v0.1.0` works. Before this, every module but the core failed to install from outside with `unknown revision 000000000000`. Working on several modules at once now uses a `go.work` file (`task work`, see CONTRIBUTING.md).

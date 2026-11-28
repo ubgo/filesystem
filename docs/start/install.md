@@ -214,6 +214,7 @@ Check: `go build ./...` succeeds with `_ "modernc.org/sqlite"` (or your driver) 
 | Symptom | Fix |
 |---|---|
 | `invalid version: unknown revision 000000000000` | A module of this repository was fetched at a commit from before `v0.1.0` (`@main` or a commit hash), when each module required the others at a placeholder version. Fetch a released version: `go get <module path>@latest`. |
+| `github.com/ubgo/sqlb@v0.0.0-20260928141554-6bca77f855f6: invalid version: unknown revision 6bca77f855f6` | `records` or a module built on it was fetched at `v0.1.0`, which requires a commit of sqlb that no longer exists. Use `v0.1.1` or later: `go get <module path>@latest` (the CHANGELOG lists the modules). |
 | `module requires go >= 1.26` | `records`, `gcs`, `sftp`, `imaging` and `otel` need Go 1.26. Update Go. |
 | `filesystem: invalid_argument: disk media: no opener registered for scheme "gs"` | The DSN names a backend the `Mux` does not know. Import the adapter and `Register` its `Scheme` and `Opener`. |
 | `filesystem: invalid_argument: disk media: unknown DSN parameter "…" for scheme "…"` | A typo in the DSN, or a parameter another adapter takes. The [DSN reference](../reference/dsn.md) lists them. |

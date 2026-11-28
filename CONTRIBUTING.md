@@ -67,3 +67,14 @@ Keep a pull request to one change. Update the README, the package README, the gu
 ## Releases
 
 Every module is tagged on its own: the core `vX.Y.Z`, every other module `<module path>/vX.Y.Z` (for example `contrib/imaging/webp/v0.1.0`). A published version can never be changed, so a module is tagged only after it passes `GOWORK=off go vet ./...` and `GOWORK=off go test ./...` at the tagged commit. Modules are released in dependency order: a module is tagged after every sibling it requires, and its `go.mod` is moved to the siblings' new versions first, so `GOWORK=off` builds it the way a user does. The example modules are never tagged.
+
+A warm module cache hides a requirement that cannot be fetched any more: `v0.1.0` of `records` and every module built on it shipped requiring a commit of `github.com/ubgo/sqlb` that was no longer on any branch or tag, and every check passed because the developer's cache still held it. So every check below runs with `GOWORK=off` and an empty module cache made for the run and removed afterwards.
+
+The release order, one layer of modules at a time (a layer is the modules whose changed siblings are all tagged already):
+
+1. Move each changed module's `go.mod` to the new versions of the siblings it requires and to tagged versions of every outside module (never a pseudo-version of a commit that may leave its branch), then `GOWORK=off go mod tidy`.
+2. `task release:check`: resolves and vets every released module with `GOWORK=off` and an empty module cache. Also run `GOWORK=off go test ./...` in each changed module with an empty cache (`GOMODCACHE=$(mktemp -d)`, removed afterwards with `go clean -modcache`).
+3. Open the pull request, squash-merge it, and check that the squashed commit is on `main` (`git merge-base --is-ancestor <commit> origin/main`).
+4. Tag each changed module `<module path>/vX.Y.Z` on the squashed commit and push the tags. A module that did not change keeps its version.
+5. Wait until the proxy serves every new tag (`https://proxy.golang.org/<module>/@v/<version>.info` answers 200) before starting the next layer.
+6. After the last layer: `task release:verify` installs every released module at its latest version from outside the repository with an empty module cache (`VERSION=vX.Y.Z` checks one version for every module instead), then the CHANGELOG entry and the GitHub release.

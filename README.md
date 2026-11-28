@@ -24,7 +24,7 @@ go get github.com/ubgo/filesystem@latest            # the core: standard library
 go get github.com/ubgo/filesystem/adapters/s3@latest # any other module installs on its own
 ```
 
-> **Status:** `v0.1.0`, the first release; the API may still change before `v1`. Every module is tagged on its own (`v0.1.0` for the core, `<module path>/v0.1.0` for the others). Every library package is at 94 to 100% statement coverage ([COVERAGE.md](COVERAGE.md) lists every uncovered line and why). The S3 driver passes the conformance suite against a real SeaweedFS server, the Azure driver against Azurite, and the records module on SQLite, Postgres and MySQL, where every operation is also failed at each of its database steps in turn to prove it leaves nothing half done.
+> **Status:** `v0.1.x`, the first release; the API may still change before `v1`. Every module is tagged on its own (`vX.Y.Z` for the core, `<module path>/vX.Y.Z` for the others): the core and most modules are at `v0.1.0`, and `records` and the modules built on it at `v0.1.1`, because their `v0.1.0` cannot be installed ([CHANGELOG](CHANGELOG.md)). Install with `go get <module path>@latest`. Every library package is at 94 to 100% statement coverage ([COVERAGE.md](COVERAGE.md) lists every uncovered line and why). The S3 driver passes the conformance suite against a real SeaweedFS server, the Azure driver against Azurite, and the records module on SQLite, Postgres and MySQL, where every operation is also failed at each of its database steps in turn to prove it leaves nothing half done.
 
 ## Guides
 
