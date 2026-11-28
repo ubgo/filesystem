@@ -4,19 +4,11 @@ module github.com/ubgo/filesystem/contrib/gin
 
 go 1.26.0
 
-// Development inside this repository builds against the working tree. A
-// consumer's build ignores replace directives in dependencies.
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/contrib/internal/fwtest => ../internal/fwtest
-	github.com/ubgo/filesystem/records => ../../records
-)
-
 require (
 	github.com/gin-gonic/gin v1.12.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/internal/fwtest v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.0
+	github.com/ubgo/filesystem/records v0.1.0
 )
 
 require (

@@ -50,6 +50,12 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/tinylib/msgp v1.6.4 h1:mOwYbyYDLPj35mkA2BjjYejgJk9BuHxDdvRnb6v2ZcQ=
 github.com/tinylib/msgp v1.6.4/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
+github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
+github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
+github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.0 h1:69LZ5gaWNqCv8GZsOqvLplGG6GCGgJTPONoBpAf97AM=
+github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.0/go.mod h1:EPHPrZXVbDj9R34Ac8bXl/OSa6kV9Ja0rff0ReNTr8w=
+github.com/ubgo/filesystem/records v0.1.0 h1:0HVf7tzTQYUkH+x7qQpaqXqmrDyTJFBbE6RuGsPoRoM=
+github.com/ubgo/filesystem/records v0.1.0/go.mod h1:Oj+gycpLloZEKL7sKsG/mivyUIKjMsNLIx2jU5nwopE=
 github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6 h1:nB5RccvCHGr0jz0myhc+q/yN48iSRnv5RTsZXK5jrUo=
 github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 github.com/valyala/bytebufferpool v1.0.0 h1:GqA5TC/0021Y/b9FG4Oi9Mr3q7XYx6KllzawFIhcdPw=
