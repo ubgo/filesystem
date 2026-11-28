@@ -19,7 +19,12 @@ link, _ := disk.SignedURL(ctx, "avatars/u1.png", filesystem.PresignOptions{Metho
 
 Switching from local disk in development to S3, R2 or SeaweedFS in production is a DSN change. Nothing else in the application moves. `mux.OpenManager(ctx, "STORAGE_", os.LookupEnv)` builds every disk from the environment (`STORAGE_DISKS=media,backups`, `STORAGE_MEDIA_DSN=…`, `STORAGE_DEFAULT_DISK=media`), and its errors name the variable, never the DSN, which usually holds credentials.
 
-> **Status:** pre-release. The API may still change. Every library package is at 94 to 100% statement coverage ([COVERAGE.md](COVERAGE.md) lists every uncovered line and why). The S3 driver passes the conformance suite against a real SeaweedFS server, the Azure driver against Azurite, and the records module on SQLite, Postgres and MySQL, where every operation is also failed at each of its database steps in turn to prove it leaves nothing half done.
+```sh
+go get github.com/ubgo/filesystem@latest            # the core: standard library only
+go get github.com/ubgo/filesystem/adapters/s3@latest # any other module installs on its own
+```
+
+> **Status:** `v0.1.0`, the first release; the API may still change before `v1`. Every module is tagged on its own (`v0.1.0` for the core, `<module path>/v0.1.0` for the others). Every library package is at 94 to 100% statement coverage ([COVERAGE.md](COVERAGE.md) lists every uncovered line and why). The S3 driver passes the conformance suite against a real SeaweedFS server, the Azure driver against Azurite, and the records module on SQLite, Postgres and MySQL, where every operation is also failed at each of its database steps in turn to prove it leaves nothing half done.
 
 ## Guides
 

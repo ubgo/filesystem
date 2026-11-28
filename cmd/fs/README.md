@@ -2,14 +2,13 @@
 
 `github.com/ubgo/filesystem/cmd/fs` is a command-line tool for any disk the library opens: list, inspect, read, write, copy across backends, delete, sign URLs and check a disk. It is its own module, so the core never depends on the cloud SDKs it uses. The guide with full sessions is [docs/integrations/cli.md](../../docs/integrations/cli.md); this page is the reference.
 
-## Build
+## Install
 
 ```sh
-cd cmd/fs
-go build -o fs .
+go install github.com/ubgo/filesystem/cmd/fs@latest
 ```
 
-The module's `go.mod` replaces `github.com/ubgo/filesystem` and the `s3`, `gcs`, `azure` and `sftp` adapters with the working tree, so it builds from a clone; `go install …@latest` refuses modules with `replace` directives.
+From a clone: `cd cmd/fs && go build -o fs .`. The module requires the core and the adapters it registers at released versions; inside the repository a `go.work` (`task work`) builds it against the working tree instead.
 
 ## Usage
 

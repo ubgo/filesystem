@@ -5,7 +5,7 @@ You will have the modules you need in your Go module, a first disk writing to a 
 ## Before you start
 
 - Go 1.25 or later for the core module, `adapters/s3`, `adapters/azure`, `contrib/tus` and the `fs` command. `records`, `adapters/gcs`, `adapters/sftp`, `contrib/imaging` and `contrib/otel` need Go 1.26.
-- The library is pre-release, so the API can still change; your `go.sum` pins the version you tested.
+- The library is at `v0.x`, so the API can still change between minor versions; your `go.mod` pins the version you tested.
 - Nothing else. The core module depends on the standard library only, so the first steps need no account, no server and no Docker.
 
 ## Step 1 — Add the core module
@@ -27,16 +27,15 @@ The core module holds everything that needs only the standard library: the `Disk
 | Image resizing, variants, dimensions, stripping EXIF and GPS | `github.com/ubgo/filesystem/contrib/imaging` |
 | OpenTelemetry traces and metrics | `github.com/ubgo/filesystem/contrib/otel` |
 | Resumable uploads (tus) | `github.com/ubgo/filesystem/contrib/tus` |
-| The `fs` command-line tool | clone the repository, then `cd cmd/fs && go install .` (see [the CLI page](../integrations/cli.md)) |
+| The `fs` command-line tool | `go install github.com/ubgo/filesystem/cmd/fs@latest` (see [the CLI page](../integrations/cli.md)) |
 
-Always list the core module in the same `go get` as any other module of this repository, all at `@latest`. Each module's own `go.mod` points at the core through a placeholder version that only resolves inside the repository; naming the core alongside it lets Go pick a real commit instead. `go get github.com/ubgo/filesystem/records` on its own, in a module that does not have the core yet, fails with:
+Every module is versioned on its own: the core's tags are `vX.Y.Z`, every other module's are `<module path>/vX.Y.Z` (for example `adapters/s3/v0.1.0`). Each module requires the sibling modules it uses at a released version, so any one of them installs alone and brings the core with it:
 
-```text
-go: github.com/ubgo/filesystem/records imports
-	github.com/ubgo/filesystem: github.com/ubgo/filesystem@v0.0.0-00010101000000-000000000000: invalid version: unknown revision 000000000000
+```sh
+go get github.com/ubgo/filesystem/records@latest
 ```
 
-Check: `go list -m all | grep ubgo` shows `github.com/ubgo/filesystem` at a resolved version.
+Check: `go list -m all | grep ubgo` shows `github.com/ubgo/filesystem` and every module you added at a `v0.x.y` version.
 
 ## Step 2 — A first disk on a local directory
 
@@ -214,12 +213,11 @@ Check: `go build ./...` succeeds with `_ "modernc.org/sqlite"` (or your driver) 
 
 | Symptom | Fix |
 |---|---|
-| `invalid version: unknown revision 000000000000` | A module of this repository was fetched without the core. List `github.com/ubgo/filesystem@latest` in the same `go get`. |
+| `invalid version: unknown revision 000000000000` | A module of this repository was fetched at a commit from before `v0.1.0` (`@main` or a commit hash), when each module required the others at a placeholder version. Fetch a released version: `go get <module path>@latest`. |
 | `module requires go >= 1.26` | `records`, `gcs`, `sftp`, `imaging` and `otel` need Go 1.26. Update Go. |
 | `filesystem: invalid_argument: disk media: no opener registered for scheme "gs"` | The DSN names a backend the `Mux` does not know. Import the adapter and `Register` its `Scheme` and `Opener`. |
 | `filesystem: invalid_argument: disk media: unknown DSN parameter "…" for scheme "…"` | A typo in the DSN, or a parameter another adapter takes. The [DSN reference](../reference/dsn.md) lists them. |
 | `check disk media: write: … permission: operation error S3: PutObject, https response error StatusCode: 403 …` | Wrong credentials, or a bucket that does not exist (SeaweedFS answers 403 for a missing bucket; AWS answers `NoSuchBucket`), or a missing `endpoint` for a non-AWS provider. The SDK's own error is at the end of the message. |
-| `go install github.com/ubgo/filesystem/cmd/fs@latest` fails with `The go.mod file for the module providing named packages contains one or more replace directives` | `go install …@version` refuses modules with `replace` directives, which every module but the core has. Build from a clone instead. |
 | `sql: unknown driver "sqlite"` | The driver is not imported. Add `_ "modernc.org/sqlite"` to `main`. |
 
 ## Next

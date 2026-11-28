@@ -1,5 +1,15 @@
 # Contributing to filesystem
 
+## Working on several modules at once
+
+The repository holds many modules (the core, each adapter, each contrib module, records, jobs, the `fs` command and the examples). A released module requires its sibling modules at a released version, never through a `replace` directive, because Go ignores `replace` in a dependency and a user could not install it. To build and test every module against the working tree instead, use a Go workspace:
+
+```sh
+task work   # the same as: go work init (once), then go work use -r .
+```
+
+`go.work` and `go.work.sum` are ignored by git and never committed. Run `task work` again after adding a module. Every `task` that builds or tests runs it first. To check a module the way a user builds it, against the published versions of its siblings, turn the workspace off: `cd adapters/s3 && GOWORK=off go test ./...`. The example modules under `examples/` are not released and keep their `replace` directives, so they always build against the working tree.
+
 ## The gate
 
 ```sh
@@ -25,7 +35,7 @@ task test:clamav    # the scan package against a real clamd
 
 **Storage code is held to a security bar.** Every key is cleaned and checked for traversal in the `Disk` before a driver sees it, signed URLs always expire, upload size and type limits are enforced on the server from the bytes rather than the client's claim, an error a client sees never names a disk or a storage key (`fshttp.ClientMessage`), and no feature ships without the test that would catch its absence.
 
-**The core module depends only on the standard library.** `deps_test.go` fails otherwise. A package that needs a third-party module (a cloud SDK, an image codec, a SQL driver) is its own module with a `replace` directive back to the root, added to the Taskfile's `MODULES` list. The `records` module depends only on the core and `github.com/ubgo/sqlb`, and its own guard fails otherwise.
+**The core module depends only on the standard library.** `deps_test.go` fails otherwise. A package that needs a third-party module (a cloud SDK, an image codec, a SQL driver) is its own module that requires the core (and any sibling it uses) at a released version, with no `replace` directive, added to the Taskfile's `MODULES` list. The `records` module depends only on the core and `github.com/ubgo/sqlb`, and its own guard fails otherwise.
 
 **Capabilities are authoritative.** A driver declares what it can do in `Capabilities()`; `NewDisk` refuses a driver that declares an interface it does not implement, the `Disk` calls an optional method only when its bit is true, and the conformance suite (`filesystemtest`) exercises every declared capability. A driver that cannot do something leaves the bit off rather than faking it.
 
@@ -53,3 +63,7 @@ Open an issue before starting a new driver, plugin or module so the scope is agr
 ## Pull requests
 
 Keep a pull request to one change. Update the README, the package README, the guide page and CHANGELOG.md for anything a user can see; tag a security fix **[security]** and a breaking change **[breaking]**.
+
+## Releases
+
+Every module is tagged on its own: the core `vX.Y.Z`, every other module `<module path>/vX.Y.Z` (for example `contrib/imaging/webp/v0.1.0`). A published version can never be changed, so a module is tagged only after it passes `GOWORK=off go vet ./...` and `GOWORK=off go test ./...` at the tagged commit. Modules are released in dependency order: a module is tagged after every sibling it requires, and its `go.mod` is moved to the siblings' new versions first, so `GOWORK=off` builds it the way a user does. The example modules are never tagged.

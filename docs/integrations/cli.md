@@ -6,14 +6,15 @@ Use it to inspect a bucket during an incident, to copy a few files between local
 
 ## Install
 
-`fs` is its own module, `github.com/ubgo/filesystem/cmd/fs`, so the core never depends on the cloud SDKs it uses. The library is pre-release and that module's `go.mod` points at the working tree with `replace` directives, which `go install …@latest` refuses, so build it from a clone:
+`fs` is its own module, `github.com/ubgo/filesystem/cmd/fs`, so the core never depends on the cloud SDKs it uses. Install it like any Go program:
 
 ```sh
-cd cmd/fs
-go build -o fs .
+go install github.com/ubgo/filesystem/cmd/fs@latest
 ```
 
-Check: `./fs` prints the usage and exits 2.
+Or build it from a clone with `cd cmd/fs && go build -o fs .`.
+
+Check: `fs` prints the usage and exits 2.
 
 ## Locations
 
