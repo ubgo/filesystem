@@ -15,7 +15,7 @@ require (
 	github.com/johannesboyne/gofakes3 v1.2.0
 	github.com/ncruces/go-sqlite3/gormlite v0.34.0
 	github.com/pkg/sftp v1.13.11
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/adapters/azure v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/adapters/gcs v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/adapters/s3 v0.0.0-00010101000000-000000000000
@@ -24,9 +24,9 @@ require (
 	github.com/ubgo/filesystem/contrib/otel v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/tus v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/jobs v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/jobs/diskjobs v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
-	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
+	github.com/ubgo/filesystem/jobs/diskjobs v0.1.0
+	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/sqlb v0.1.3
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/sdk/metric v1.47.0
@@ -136,7 +136,7 @@ require (
 	github.com/ubgo/filesystem/contrib/ent v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/gorm v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/keynorm v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/notify v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/notify v0.1.0
 	github.com/ubgo/filesystem/contrib/notify/eventgrid v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/notify/pubsub v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/notify/sqs v0.0.0-00010101000000-000000000000

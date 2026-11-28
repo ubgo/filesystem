@@ -14,10 +14,10 @@ tool github.com/99designs/gqlgen
 
 require (
 	github.com/99designs/gqlgen v0.17.94
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/gqlgen v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
-	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
+	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/sqlb v0.1.3
 	github.com/vektah/gqlparser/v2 v2.5.36
 	modernc.org/sqlite v1.60.1
 )

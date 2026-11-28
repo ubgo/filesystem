@@ -99,6 +99,49 @@ tasks:
       - ds scan
       - ds refresh
 
+  # The two release checks build as a new user does: GOWORK=off (no
+  # go.work, so siblings come from their published tags) and an empty
+  # module cache created for the run and removed at exit, so a version
+  # that only a developer's cache still holds (a commit that left every
+  # branch, a tag not pushed yet) fails here. v0.1.0 of records and the
+  # modules built on it shipped requiring such a commit of sqlb because
+  # every check ran against a warm cache. `go clean -modcache` empties
+  # the cache first because Go writes it read-only.
+  release:check:
+    desc: 'Before tagging - resolve and vet every released module with GOWORK=off and an empty module cache, at the commit to be tagged'
+    cmds:
+      - |
+        cache=$(mktemp -d "${TMPDIR:-/tmp}/filesystem-release-check.XXXXXX")
+        trap 'GOMODCACHE="$cache" go clean -modcache; rm -rf "$cache"' EXIT
+        failed=""
+        for m in {{.MODULES}}; do
+          case "$m" in examples*) continue ;; esac
+          echo "== $m"
+          (cd "$m" && GOWORK=off GOMODCACHE="$cache" testlock go vet ./...) || failed="$failed $m"
+        done
+        if [ -n "$failed" ]; then echo "release:check failed for:$failed"; exit 1; fi
+
+  release:verify:
+    desc: 'After tagging - go get every released module at VERSION (default latest) from outside the repository with an empty module cache and no replace: task release:verify [VERSION=v0.1.1]'
+    vars:
+      VERSION: '{{.VERSION | default "latest"}}'
+    cmds:
+      - |
+        dir=$(mktemp -d "${TMPDIR:-/tmp}/filesystem-release-verify.XXXXXX")
+        trap 'GOMODCACHE="$dir/cache" go clean -modcache; rm -rf "$dir"' EXIT
+        failed=""
+        for m in {{.MODULES}}; do
+          case "$m" in examples*) continue ;; esac
+          if [ "$m" = . ]; then p=github.com/ubgo/filesystem; else p=github.com/ubgo/filesystem/$m; fi
+          rm -rf "$dir/mod" && mkdir -p "$dir/mod"
+          if (cd "$dir/mod" && go mod init example.com/verify >/dev/null 2>&1 && GOWORK=off GOMODCACHE="$dir/cache" go get "$p@{{.VERSION}}" >"$dir/out" 2>&1); then
+            echo "ok   $p@{{.VERSION}}"
+          else
+            echo "FAIL $p@{{.VERSION}}"; sed 's/^/     /' "$dir/out"; failed="$failed $m"
+          fi
+        done
+        if [ -n "$failed" ]; then echo "release:verify failed for:$failed"; exit 1; fi
+
   cover:
     desc: Statement coverage per package of every module; the profiles land in .cover/
     deps: [work]

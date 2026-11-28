@@ -11,15 +11,15 @@ require (
 	github.com/gofiber/fiber/v3 v3.5.0
 	github.com/johannesboyne/gofakes3 v1.2.0
 	github.com/labstack/echo/v4 v4.15.4
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/adapters/s3 v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/chi v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/echo v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/fiber v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/gin v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/tus v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
-	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
+	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/sqlb v0.1.3
 	modernc.org/sqlite v1.60.1
 )
 
