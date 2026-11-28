@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	cloud.google.com/go/pubsub/v2 v2.6.2
-	github.com/ubgo/filesystem/contrib/notify v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/notify v0.1.0
 	google.golang.org/api v0.287.1
 	google.golang.org/grpc v1.82.1
 )
@@ -44,5 +44,3 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260630182238-925bb5da69e7 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
-
-replace github.com/ubgo/filesystem/contrib/notify => ../

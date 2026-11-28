@@ -4,3 +4,5 @@ github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.4 h1:y9uLOtXb8CfbTj5U
 github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.4/go.mod h1:UlWwCwwvDD13ozdWfBVtaGn+RJl4GWJUyMnpIpo1Fpc=
 github.com/aws/smithy-go v1.28.1 h1:R/nXH00c8qcfCzQVELtRw+eLQWtzv+VAIEFJ1/xxXlQ=
 github.com/aws/smithy-go v1.28.1/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
+github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
+github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
