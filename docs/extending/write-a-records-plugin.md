@@ -28,7 +28,7 @@ Every hook runs inside the operation's transaction, and its error rolls the whol
 
 ## Step 1 — Name and table
 
-The name is the plugin's identity in the migration ledger (`fs_migrations.owner`) and in errors:
+The name is the plugin's identity in the migration ledger (`fs_sqlb_migrations.owner`) and in errors:
 
 <!-- ds:block id=plugin-name-2xqe7aq8 -->
 **Plugin.Name** · [`examples/extending-records-plugin/main.go:97`](../../examples/extending-records-plugin/main.go#L97-L97)
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS "fs_legal_holds" ("scope" TEXT NOT NULL, "file_id" TE
 CREATE TABLE IF NOT EXISTS `fs_legal_holds` (`scope` VARCHAR(191) NOT NULL, `file_id` VARCHAR(191) NOT NULL, `reason` VARCHAR(255) NOT NULL, `held_by` VARCHAR(191) NOT NULL, `held_at` DATETIME(6) NOT NULL, PRIMARY KEY (`scope`, `file_id`)) ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin`
 ```
 
-Every migration is `Owner` (your plugin's name; the Store refuses another), a permanent `Name`, and its `Statements`. The ledger stores a checksum of the statements: editing a migration after it ran makes the next `Migrate` fail with `invalid_argument` (`records: migration legalhold/0001_legal_holds changed after it was applied`) rather than silently skip or re-run it. A schema change is a new migration; `records.NewDDL(engine).AddColumn(table, column)` renders an idempotent `ADD COLUMN` for each engine from your typed columns. See [Migrations](../records/migrations.md).
+Every migration is `Owner` (your plugin's name; the Store refuses another), a permanent `Name`, and its `Statements`. The ledger stores a checksum of the statements: editing a migration after it ran makes the next `Migrate` fail with `invalid_argument` (`records: migrate: a migration changed after it was applied: legalhold/0001_legal_holds`) rather than silently skip or re-run it. A schema change is a new migration; `records.NewDDL(engine).AddColumn(table, column)` renders an idempotent `ADD COLUMN` for each engine from your typed columns. See [Migrations](../records/migrations.md).
 
 Check: `go run ./extending-records-plugin` prints the migrations it applied, the core's first:
 

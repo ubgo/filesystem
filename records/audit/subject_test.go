@@ -69,7 +69,7 @@ func TestUpgradeAddsSubjectDetail(t *testing.T) {
 	for _, col := range []string{audit.ColSubject, audit.ColDetail} {
 		testdb.Exec(t, e.db, "ALTER TABLE "+audit.TableNameAudit+" DROP COLUMN "+col)
 	}
-	testdb.Exec(t, e.db, "DELETE FROM "+records.TableNameMigrations+" WHERE name = '0002_audit_subject_detail'")
+	testdb.Exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0002_audit_subject_detail'")
 	done, err := e.store.Migrate(ctx)
 	if err != nil || strings.Join(done, ",") != "audit/0002_audit_subject_detail" {
 		t.Fatalf("upgrade = %v, %v", done, err)

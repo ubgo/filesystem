@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/ddl"
 )
 
@@ -29,21 +29,25 @@ const CoreOwner = "records"
 // Migration is one named schema change owned by the core or a plugin. Name
 // identifies it for ever; changing its Statements after it ran makes the
 // next Migrate fail with CodeInvalidArgument rather than skip or re-run it.
+// A migration needs at least one statement, and an owner names each of its
+// migrations once.
 //
-// The ledger is this package's own rather than sqlb's contrib/migrate
-// Ledger, because that Ledger cannot yet take over a database this ledger
-// already migrated without re-running its migrations: it has no way to
-// record a migration as applied without running it (to carry over the
-// fs_migrations rows), and no way to render its own table and record
-// statement for MigrationSQL. Both are to be added to sqlb; this ledger
-// then moves onto it.
+// Migrate records migrations in the ledger of github.com/ubgo/sqlb's
+// contrib/migrate (the table TableNameLedger), each statement running in
+// the migration's transaction where the engine allows.
 type Migration struct {
 	Owner      string
 	Name       string
 	Statements []string
 }
 
-// Checksum identifies the migration's statements.
+// Checksum is the checksum the ledger of records v0.1.2 and earlier
+// (TableNameMigrations) recorded for the migration: SHA-256 over each
+// statement followed by a NUL byte. Migrate checks it against that ledger's
+// rows when it carries them over, so a migration edited after it ran is
+// refused there too. The ledger Migrate writes now records sqlb's checksum
+// of the same statements (migrate.Checksum), which also covers how each
+// statement runs.
 func (m Migration) Checksum() string {
 	h := sha256.New()
 	for _, st := range m.Statements {
@@ -208,10 +212,9 @@ func (s *Store) renamed(ms []Migration) ([]Migration, error) {
 	if s.names == nil {
 		return ms, nil
 	}
-	all, err := ledgerDDL(engineOf(s.dialect))
-	if err != nil {
-		return nil, err
-	}
+	// The ledger, its SQLite lock and the earlier ledger Migrate reads are
+	// mapped too, so they are checked with everything else.
+	all := []string{TableNameLedger, TableNameMigrationLock, TableNameMigrations}
 	for _, m := range ms {
 		all = append(all, m.Statements...)
 	}
@@ -229,51 +232,107 @@ func (s *Store) renamed(ms []Migration) ([]Migration, error) {
 	return out, nil
 }
 
+// ledgerMigrations is ms as the ledger's migrations: each statement runs in
+// the migration's transaction, where the engine has transactional DDL, and
+// commits with the row recording it. MySQL commits DDL implicitly, so there
+// a failure part-way leaves the change without its row; every statement
+// DDL builds can run again (see DDL), which is what makes the next Migrate
+// safe.
+func ledgerMigrations(ms []Migration) []migrate.Migration {
+	out := make([]migrate.Migration, len(ms))
+	for i, m := range ms {
+		script := make(ddl.Script, len(m.Statements))
+		for j, st := range m.Statements {
+			script[j] = ddl.Statement{SQL: st, Transactional: true}
+		}
+		out[i] = migrate.Migration{Owner: m.Owner, Name: m.Name, Script: script}
+	}
+	return out
+}
+
+// ledger is the Store's migration ledger, under its table names, held by
+// lock (nil: the caller holds the lock itself).
+func (s *Store) ledger(lock migrate.Locker) (migrate.Ledger, error) {
+	l, err := migrate.NewLedger(s.dialect, s.TableName(TableNameLedger), lock)
+	if err != nil {
+		return migrate.Ledger{}, migrationError(err)
+	}
+	return l, nil
+}
+
 // MigrationSQL renders every migration as one SQL script, for review or for
-// applying with an external tool. The script creates the fs_migrations
-// ledger first and records each migration in it after its statements,
-// exactly as Migrate does, so a later Migrate sees the script's
-// migrations as applied instead of running them again. The ledger inserts
-// skip a migration already recorded, but a migration's own statements are
-// not all repeatable (SQLite has no ADD COLUMN IF NOT EXISTS): apply the
-// script once, to a database Migrate has not set up.
+// applying with an external tool. The script creates the ledger table
+// (TableNameLedger) first and records each migration in it after its
+// statements, with the statements sqlb's ledger itself runs, so a later
+// Migrate sees the script's migrations as applied instead of running them
+// again. Every migration is recorded at one instant, the Store's clock when
+// the script is rendered, so the text is the same for a fixed clock.
+//
+// It reads no database, so it renders every migration: apply it once, to a
+// database Migrate has not set up. A database Migrate already set up, by
+// this release or by one that kept the earlier ledger (TableNameMigrations),
+// moves forward with Migrate, which runs only what is missing.
 func (s *Store) MigrationSQL() (string, error) {
-	engine := engineOf(s.dialect)
 	ms, err := s.Migrations()
-	ledger, lerr := s.ledgerDDL()
-	if err = errors.Join(err, lerr); err != nil {
+	if err != nil {
 		return "", err
 	}
+	at := s.clock()
+	l, err := s.ledger(nil)
+	if err != nil {
+		return "", err
+	}
+	l = l.WithClock(func() time.Time { return at })
+	// Script is what Apply would run on an empty ledger: the ledger's
+	// table, then each migration's statements followed by the row
+	// recording it. It refuses the migrations Apply refuses.
+	lms := ledgerMigrations(ms)
+	script, err := l.Script(lms...)
+	if err != nil {
+		return "", migrationError(err)
+	}
+	table, err := l.TableScript()
+	if err != nil {
+		return "", migrationError(err)
+	}
 	var b strings.Builder
-	b.WriteString("-- " + s.TableName(TableNameMigrations) + " (the ledger Migrate reads)\n")
-	b.WriteString(strings.Join(ledger, ";\n"))
-	b.WriteString(";\n\n")
-	for _, m := range ms {
+	b.WriteString("-- " + s.TableName(TableNameLedger) + " (the ledger Migrate reads)\n")
+	if err := writeStatements(&b, script[:len(table)]); err != nil {
+		return "", err
+	}
+	b.WriteString("\n")
+	rest := script[len(table):]
+	for _, m := range lms {
+		n := len(m.Script) + 1 // the statements, then the row recording them
 		fmt.Fprintf(&b, "-- %s %s\n", m.Owner, m.Name)
-		for _, st := range m.Statements {
-			b.WriteString(st)
-			b.WriteString(";\n")
+		if err := writeStatements(&b, rest[:n]); err != nil {
+			return "", err
 		}
-		b.WriteString(s.rename(ledgerInsertSQL(engine, m)))
-		b.WriteString(";\n\n")
+		b.WriteString("\n")
+		rest = rest[n:]
 	}
 	return b.String(), nil
 }
 
-// ledgerInsertSQL is the statement recording m in the ledger with literal
-// values, for MigrationSQL, skipping a migration already recorded. Owner
-// and name come from the code, never from users, and are quoted anyway.
-func ledgerInsertSQL(engine string, m Migration) string {
-	quote := func(v string) string { return "'" + strings.ReplaceAll(v, "'", "''") + "'" }
-	values := " INTO " + TableNameMigrations + " (owner, name, checksum, applied_at) VALUES (" +
-		quote(m.Owner) + ", " + quote(m.Name) + ", " + quote(m.Checksum()) + ", CURRENT_TIMESTAMP)"
-	if engine == EngineMySQL {
-		return "INSERT IGNORE" + values
+// writeStatements writes each statement followed by ";\n". A statement
+// whose flags plain text cannot carry (a SkipIf guard, a check that must
+// return no rows) is refused rather than written unguarded; the
+// statements records builds carry none (MySQL guards are spelled out in
+// SQL, see DDL), so this holds as long as that stays true.
+func writeStatements(b *strings.Builder, script ddl.Script) error {
+	for _, st := range script {
+		if st.SkipIf != "" || st.MustReturnNoRows {
+			return filesystem.Errorf(filesystem.CodeUnsupported, "records: statement %q needs a runner that honours its guard", st.SQL)
+		}
+		b.WriteString(st.SQL)
+		b.WriteString(";\n")
 	}
-	return "INSERT" + values + " ON CONFLICT (owner, name) DO NOTHING"
+	return nil
 }
 
-// migrationLockName is the name the Postgres advisory-lock key is derived from.
+// migrationLockName is the name the Postgres advisory-lock key is derived
+// from. records v0.1.2 and earlier took the same key, so an instance still
+// on such a release and one on this release never migrate at once.
 const migrationLockName = "ubgo_filesystem_records_migrate"
 
 // mysqlLockName is the SQL expression naming the MySQL migration lock of
@@ -281,174 +340,242 @@ const migrationLockName = "ubgo_filesystem_records_migrate"
 // advisory locks are per database) and at most 64 characters, so the name
 // carries a hash of the database name: two databases on one server, such
 // as two apps, migrate independently instead of failing each other's
-// bounded wait.
+// bounded wait. It is the name records v0.1.2 and earlier used.
 const mysqlLockName = "CONCAT('ubgo_fs_migrate_', LEFT(SHA1(COALESCE(DATABASE(), '')), 32))"
 
-// migrationLockKey is the Postgres advisory-lock key derived from the name.
-var migrationLockKey = func() int64 {
-	sum := sha256.Sum256([]byte(migrationLockName))
-	return int64(binary.BigEndian.Uint64(sum[:]))
-}()
+// mysqlLock is the MySQL migration lock: GET_LOCK on mysqlLockName, which
+// the server computes for the current database, waiting at most wait
+// (whole seconds). sqlb's MySQLNamedLock takes a literal name, and this
+// name depends on the database the connection is in.
+type mysqlLock struct{ wait time.Duration }
 
-// Migrate applies every migration not yet in the ledger and returns the
-// ones it applied, as "owner/name". On Postgres and MySQL it takes a
-// cross-process lock (advisory lock, GET_LOCK), so several instances
-// starting together apply each migration once. SQLite gets no such lock:
-// two processes migrating one file at the same moment can both start the
-// same migration, and the later one fails (for example "duplicate column
-// name"); its transaction rolls back, nothing is half applied, and calling
-// Migrate again finds the work done. Run it from one process, or retry. A
-// migration whose statements changed after it ran stops Migrate with
-// CodeInvalidArgument.
+// Lock takes the lock or fails with CodeUnavailable when the wait runs out.
+func (m mysqlLock) Lock(ctx context.Context, conn *sql.Conn) error {
+	var got sql.NullInt64
+	if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK("+mysqlLockName+", ?)", int64(m.wait/time.Second)).Scan(&got); err != nil {
+		return fmt.Errorf("records: migration lock: %w", err)
+	}
+	if !got.Valid || got.Int64 != 1 {
+		return filesystem.Errorf(filesystem.CodeUnavailable, "records: another process holds the migration lock")
+	}
+	return nil
+}
+
+// Unlock releases it.
+func (mysqlLock) Unlock(ctx context.Context, conn *sql.Conn) error {
+	_, err := conn.ExecContext(ctx, "SELECT RELEASE_LOCK("+mysqlLockName+")")
+	return err
+}
+
+// boundedLock is a lock whose wait is cut off after wait, so a lock held
+// by a stuck process fails the deploy with CodeUnavailable instead of
+// hanging it. Only the wait is bounded: the migration itself runs on the
+// caller's context.
+type boundedLock struct {
+	migrate.Locker
+	wait time.Duration
+}
+
+// Lock waits at most b.wait.
+func (b boundedLock) Lock(ctx context.Context, conn *sql.Conn) error {
+	wctx, cancel := context.WithTimeout(ctx, b.wait)
+	defer cancel()
+	err := b.Locker.Lock(wctx, conn)
+	if errors.Is(err, migrate.ErrLocked) && ctx.Err() == nil {
+		return filesystem.Errorf(filesystem.CodeUnavailable, "records: another process holds the migration lock: %w", err)
+	}
+	return err
+}
+
+// migrationLock is the cross-process lock Migrate holds: the advisory lock
+// on Postgres (no bound, as before), the per-database named lock on MySQL
+// and a lock row in TableNameMigrationLock on SQLite, both bounded by
+// WithMigrationLockWait.
+func (s *Store) migrationLock() migrate.Locker {
+	switch engineOf(s.dialect) {
+	case EnginePostgres:
+		return migrate.EngineLock(s.dialect, migrationLockName)
+	case EngineMySQL:
+		return mysqlLock{wait: s.lockWait}
+	}
+	return boundedLock{
+		Locker: migrate.TableLock{Dialect: s.dialect, Table: s.TableName(TableNameMigrationLock), StaleAfter: migrate.DefaultStaleAfter},
+		wait:   s.lockWait,
+	}
+}
+
+// migrationError gives the ledger's errors this module's codes: a changed
+// or malformed migration is CodeInvalidArgument, a lock held past the wait
+// CodeUnavailable. Anything else is returned as it is.
+func migrationError(err error) error {
+	var fe *filesystem.Error
+	switch {
+	case err == nil, errors.As(err, &fe):
+		return err
+	case errors.Is(err, migrate.ErrChecksumMismatch), errors.Is(err, migrate.ErrBadMigration), errors.Is(err, migrate.ErrUnknownMigration):
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: %w", err)
+	case errors.Is(err, migrate.ErrLocked):
+		return filesystem.Errorf(filesystem.CodeUnavailable, "records: %w", err)
+	}
+	return fmt.Errorf("records: %w", err)
+}
+
+// Migrate applies every migration the ledger has not recorded and returns
+// the ones it applied, as "owner/name". It holds a cross-process lock while
+// it works (an advisory lock on Postgres, GET_LOCK on MySQL, a lock row on
+// SQLite, where every transaction also begins IMMEDIATE), so several
+// processes starting together, on any engine, apply each migration once:
+// the others wait and find the work done. A migration whose statements
+// changed after it ran stops Migrate with CodeInvalidArgument; a lock held
+// longer than WithMigrationLockWait (MySQL, SQLite) is CodeUnavailable.
+//
+// A database migrated by records v0.1.2 or earlier, whose ledger is
+// TableNameMigrations, is carried over on the first Migrate: each migration
+// that ledger records is checked against its checksum (Migration.Checksum)
+// and recorded in the new ledger as applied, at the time it originally ran,
+// without running again; then whatever is still missing runs. The earlier
+// table is read, never written or dropped; drop it by hand once no
+// instance of an earlier release is left. Carrying over is repeatable, so
+// a first Migrate that stopped part-way finishes on the next one.
 func (s *Store) Migrate(ctx context.Context) ([]string, error) {
 	ms, err := s.Migrations()
 	if err != nil {
 		return nil, err
 	}
+	lms := ledgerMigrations(ms)
+	if engineOf(s.dialect) == EngineSQLite {
+		return s.migrateSQLite(ctx, ms, lms)
+	}
+	// Postgres and MySQL: one lock, the one earlier releases took,
+	// is held across reading the earlier ledger, carrying it over and
+	// applying the rest, so an instance of an earlier release migrating at
+	// the same moment cannot slip a migration in between.
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
-	engine := engineOf(s.dialect)
-	unlock, err := lockMigrations(ctx, conn, engine, s.lockWait)
+	lock := s.migrationLock()
+	if err := lock.Lock(ctx, conn); err != nil {
+		return nil, migrationError(err)
+	}
+	defer func() { _ = lock.Unlock(context.WithoutCancel(ctx), conn) }()
+	l, err := s.ledger(nil)
 	if err != nil {
 		return nil, err
 	}
-	defer unlock()
-	applied, err := s.readLedger(ctx, conn)
+	earlier, err := s.readEarlierLedger(ctx, conn, ms)
 	if err != nil {
 		return nil, err
 	}
-	var done []string
-	for _, m := range ms {
-		id := m.Owner + "/" + m.Name
-		if sum, ok := applied[id]; ok {
-			if sum != m.Checksum() {
-				return done, filesystem.Errorf(filesystem.CodeInvalidArgument, "records: migration %s changed after it was applied", id)
-			}
-			continue
+	if len(earlier) > 0 {
+		if _, err := l.Adopt(ctx, conn, earlier.ran, lms...); err != nil {
+			return nil, migrationError(err)
 		}
-		if err := s.applyOne(ctx, conn, m); err != nil {
-			return done, fmt.Errorf("records: migration %s: %w", id, err)
-		}
-		done = append(done, id)
 	}
-	return done, nil
+	done, err := l.Apply(ctx, conn, lms...)
+	return done, migrationError(err)
 }
 
-// The ledger table, built like every other table (DDL). Its queries are
-// written by hand in readLedger and applyOne, with these names.
-var (
-	tableMigrations   = sqlb.Table{Name: TableNameMigrations}
-	migrationOwner    = sqlb.Col[string](tableMigrations, "owner")
-	migrationName     = sqlb.Col[string](tableMigrations, "name")
-	migrationChecksum = sqlb.Col[string](tableMigrations, "checksum")
-	migrationApplied  = sqlb.Col[time.Time](tableMigrations, "applied_at")
-)
-
-// ledgerDDL creates the ledger table if it does not exist, with the
-// Store's table names (WithTableNames).
-func (s *Store) ledgerDDL() ([]string, error) {
-	sts, err := ledgerDDL(engineOf(s.dialect))
-	for i := range sts {
-		sts[i] = s.rename(sts[i])
+// migrateSQLite is Migrate on SQLite, through the ledger's own connection
+// handling: opening a connection to a file another process is switching to
+// WAL is refused for contention, and the ledger waits that out. Each call
+// takes the lock row; earlier releases took no lock on SQLite, so there is
+// no earlier instance to keep out between them.
+//
+// The earlier ledger is read through the pool, before the ledger pins its
+// own connection: sqlb's ledger has no way to run a caller's read on the
+// connection it pins. So with journal_mode(WAL) in the DSN that read, on a
+// fresh file another process is switching to WAL at the same moment, can
+// be refused with "database is locked" before anything ran; the next
+// Migrate succeeds, and a file switched to WAL beforehand never sees it.
+func (s *Store) migrateSQLite(ctx context.Context, ms []Migration, lms []migrate.Migration) ([]string, error) {
+	l, err := s.ledger(s.migrationLock())
+	if err != nil {
+		return nil, err
 	}
-	return sts, err
-}
-
-// ledgerDDL creates the ledger table, under its default name, if it does
-// not exist.
-func ledgerDDL(engine string) ([]string, error) {
-	t := TypesFor(engine)
-	return NewDDL(engine).CreateTable(Table{
-		Table: tableMigrations,
-		Columns: []ddl.ColumnSpec{
-			Column(migrationOwner, t.Short), Column(migrationName, t.Key), Column(migrationChecksum, t.Short), Column(migrationApplied, t.Timestamp),
-		},
-		PrimaryKey: []ddl.ColumnRef{migrationOwner, migrationName},
-	}).Statements()
-}
-
-func (s *Store) readLedger(ctx context.Context, conn *sql.Conn) (map[string]string, error) {
-	ledger, err := s.ledgerDDL()
-	for _, st := range ledger {
-		if err == nil {
-			_, err = conn.ExecContext(ctx, st)
+	earlier, err := s.readEarlierLedger(ctx, s.db, ms)
+	if err != nil {
+		return nil, err
+	}
+	if len(earlier) > 0 {
+		if _, err := l.AdoptDB(ctx, s.db, earlier.ran, lms...); err != nil {
+			return nil, migrationError(err)
 		}
+	}
+	done, err := l.ApplyDB(ctx, s.db, lms...)
+	return done, migrationError(err)
+}
+
+// earlierLedger is what the ledger of records v0.1.2 and earlier
+// (TableNameMigrations) records: when each migration ran, by owner and
+// name, for the migrations the Store still has.
+type earlierLedger map[[2]string]time.Time
+
+// ran answers the ledger's Adopt: a migration the earlier ledger records
+// ran at the time it records.
+func (e earlierLedger) ran(m migrate.Migration) (time.Time, bool) {
+	at, ok := e[[2]string{m.Owner, m.Name}]
+	return at, ok
+}
+
+// querier is what reading the earlier ledger needs: a pinned connection or
+// the pool.
+type querier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// readEarlierLedger reads TableNameMigrations, if the database has it, and
+// checks each row against the migration of the same owner and name with
+// the checksum that ledger used: one that differs is CodeInvalidArgument,
+// before anything is recorded. A row for a migration the Store no longer
+// has (a plugin removed) is left alone, as the earlier ledger left it.
+func (s *Store) readEarlierLedger(ctx context.Context, q querier, ms []Migration) (earlierLedger, error) {
+	table := s.TableName(TableNameMigrations)
+	var exists bool
+	var err error
+	switch engineOf(s.dialect) {
+	case EnginePostgres:
+		err = q.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists)
+	case EngineMySQL:
+		err = q.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?)", table).Scan(&exists)
+	default:
+		err = q.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)", table).Scan(&exists)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("records: create ledger: %w", err)
+		return nil, fmt.Errorf("records: look for the earlier ledger %s: %w", table, err)
 	}
-	rows, err := conn.QueryContext(ctx, "SELECT owner, name, checksum FROM "+s.TableName(TableNameMigrations))
+	if !exists {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, "SELECT owner, name, checksum, applied_at FROM "+table)
 	if err != nil {
-		return nil, fmt.Errorf("records: read ledger: %w", err)
+		return nil, fmt.Errorf("records: read the earlier ledger %s: %w", table, err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string]string{}
+	byID := make(map[[2]string]Migration, len(ms))
+	for _, m := range ms {
+		byID[[2]string{m.Owner, m.Name}] = m
+	}
+	out := earlierLedger{}
 	for rows.Next() {
 		var owner, name, sum string
-		if err := rows.Scan(&owner, &name, &sum); err != nil {
-			return nil, err
+		var at time.Time
+		if err := rows.Scan(&owner, &name, &sum, &at); err != nil {
+			return nil, fmt.Errorf("records: read the earlier ledger %s: %w", table, err)
 		}
-		out[owner+"/"+name] = sum
-	}
-	return out, rows.Err()
-}
-
-func lockMigrations(ctx context.Context, conn *sql.Conn, engine string, wait time.Duration) (func(), error) {
-	switch engine {
-	case EnginePostgres:
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
-			return nil, fmt.Errorf("records: migration lock: %w", err)
+		m, ok := byID[[2]string{owner, name}]
+		if !ok {
+			continue
 		}
-		return func() {
-			_, _ = conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey)
-		}, nil
-	case EngineMySQL:
-		var got sql.NullInt64
-		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK("+mysqlLockName+", ?)", int64(wait/time.Second)).Scan(&got); err != nil {
-			return nil, fmt.Errorf("records: migration lock: %w", err)
+		if sum != m.Checksum() {
+			return nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "records: %w: %s/%s (in %s)", migrate.ErrChecksumMismatch, owner, name, table)
 		}
-		if !got.Valid || got.Int64 != 1 {
-			return nil, filesystem.Errorf(filesystem.CodeUnavailable, "records: another process holds the migration lock")
-		}
-		return func() { _, _ = conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK("+mysqlLockName+")") }, nil
+		out[[2]string{owner, name}] = at.UTC()
 	}
-	return func() {}, nil
-}
-
-// applyOne runs a migration and records it, in one transaction where the
-// engine allows; MySQL commits DDL implicitly, so there it runs statement
-// by statement and records the migration last.
-func (s *Store) applyOne(ctx context.Context, conn *sql.Conn, m Migration) error {
-	engine, at, ledger := engineOf(s.dialect), s.clock(), s.TableName(TableNameMigrations)
-	insert := "INSERT INTO " + ledger + " (owner, name, checksum, applied_at) VALUES (?, ?, ?, ?)"
-	if engine == EnginePostgres {
-		insert = "INSERT INTO " + ledger + " (owner, name, checksum, applied_at) VALUES ($1, $2, $3, $4)"
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("records: read the earlier ledger %s: %w", table, err)
 	}
-	if engine == EngineMySQL {
-		for _, st := range m.Statements {
-			if _, err := conn.ExecContext(ctx, st); err != nil {
-				return err
-			}
-		}
-		_, err := conn.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at)
-		return err
-	}
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	for _, st := range m.Statements {
-		if _, err := tx.ExecContext(ctx, st); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, insert, m.Owner, m.Name, m.Checksum(), at); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	return tx.Commit()
+	return out, nil
 }

@@ -48,13 +48,13 @@ The driver creates its staging directory under `Root` when it opens, and a drop 
 
 `azure.Opener` needs a shared-key connection string. For Azure AD or SAS-only credentials, build the `*azblob.Client` yourself and call `azure.New(azure.Config{Client, Container})`; without `SharedKey` the disk has no signed URLs.
 
-**`records: migration legalhold/0001_legal_holds changed after it was applied`**
+**`records: migrate: a migration changed after it was applied: legalhold/0001_legal_holds`**
 
 A migration's statements were edited after it ran. Restore the original statements and add a new migration for the change (`records.NewDDL(engine).AddColumn` for a column).
 
 **`records: another process holds the migration lock`** (`unavailable`)
 
-On MySQL, another instance was migrating for longer than `WithMigrationLockWait` (60 s by default). Run migrations as one deploy step, or raise the wait.
+On MySQL or SQLite, another instance was migrating for longer than `WithMigrationLockWait` (60 s by default), or one crashed while holding the lock (on SQLite a row in `fs_sqlb_migrations_lock`, taken over after 15 minutes or deleted by hand). Run migrations as one deploy step, or raise the wait.
 
 **`check disk media: write: …`** at start-up
 

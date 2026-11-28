@@ -264,7 +264,7 @@ applied audit/0002_audit_subject_detail
 schema is up to date
 ```
 
-The core's migrations come first, then each plugin's in the order it was installed. `Migrate` takes a lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, waiting up to 60 seconds by default, `records.WithMigrationLockWait`), so two deploy jobs started together apply each migration once. SQLite gets no such lock: two processes migrating one file at the same moment can both start a migration and the later one fails without leaving anything half applied, so migrate a SQLite file from one process ([Migrations, step 3](../records/migrations.md#step-3--several-instances-at-once)). A migration whose statements changed after it ran stops `Migrate` with `CodeInvalidArgument` instead of skipping or re-running it.
+The core's migrations come first, then each plugin's in the order it was installed. `Migrate` takes a lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, waiting up to 60 seconds by default, `records.WithMigrationLockWait`), so two deploy jobs started together apply each migration once. On SQLite the lock is a row in `fs_sqlb_migrations_lock`, waited for the same way; switch the file to WAL once before several processes start, if you use WAL ([Migrations, step 3](../records/migrations.md#step-3--several-instances-at-once)). A migration whose statements changed after it ran stops `Migrate` with `CodeInvalidArgument` instead of skipping or re-running it.
 
 Teams that apply schema changes with their own tool (Atlas, Flyway, a DBA's review) print the SQL instead:
 
@@ -290,7 +290,7 @@ CREATE TABLE IF NOT EXISTS fs_attachments (id TEXT NOT NULL PRIMARY KEY, scope T
 …
 ```
 
-The script is rendered for the store's dialect; run the command against a Postgres store to get Postgres SQL. It holds the schema changes only, not the rows `Migrate` writes to its ledger (`fs_migrations`). Pick one way per database: if you apply the script yourself, a later `Migrate` on that database sees an empty ledger and runs every migration again, and any statement that cannot run twice fails (on SQLite, the `ALTER TABLE … ADD COLUMN` of `records/0002_files_uploaded_by`). The [migrations](../records/migrations.md) page has the details.
+The script is rendered for the store's dialect; run the command against a Postgres store to get Postgres SQL. It creates the ledger (`fs_sqlb_migrations`) and records each migration in it after its statements, so a later `Migrate` on that database sees them as applied. It renders every migration and is not re-runnable: apply it once, to a database `Migrate` has not set up, and move an existing database forward with `Migrate`. The [migrations](../records/migrations.md) page has the details.
 
 ## Step 5 — Scheduled clean-up
 

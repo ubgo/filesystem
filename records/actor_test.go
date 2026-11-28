@@ -46,7 +46,7 @@ func TestUpgradeAddsUploadedBy(t *testing.T) {
 	e := newEnv(t, nil)
 	f := e.put(t, "t", "old.png")
 	exec(t, e.db, "ALTER TABLE "+records.TableNameFiles+" DROP COLUMN "+records.ColFileUploadedBy)
-	exec(t, e.db, "DELETE FROM "+records.TableNameMigrations+" WHERE name = '0002_files_uploaded_by'")
+	exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0002_files_uploaded_by'")
 	done, err := e.store.Migrate(ctx)
 	if err != nil || strings.Join(done, ",") != "records/0002_files_uploaded_by" {
 		t.Fatalf("upgrade = %v, %v", done, err)

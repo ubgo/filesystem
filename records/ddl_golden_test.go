@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
@@ -48,6 +49,9 @@ func compareGolden(t *testing.T, path, got string) {
 	}
 }
 
+// goldenTime is the instant the golden scripts record their migrations at.
+var goldenTime = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+
 // renderMigrations is MigrationSQL with every plugin installed: the ledger
 // table, every migration's statements and its ledger insert, whose
 // checksum changes with any change to the statements.
@@ -59,7 +63,10 @@ func renderMigrations(t *testing.T, d sqlb.Dialect, opts ...records.Option) stri
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	mgr, _ := filesystem.NewManager()
-	s, err := records.New(db, d, mgr, append([]records.Option{records.WithPlugins(allPlugins(t)...)}, opts...)...)
+	// The script records every migration at the Store's clock, so a fixed
+	// clock keeps the text the same on every run.
+	fixed := records.WithClock(func() time.Time { return goldenTime })
+	s, err := records.New(db, d, mgr, append([]records.Option{records.WithPlugins(allPlugins(t)...), fixed}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

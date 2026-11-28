@@ -22,7 +22,7 @@ go run ./records-migrations
 ```text
 first start applied: [records/0001_files_and_attachments records/0002_files_uploaded_by records/0003_files_status records/0004_files_object records/0005_files_source records/0006_files_expiry records/0007_files_checksums notes/0001_notes notes/0002_notes_author] <nil>
 second start applied: [] <nil>
-edited migration: invalid_argument: filesystem: invalid_argument: records: migration notes/0001_notes changed after it was applied
+edited migration: invalid_argument: filesystem: invalid_argument: records: migrate: a migration changed after it was applied: notes/0001_notes
 sqlite   Key=TEXT Short=TEXT Timestamp=TIMESTAMP Doc=TEXT
 postgres Key=TEXT Short=TEXT Timestamp=TIMESTAMPTZ Doc=TEXT
 mysql    Key=VARCHAR(191) Short=VARCHAR(64) Timestamp=DATETIME(6) Doc=MEDIUMTEXT
@@ -37,7 +37,7 @@ AddColumn mysql:
   DEALLOCATE PREPARE fs_ddl
 ```
 
-1. The first start applies the core's seven migrations, then the `notes` plugin's two, each recorded in the `fs_migrations` ledger as `owner/name`.
+1. The first start applies the core's seven migrations, then the `notes` plugin's two, each recorded in the ledger (`fs_sqlb_migrations`, sqlb's `contrib/migrate` ledger) as `owner/name`.
 2. The second start applies nothing: run `Migrate` on every start.
 3. A store whose `notes/0001_notes` statements were edited after they ran is refused with `invalid_argument` instead of skipping or re-running it. A change ships as a new migration, never as an edit.
 4. `TypesFor` gives each engine's names for keys, short strings, timestamps and documents, so one plugin migration works on all three. The plugin builds its table and its added column with `records.DDL` from the same typed columns its queries use.
@@ -50,8 +50,8 @@ go run ./records-migrations sql
 ```
 
 ```text
--- fs_migrations (the ledger Migrate reads)
-CREATE TABLE IF NOT EXISTS "fs_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TIMESTAMP NOT NULL, PRIMARY KEY ("owner", "name"));
+-- fs_sqlb_migrations (the ledger Migrate reads)
+CREATE TABLE IF NOT EXISTS "fs_sqlb_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TEXT NOT NULL, PRIMARY KEY ("owner", "name"));
 
 -- records 0001_files_and_attachments
 CREATE TABLE IF NOT EXISTS "fs_files" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "disk" TEXT NOT NULL, "storage_key" TEXT NOT NULL, "filename" TEXT NOT NULL, "content_type" TEXT NOT NULL, "size" INTEGER NOT NULL, "sha256" TEXT NOT NULL, "visibility" TEXT NOT NULL, "metadata" TEXT NOT NULL, "created_at" TIMESTAMP NOT NULL, "deleted_at" TIMESTAMP, PRIMARY KEY ("id"));

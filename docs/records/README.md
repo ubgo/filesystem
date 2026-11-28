@@ -67,7 +67,7 @@ The test suite runs every records package on all three (`task test:engines`). An
 | `WithObjectErrorHandler(fn)` | Receives object deletions that failed after a commit, when no caller is left to return them to. See [Lifecycle](lifecycle.md). | dropped (the object is left for a sweep) |
 | `WithIDs(fn)` | Replaces the ID generator. It receives `fil_`, `att_` or a plugin's own prefix (plugins create their rows' IDs with `Store.NewID`) and must return a unique string starting with it, at most 191 bytes. Single-role attachment IDs are derived and ignore it; event IDs and audit rows stay random by design. | prefix plus 128 random bits, lowercase base32 |
 | `WithClock(now)` | Replaces `time.Now`, for tests. Plugins built without their own `WithClock`, and the `recordshttp` and share handlers, read it too. | `time.Now` |
-| `WithMigrationLockWait(d)` | How long `Migrate` waits on MySQL for another instance's migration lock. See [Migrations](migrations.md). | `DefaultMigrationLockWait` (60s) |
+| `WithMigrationLockWait(d)` | How long `Migrate` waits on MySQL and SQLite for another instance's migration lock. See [Migrations](migrations.md). | `DefaultMigrationLockWait` (60s) |
 
 The actor of a change is not an option: it travels in the context. Set `ctx = records.WithActor(ctx, "user:usr_1")` once per request, in the middleware that authenticates; the Store records it as `File.UploadedBy` (up to `MaxActorBytes`, 191) and the [audit plugin](../plugins/audit.md) logs it.
 

@@ -8,7 +8,7 @@ Stores files as database rows and attaches them to any row of the application: a
 go get github.com/ubgo/filesystem/records
 ```
 
-A module of its own. It requires the core module `github.com/ubgo/filesystem` and `github.com/ubgo/sqlb`, and no database driver: the application opens the `*sql.DB` (`modernc.org/sqlite`, `github.com/jackc/pgx/v5/stdlib`, `github.com/go-sql-driver/mysql` with `parseTime=true`) and passes it in. `deps_test.go` enforces the dependency list.
+A module of its own. It requires the core module `github.com/ubgo/filesystem` and `github.com/ubgo/sqlb` (with its `contrib/migrate` ledger), and no database driver: the application opens the `*sql.DB` (`modernc.org/sqlite`, `github.com/jackc/pgx/v5/stdlib`, `github.com/go-sql-driver/mysql` with `parseTime=true`) and passes it in. `deps_test.go` enforces the dependency list.
 
 ## Wire it
 
@@ -56,7 +56,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*reco
 | `WithScanFailure(ScanFailureKeep\|ScanFailurePurge)` | What `FailScan` does with a file whose scan failed: keep it quarantined with the verdict, or purge it. | `ScanFailureKeep` |
 | `WithTablePrefix(prefix)`, `WithTableNames(fn)` | Every table and index of the core and its plugins under another name: `WithTablePrefix("app_")` makes `fs_files` `app_fs_files`; `WithTableNames` maps each `fs_` name with the application's function (pure, injective, an identifier of at most `MaxObjectNameBytes`, checked by `Migrate`). Queries, migrations and the ledger all follow; `Store.TableName(name)` gives the mapped name for hand-written SQL. Pick it before the first `Migrate`. | the `fs_` names |
 | `WithFileOrder(name, Ordering)`, `KeysetOrder(key, dir, parse, format)` | An order of your own for `Files` (`FileQuery.Order: name`): any expression over `fs_files` as a keyset on (key, id), such as `sqlb.Lower(FileFilename)` for a case-insensitive name sort. The cursor holds the key as the database computed it; `name` is `[a-z][a-z0-9_]*`, not built in, added once. | the built-in `FileOrderValues` |
-| `WithMigrationLockWait(d)` | MySQL migration lock wait, whole seconds; 0 fails at once; negative is `invalid_argument`. | `DefaultMigrationLockWait` (60s) |
+| `WithMigrationLockWait(d)` | How long `Migrate` waits for another instance's migration lock on MySQL (whole seconds) and SQLite, then `unavailable`; 0 fails at once; negative is `invalid_argument`. Postgres waits without a bound. | `DefaultMigrationLockWait` (60s) |
 
 `WithActor(ctx, actor)` / `ActorFrom(ctx)` carry the actor of a request in the context; `Store.Actor(ctx)` reads it (or `WithActorFunc`'s lookup), and it becomes `File.UploadedBy` (at most `MaxActorBytes`, 191) and the share plugin's viewers and depositors.
 
@@ -145,9 +145,9 @@ Migrations ([guide](../docs/records/migrations.md)):
 
 | Name | What it does |
 |---|---|
-| `Migrate(ctx)` | Applies new migrations, under a cross-process lock on Postgres and MySQL (none on SQLite: run it from one process, see docs/records/migrations.md); returns `owner/name` of each. |
+| `Migrate(ctx)` | Applies new migrations under a cross-process lock on every engine (Postgres advisory lock, MySQL `GET_LOCK`, a lock row on SQLite), recording them in sqlb's `contrib/migrate` ledger; returns `owner/name` of each. The first run on a database set up by `v0.1.2` or earlier carries its `fs_migrations` ledger over without running anything again ([upgrading](../docs/records/migrations.md#upgrading-from-v012-or-earlier)). |
 | `Migrations()` | Every migration in apply order. |
-| `MigrationSQL()` | Every migration as one script, with the `fs_migrations` ledger and its inserts, so a later `Migrate` sees the script's migrations as applied. |
+| `MigrationSQL()` | Every migration as one script, with the ledger's table (`fs_sqlb_migrations`) and the insert recording each migration, at the Store's clock, so a later `Migrate` sees the script's migrations as applied. For a database `Migrate` has not set up. |
 | `NewDDL(engine)` with `CreateTable(Table{…})`, `CreateIndex`, `DropIndex`, `AddColumn`, `ModifyColumn`, `Raw`, then `Statements()` | A migration's statements built with `github.com/ubgo/sqlb/ddl` from typed columns (`Column(col, spelling)`, `Key(col)`), re-runnable on every engine. |
 | `TypesFor(engine)` | Each engine's spellings of the types `fs_` tables use. |
 
@@ -186,7 +186,9 @@ Bundled plugins: [acl](acl/README.md), [audit](audit/README.md), [egress](egress
 |---|---|
 | `fs_files` | One row per file. Typed columns `FileID`, `FileScope`, `FileDisk`, `FileKey`, `FileFilename`, `FileContentType`, `FileSize`, `FileSHA256`, `FileVisibility`, `FileMetadata`, `FileCreatedAt`, `FileDeletedAt`, `FileUploadedBy`, `FileChecksums` (JSON, NULL for none, core migration 0007) over `TableFiles`. |
 | `fs_attachments` | One row per link. `AttachmentID`, `AttachmentScope`, `AttachmentFileID`, `AttachmentOwnerType`, `AttachmentOwnerID`, `AttachmentRole`, `AttachmentPosition`, `AttachmentCreatedAt` over `TableAttachments`. |
-| `fs_migrations` | The ledger: `owner`, `name`, `checksum`, `applied_at`. |
+| `fs_sqlb_migrations` | The migration ledger (`TableNameLedger`), the table of `github.com/ubgo/sqlb/contrib/migrate`: `owner`, `name`, `checksum`, `applied_at`. |
+| `fs_sqlb_migrations_lock` | SQLite only (`TableNameMigrationLock`): one row while a `Migrate` runs. |
+| `fs_migrations` | Only in a database set up by `v0.1.2` or earlier (`TableNameMigrations`): that release's ledger, read once by `Migrate` to carry its rows over, never written or dropped. |
 
 Every statement names the tables unqualified, so they live wherever the Store's connection points: a Postgres schema of your own (`search_path=storage` alone in the pgx DSN), one MySQL database per connection, one SQLite file per Store (the Postgres and MySQL test suites run every test this way, in a schema or database of its own). To keep two Stores in one schema, or to follow a house naming rule, rename them with `WithTablePrefix` or `WithTableNames`: every name starting with `fs_` (`ObjectPrefix`) in what the Store runs, tables and indexes, is mapped, plugins' included, and nothing else is.
 

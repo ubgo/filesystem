@@ -170,7 +170,7 @@ func TestTableNamesFunction(t *testing.T) {
 		t.Fatalf("TableName of an application table = %q, want it unchanged", got)
 	}
 	var n int
-	if err := db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+s.TableName(records.TableNameMigrations)).Scan(&n); err != nil || n == 0 {
+	if err := db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+s.TableName(records.TableNameLedger)).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("the ledger under its mapped name: %d, %v", n, err)
 	}
 	plain, err := records.New(db, testDialect(), mgr)

@@ -150,7 +150,7 @@ func TestStatusMigrationReruns(t *testing.T) {
 		t.Skip("SQLite applies a migration and its ledger row in one transaction")
 	}
 	e := newEnv(t, nil)
-	exec(t, e.db, "DELETE FROM "+records.TableNameMigrations+" WHERE name = '0003_files_status'")
+	exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0003_files_status'")
 	done, err := e.store.Migrate(t.Context())
 	if err != nil || strings.Join(done, ",") != "records/0003_files_status" {
 		t.Fatalf("rerun = %v, %v", done, err)

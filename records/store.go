@@ -34,7 +34,7 @@ type Store struct {
 	// transaction committed, when no caller is left to return them to.
 	objectErrors func(ctx context.Context, f File, err error)
 	// lockWait bounds how long Migrate waits for another instance's
-	// migration lock on MySQL.
+	// migration lock on MySQL and SQLite.
 	lockWait time.Duration
 	// visibilityDisks maps a visibility to the disk its files live on,
 	// when WithVisibilityDisks is set; nil otherwise.
@@ -95,15 +95,21 @@ func WithObjectErrorHandler(fn func(ctx context.Context, f File, err error)) Opt
 	}
 }
 
-// DefaultMigrationLockWait is how long Migrate waits on MySQL for another
-// instance to finish migrating: long enough for a normal migration, short
-// enough that a stuck lock fails the deploy instead of hanging it.
+// DefaultMigrationLockWait is how long Migrate waits on MySQL and SQLite
+// for another instance to finish migrating: long enough for a normal
+// migration, short enough that a stuck lock fails the deploy instead of
+// hanging it.
 const DefaultMigrationLockWait = 60 * time.Second
 
-// WithMigrationLockWait sets how long Migrate waits on MySQL for another
-// instance's migration lock (whole seconds; 0 fails at once if the lock is
-// held). Postgres waits for its advisory lock without a bound; SQLite takes
-// no cross-process lock (see Migrate).
+// WithMigrationLockWait sets how long Migrate waits on MySQL and SQLite for
+// another instance's migration lock (on MySQL in whole seconds; 0 fails at
+// once if the lock is held), after which Migrate fails with
+// CodeUnavailable. Postgres waits for its advisory lock without a bound,
+// and the server releases it if the holder's connection drops. On SQLite
+// the lock is a row in TableNameMigrationLock, which a process that
+// crashed mid-migration leaves behind; it is taken over once it is older
+// than 15 minutes (sqlb's migrate.DefaultStaleAfter), or delete the row
+// by hand sooner.
 func WithMigrationLockWait(d time.Duration) Option {
 	return func(s *Store) error {
 		if d < 0 {

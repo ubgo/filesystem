@@ -121,7 +121,7 @@ func newStore(db *sql.DB, dialect sqlb.Dialect, notes Notes) (*records.Store, er
 }
 
 // migrateOnStart is what an app runs at every start: it applies the
-// migrations not yet in the fs_migrations ledger and returns them as
+// migrations not yet in the ledger (fs_sqlb_migrations) and returns them as
 // "owner/name"; an up-to-date database returns none.
 // ds:def id=migrateonstart-cjhttfvq
 func migrateOnStart(ctx context.Context, s *records.Store) ([]string, error) {
