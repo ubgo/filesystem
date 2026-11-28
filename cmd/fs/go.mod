@@ -7,15 +7,15 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.20.6
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.0
 	github.com/johannesboyne/gofakes3 v1.2.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/azure v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/cloudinary v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/ftp v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/gcs v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/s3 v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/sftp v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/vercelblob v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/adapters/webdav v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/adapters/azure v0.1.0
+	github.com/ubgo/filesystem/adapters/cloudinary v0.1.0
+	github.com/ubgo/filesystem/adapters/ftp v0.1.0
+	github.com/ubgo/filesystem/adapters/gcs v0.1.0
+	github.com/ubgo/filesystem/adapters/s3 v0.1.0
+	github.com/ubgo/filesystem/adapters/sftp v0.1.0
+	github.com/ubgo/filesystem/adapters/vercelblob v0.1.0
+	github.com/ubgo/filesystem/adapters/webdav v0.1.0
 )
 
 require (
@@ -100,16 +100,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 // indirect
 	google.golang.org/grpc v1.84.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
-)
-
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/adapters/azure => ../../adapters/azure
-	github.com/ubgo/filesystem/adapters/cloudinary => ../../adapters/cloudinary
-	github.com/ubgo/filesystem/adapters/ftp => ../../adapters/ftp
-	github.com/ubgo/filesystem/adapters/gcs => ../../adapters/gcs
-	github.com/ubgo/filesystem/adapters/s3 => ../../adapters/s3
-	github.com/ubgo/filesystem/adapters/sftp => ../../adapters/sftp
-	github.com/ubgo/filesystem/adapters/vercelblob => ../../adapters/vercelblob
-	github.com/ubgo/filesystem/adapters/webdav => ../../adapters/webdav
 )

@@ -2,10 +2,10 @@ module github.com/ubgo/filesystem/contrib/imaging
 
 go 1.26.0
 
-require github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+require github.com/ubgo/filesystem v0.1.0
 
 require (
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/records v0.1.0
 	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
 	golang.org/x/image v0.46.0
 )
@@ -30,9 +30,4 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.60.1 // indirect
-)
-
-replace (
-	github.com/ubgo/filesystem => ../../
-	github.com/ubgo/filesystem/records => ../../records
 )

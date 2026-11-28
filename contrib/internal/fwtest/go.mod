@@ -5,14 +5,9 @@ module github.com/ubgo/filesystem/contrib/internal/fwtest
 
 go 1.26.0
 
-replace (
-	github.com/ubgo/filesystem => ../../../
-	github.com/ubgo/filesystem/records => ../../../records
-)
-
 require (
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem/records v0.1.0
 	github.com/ubgo/sqlb v0.0.0-20260928141554-6bca77f855f6
 	modernc.org/sqlite v1.60.1
 )
