@@ -8,7 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.0
 	github.com/johannesboyne/gofakes3 v1.2.0
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/adapters/azure v0.1.0
+	github.com/ubgo/filesystem/adapters/azure v0.1.1
 	github.com/ubgo/filesystem/adapters/cloudinary v0.1.0
 	github.com/ubgo/filesystem/adapters/ftp v0.1.0
 	github.com/ubgo/filesystem/adapters/gcs v0.1.0
@@ -69,7 +69,7 @@ require (
 	github.com/klauspost/compress v1.19.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/kr/fs v0.1.0 // indirect
-	github.com/pierrec/lz4/v4 v4.1.28 // indirect
+	github.com/pierrec/lz4/v4 v4.1.34 // indirect
 	github.com/pkg/sftp v1.13.11 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/ryszard/goskiplist v0.0.0-20150312221310-2dfbae5fcf46 // indirect
