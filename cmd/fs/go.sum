@@ -174,8 +174,8 @@ github.com/spiffe/go-spiffe/v2 v2.8.1 h1:eXZMLsu+3MLEPJyGJkolqtVrteZfQdUpOWj6LTi
 github.com/spiffe/go-spiffe/v2 v2.8.1/go.mod h1:47Q0Q9/AqGha8QLHp+kxpH4Wca7X7EnOtlIJy3mxZ3U=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
-github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
+github.com/ubgo/filesystem v0.1.1 h1:lz8KqauTFWHh+dz6nmi2Fk9j5PyIIzuSJKDnPv9+L3s=
+github.com/ubgo/filesystem v0.1.1/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
 github.com/ubgo/filesystem/adapters/azure v0.1.1 h1:1KNui7piOEI3oxm6UB1hYoOgzyoY5d4oJH2D1iQhq5M=
 github.com/ubgo/filesystem/adapters/azure v0.1.1/go.mod h1:cf8yQkWfxVwcwaW3B1R+f8xgHIbs88FP/HDikOTC6ak=
 github.com/ubgo/filesystem/adapters/cloudinary v0.1.0 h1:BLHMC1AV4HqkTN+7++VJBkhNC3LcrWSC4iOLOk1Sweg=

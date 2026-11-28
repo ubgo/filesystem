@@ -7,7 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.20.6
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.0
 	github.com/johannesboyne/gofakes3 v1.2.0
-	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem v0.1.1
 	github.com/ubgo/filesystem/adapters/azure v0.1.1
 	github.com/ubgo/filesystem/adapters/cloudinary v0.1.0
 	github.com/ubgo/filesystem/adapters/ftp v0.1.0
