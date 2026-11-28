@@ -1,6 +1,7 @@
 package records_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -144,37 +145,62 @@ func TestFaultSweep(t *testing.T) {
 }
 
 // TestMigrateFaultSweep fails every database step of a first Migrate in
-// turn, each time on a fresh database: the failed run reports the fault,
-// and the next run (as after a crash and restart) completes the schema.
+// turn, each time on a fresh database: the steps are counted on a clean
+// first Migrate, then each one is made to fail. A failed run reports the
+// fault, and the next run (as after a crash and restart) completes the
+// schema. A step the migration lock retries (on SQLite the lock row's
+// writes are retried while refused) leaves the run itself to complete it.
 // On MySQL, whose DDL commits as it goes, this proves a half-applied
 // migration is finished rather than broken.
 func TestMigrateFaultSweep(t *testing.T) {
+	open := func(t *testing.T) (*records.Store, *testdb.Faults) {
+		db, faults := testdb.OpenFaulty(t)
+		mgr, _ := filesystem.NewManager()
+		s, err := records.New(db, testDialect(), mgr, records.WithPlugins(&recorder{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, faults
+	}
+	var total int
+	t.Run("count", func(t *testing.T) {
+		s, faults := open(t)
+		faults.Arm(0)
+		if _, err := s.Migrate(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		total = faults.Steps()
+	})
+	if total == 0 {
+		t.Fatal("Migrate took no database step")
+	}
+	reported := 0
 	// One subtest per step, so each step's database and its connections
 	// are released before the next (Postgres caps its clients).
-	done := false
-	for n := 1; !done; n++ {
+	for n := 1; n <= total; n++ {
 		t.Run(fmt.Sprintf("step %d", n), func(t *testing.T) {
-			db, faults := testdb.OpenFaulty(t)
-			mgr, _ := filesystem.NewManager()
-			s, err := records.New(db, testDialect(), mgr, records.WithPlugins(&recorder{}))
-			if err != nil {
-				t.Fatal(err)
-			}
+			s, faults := open(t)
 			faults.Arm(n)
-			_, err = s.Migrate(t.Context())
+			_, err := s.Migrate(t.Context())
 			faults.Arm(0)
-			if err == nil {
-				if n == 1 {
-					t.Fatal("Migrate took no database step")
+			switch {
+			case err == nil:
+				// The step was retried and the run completed, or it was
+				// the release of the lock, whose connection is then
+				// discarded: either way the lock must be free for the
+				// next Migrate.
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				defer cancel()
+				if _, err := s.Migrate(ctx); err != nil {
+					t.Fatalf("a Migrate after a run that absorbed step %d: %v", n, err)
 				}
-				done = true
-				return
-			}
-			if !errors.Is(err, testdb.ErrInjected) {
+			case errors.Is(err, testdb.ErrInjected):
+				reported++
+				if _, err := s.Migrate(t.Context()); err != nil {
+					t.Fatalf("the Migrate after the failure: %v", err)
+				}
+			default:
 				t.Fatalf("err = %v, want the injected fault", err)
-			}
-			if _, err := s.Migrate(t.Context()); err != nil {
-				t.Fatalf("the Migrate after the failure: %v", err)
 			}
 			if _, err := s.Files(t.Context(), records.FileQuery{Scope: "t"}); err != nil {
 				t.Fatalf("the schema is unusable: %v", err)
@@ -184,4 +210,8 @@ func TestMigrateFaultSweep(t *testing.T) {
 			return
 		}
 	}
+	if reported == 0 {
+		t.Fatalf("none of the %d steps reported its fault", total)
+	}
+	t.Logf("%d database steps, %d reported their fault, the rest were retried", total, reported)
 }
