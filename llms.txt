@@ -149,6 +149,8 @@ Every page below is plain Markdown in the repository. Code blocks in the guides 
 - `go get github.com/ubgo/filesystem`
 - `go get github.com/ubgo/filesystem/adapters/s3`
 - `go get github.com/ubgo/filesystem/records`
+- `go install github.com/ubgo/filesystem/cmd/fs@latest`
+- Every module is tagged on its own: the core `vX.Y.Z`, every other module `<module path>/vX.Y.Z`; each installs alone.
 
 ## Links
 - Repository: https://github.com/ubgo/filesystem

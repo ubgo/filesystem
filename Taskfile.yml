@@ -10,9 +10,11 @@ set: [pipefail]
 # services or measure coverage; plain runs use Go's test cache.
 
 # Every module of the repository. The root is the core module (standard
-# library only); each other directory has its own go.mod with a replace
-# back to the root, so a test of one module always builds against the
-# working tree of the others.
+# library only); each other directory has its own go.mod requiring its
+# siblings at released versions (no replace: Go ignores it for users). The
+# `work` task writes an untracked go.work over every module, so a test of
+# one module always builds against the working tree of the others; every
+# task that builds or tests depends on it. GOWORK=off builds as a user does.
 vars:
   MODULES: '. adapters/s3 adapters/gcs adapters/azure adapters/sftp adapters/ftp adapters/sqlblob adapters/webdav adapters/dropbox adapters/onedrive adapters/gdrive adapters/vercelblob adapters/cloudinary records contrib/imaging contrib/imaging/webp contrib/imaging/avif contrib/imaging/heic contrib/imaging/icc contrib/archive contrib/crypt contrib/remote contrib/pickers contrib/cloudfront contrib/cloudflare contrib/notify contrib/notify/eventgrid contrib/notify/sqs contrib/notify/pubsub contrib/otel contrib/keynorm contrib/tus cmd/fs examples examples/frameworks examples/gqlgen examples/media examples/remote-media examples/imaging-codecs examples/documents examples/pickers-import contrib/internal/fwtest contrib/gin contrib/echo contrib/fiber contrib/chi contrib/gqlgen contrib/video contrib/audio contrib/videoplatform contrib/pdf contrib/office contrib/ocr contrib/vision contrib/svg contrib/svg/raster contrib/sqlc contrib/gorm contrib/ent jobs jobs/diskjobs jobs/river jobs/asynq'
   SEAWEED_PORT: '8333'
@@ -34,14 +36,22 @@ tasks:
     desc: List every task
     cmds: ['task --list']
 
+  work:
+    desc: Write the untracked go.work over every module of the repository (run again after adding a module)
+    cmds:
+      - test -f go.work || go work init
+      - go work use -r .
+
   build:
     desc: Compile every package of every module
+    deps: [work]
     cmds:
       - for: {var: MODULES, split: ' '}
         cmd: cd {{.ITEM}} && go build ./...
 
   test:
     desc: Run the tests of every module
+    deps: [work]
     cmds:
       - for: {var: MODULES, split: ' '}
         cmd: cd {{.ITEM}} && testlock go test ./...
@@ -52,6 +62,7 @@ tasks:
 
   vet:
     desc: go vet every module, for the host and for Linux, Windows and FreeBSD (the local driver's platform claims)
+    deps: [work]
     cmds:
       - for: {var: MODULES, split: ' '}
         cmd: cd {{.ITEM}} && testlock go vet ./...
@@ -90,6 +101,7 @@ tasks:
 
   cover:
     desc: Statement coverage per package of every module; the profiles land in .cover/
+    deps: [work]
     cmds:
       - mkdir -p .cover
       # jobs/diskjobs (a module of its own) holds the scheduler and the
@@ -117,6 +129,7 @@ tasks:
 
   test:s3:
     desc: Run the S3 conformance suite and the pinned-headers check against a throwaway SeaweedFS (signature checks on), then remove it
+    deps: [work]
     cmds:
       - defer: docker compose --profile s3 down -v
       - task: services:up
@@ -130,6 +143,7 @@ tasks:
 
   test:rustfs:
     desc: Run the S3 conformance suite and the pinned-headers check against a throwaway RustFS, then remove it
+    deps: [work]
     cmds:
       - defer: docker compose --profile rustfs down -v
       - task: services:up
@@ -148,7 +162,7 @@ tasks:
 
   test:engines:
     desc: Run the records module (core, its plugins and recordshttp), adapters/sqlblob, contrib/imaging (variants, dimensions) and contrib/videoplatform on SQLite, Postgres and a throwaway MySQL; each test gets its own schema or database (records/recordstest), and the MySQL container is removed afterwards
-    deps: [engines:pg]
+    deps: [work, engines:pg]
     cmds:
       - defer: docker compose --profile mysql down -v
       - task: services:up
@@ -164,7 +178,7 @@ tasks:
 
   cover:records:
     desc: Coverage of the records module merged across SQLite, Postgres and a throwaway MySQL (each engine covers its own branches)
-    deps: [engines:pg]
+    deps: [work, engines:pg]
     cmds:
       - defer: docker compose --profile mysql down -v
       - task: services:up
@@ -180,6 +194,7 @@ tasks:
 
   test:azure:
     desc: Run the Azure driver's tests, the conformance suite and the Azure example against a throwaway Azurite, then remove it; without Azurite they skip
+    deps: [work]
     cmds:
       - defer: docker compose --profile azure down -v
       - task: services:up
@@ -194,6 +209,7 @@ tasks:
 
   test:asynq:
     desc: Run the jobs/asynq adapter's tests against a throwaway Redis from compose.yml, then remove it
+    deps: [work]
     cmds:
       - defer: docker compose --profile redis down -v
       - task: services:up
@@ -226,7 +242,7 @@ tasks:
     cmds: ['internal/scripts/mermaid-check.sh']
 
   tidy:
-    desc: go mod tidy in every module
+    desc: go mod tidy in every module, each against the published versions of its siblings (GOWORK=off), as a user resolves it
     cmds:
       - for: {var: MODULES, split: ' '}
-        cmd: cd {{.ITEM}} && GOFLAGS=-mod=mod go mod tidy
+        cmd: cd {{.ITEM}} && GOWORK=off GOFLAGS=-mod=mod go mod tidy

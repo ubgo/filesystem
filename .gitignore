@@ -36,3 +36,7 @@ examples/storage/
 
 # lore
 .lore/data/**/.tmp-*
+
+# Go workspace over every module for local development (task work); never committed
+/go.work
+/go.work.sum

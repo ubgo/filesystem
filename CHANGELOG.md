@@ -4,7 +4,9 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
-The first version of the library. Modules are installed with `go get <module-path>@latest`, or used through a `replace` directive.
+## v0.1.0 (2026-11-28)
+
+The first version of the library, and its first tags. Every module is tagged on its own: the core as `v0.1.0`, every other module as `<module path>/v0.1.0` (for example `adapters/s3/v0.1.0`). Each module now requires its sibling modules at that released version instead of a placeholder version resolved through `replace` directives, which Go ignores outside the repository; so any module installs on its own with `go get <module path>@v0.1.0` (or `@latest`), and `go install github.com/ubgo/filesystem/cmd/fs@v0.1.0` works. Before this, every module but the core failed to install from outside with `unknown revision 000000000000`. Working on several modules at once now uses a `go.work` file (`task work`, see CONTRIBUTING.md).
 
 ### Core (`github.com/ubgo/filesystem`, standard library only)
 
