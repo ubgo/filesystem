@@ -13,11 +13,11 @@ import (
 type RetentionMode string
 
 const (
-	// RetentionUnlocked: the date can be shortened or removed later by a
+	// RetentionUnlocked means the date can be shortened or removed later by a
 	// caller with storage.objects.overrideUnlockedRetention, so a mistake
 	// can be undone. The default.
 	RetentionUnlocked RetentionMode = "Unlocked"
-	// RetentionLocked: WORM compliance; the date can only be extended, and
+	// RetentionLocked means WORM compliance; the date can only be extended, and
 	// the object cannot be deleted or replaced before it, by anyone.
 	RetentionLocked RetentionMode = "Locked"
 )

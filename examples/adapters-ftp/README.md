@@ -37,7 +37,7 @@ refused DSN (no root directory): invalid_argument
 ## The code
 
 <!-- ds:block id=opendisk-k9z3v2xh -->
-**openDisk** · [`examples/adapters-ftp/main.go:104-113`](main.go#L104-L113)
+**openDisk** · [`examples/adapters-ftp/main.go:109-118`](main.go#L109-L118)
 
 ```go
 func openDisk(ctx context.Context, addr string) (*filesystem.Disk, error) {
@@ -56,7 +56,7 @@ func openDisk(ctx context.Context, addr string) (*filesystem.Disk, error) {
 The upload, the move into the archive and the streamed copy:
 
 <!-- ds:block id=uploadandarchive-qepk3c5b -->
-**uploadAndArchive** · [`examples/adapters-ftp/main.go:148-163`](main.go#L148-L163)
+**uploadAndArchive** · [`examples/adapters-ftp/main.go:153-168`](main.go#L153-L168)
 
 ```go
 func uploadAndArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {

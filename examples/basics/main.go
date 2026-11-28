@@ -26,16 +26,21 @@ import (
 )
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	dir, err := os.MkdirTemp("", "filesystem-basics-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := run(context.Background(), os.Stdout, dir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return run(context.Background(), os.Stdout, dir)
 }
 
 // run is main without the process: it writes what it does to out.

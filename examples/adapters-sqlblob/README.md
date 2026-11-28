@@ -38,7 +38,7 @@ signed download: status 200, "new"
 ## The code
 
 <!-- ds:block id=opendb-by52a2x6 -->
-**openDB** · [`examples/adapters-sqlblob/main.go:61-73`](main.go#L61-L73)
+**openDB** · [`examples/adapters-sqlblob/main.go:66-78`](main.go#L66-L78)
 
 ```go
 func openDB(ctx context.Context, out io.Writer, dir string) (*sql.DB, error) {
@@ -58,7 +58,7 @@ func openDB(ctx context.Context, out io.Writer, dir string) (*sql.DB, error) {
 <!-- /ds:block hash=e4afc4 -->
 
 <!-- ds:block id=opendisk-zrrtfejx -->
-**openDisk** · [`examples/adapters-sqlblob/main.go:79-93`](main.go#L79-L93)
+**openDisk** · [`examples/adapters-sqlblob/main.go:84-98`](main.go#L84-L98)
 
 ```go
 func openDisk(ctx context.Context, db *sql.DB, opts ...filesystem.Option) (*filesystem.Disk, error) {
@@ -80,7 +80,7 @@ func openDisk(ctx context.Context, db *sql.DB, opts ...filesystem.Option) (*file
 <!-- /ds:block hash=93d861 -->
 
 <!-- ds:block id=printschema-e57cnyep -->
-**printSchema** · [`examples/adapters-sqlblob/main.go:100-113`](main.go#L100-L113)
+**printSchema** · [`examples/adapters-sqlblob/main.go:105-118`](main.go#L105-L118)
 
 ```go
 func printSchema(out io.Writer, db *sql.DB) error {
@@ -101,7 +101,7 @@ func printSchema(out io.Writer, db *sql.DB) error {
 <!-- /ds:block hash=f2b753 -->
 
 <!-- ds:block id=storeavatar-fcvty6sj -->
-**storeAvatar** · [`examples/adapters-sqlblob/main.go:118-140`](main.go#L118-L140)
+**storeAvatar** · [`examples/adapters-sqlblob/main.go:123-145`](main.go#L123-L145)
 
 ```go
 func storeAvatar(ctx context.Context, out io.Writer, disk *filesystem.Disk) (filesystem.Entry, error) {
@@ -131,7 +131,7 @@ func storeAvatar(ctx context.Context, out io.Writer, disk *filesystem.Disk) (fil
 <!-- /ds:block hash=b5f704 -->
 
 <!-- ds:block id=conditionalwrites-7v2h6h4g -->
-**conditionalWrites** · [`examples/adapters-sqlblob/main.go:146-163`](main.go#L146-L163)
+**conditionalWrites** · [`examples/adapters-sqlblob/main.go:151-168`](main.go#L151-L168)
 
 ```go
 func conditionalWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk, e filesystem.Entry) error {
@@ -156,7 +156,7 @@ func conditionalWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk
 <!-- /ds:block hash=8630df -->
 
 <!-- ds:block id=copyandlist-3skkpass -->
-**copyAndList** · [`examples/adapters-sqlblob/main.go:168-179`](main.go#L168-L179)
+**copyAndList** · [`examples/adapters-sqlblob/main.go:173-184`](main.go#L173-L184)
 
 ```go
 func copyAndList(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -175,7 +175,7 @@ func copyAndList(ctx context.Context, out io.Writer, disk *filesystem.Disk) erro
 <!-- /ds:block hash=721ae0 -->
 
 <!-- ds:block id=usage-hgxnn7q9 -->
-**usage** · [`examples/adapters-sqlblob/main.go:186-204`](main.go#L186-L204)
+**usage** · [`examples/adapters-sqlblob/main.go:191-209`](main.go#L191-L209)
 
 ```go
 func usage(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -201,7 +201,7 @@ func usage(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
 <!-- /ds:block hash=8c652c -->
 
 <!-- ds:block id=movetoarchive-4z3vjndu -->
-**moveToArchive** · [`examples/adapters-sqlblob/main.go:209-217`](main.go#L209-L217)
+**moveToArchive** · [`examples/adapters-sqlblob/main.go:214-222`](main.go#L214-L222)
 
 ```go
 func moveToArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -217,7 +217,7 @@ func moveToArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) er
 <!-- /ds:block hash=0ce264 -->
 
 <!-- ds:block id=signedlinks-cqmrte9w -->
-**signedLinks** · [`examples/adapters-sqlblob/main.go:223-248`](main.go#L223-L248)
+**signedLinks** · [`examples/adapters-sqlblob/main.go:228-253`](main.go#L228-L253)
 
 ```go
 func signedLinks(ctx context.Context, out io.Writer, db *sql.DB, plain *filesystem.Disk) error {

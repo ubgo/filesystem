@@ -262,7 +262,7 @@ func TestChunkedStagingFailures(t *testing.T) {
 			}
 			return nil
 		}, 1},
-		"claim cannot write": {func(op, key string, o filesystem.WriteOptions) error {
+		"claim cannot write": {func(op, key string, _ filesystem.WriteOptions) error {
 			if assembling.Load() && op == "write" && strings.HasSuffix(key, "manifest.json") {
 				return filesystem.ErrUnavailable
 			}

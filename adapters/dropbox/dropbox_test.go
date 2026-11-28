@@ -153,7 +153,7 @@ func keysOf(m map[string]*fakeFile) []string {
 // another host.
 func TestTokenOnlyToTheAPI(t *testing.T) {
 	ctx := context.Background()
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		t.Errorf("redirect followed to another host (Authorization %q)", r.Header.Get("Authorization"))
 	}))
 	defer other.Close()
@@ -242,7 +242,7 @@ func TestStatusMapping(t *testing.T) {
 		{http.StatusBadRequest, "", filesystem.CodeInvalidArgument},
 	}
 	for _, c := range cases {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Retry-After", "7")
 			w.WriteHeader(c.status)
 			_, _ = fmt.Fprintf(w, `{"error_summary": %q}`, c.summary)

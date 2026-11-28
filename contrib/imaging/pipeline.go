@@ -348,14 +348,14 @@ func (p *Pipeline) decode(data []byte, maxPixels int64) (image.Image, error) {
 	return img, nil
 }
 
-// readLimited reads r up to max bytes, or fails with CodeTooLarge.
-func readLimited(r io.Reader, max int64) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, max+1))
+// readLimited reads r up to limit bytes, or fails with CodeTooLarge.
+func readLimited(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > max {
-		return nil, filesystem.Errorf(filesystem.CodeTooLarge, "imaging: input exceeds %d bytes", max)
+	if int64(len(data)) > limit {
+		return nil, filesystem.Errorf(filesystem.CodeTooLarge, "imaging: input exceeds %d bytes", limit)
 	}
 	return data, nil
 }

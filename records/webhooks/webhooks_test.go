@@ -189,7 +189,9 @@ func TestRetriesWithBackoffThenFails(t *testing.T) {
 		t.Fatalf("after one failure = %+v", d)
 	}
 	// Not due again before its backoff.
-	e.p.Deliver(t.Context(), e.store, e.now.Add(time.Second))
+	if _, err := e.p.Deliver(t.Context(), e.store, e.now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	if len(e.rc.ids) != 1 {
 		t.Fatalf("retried before the backoff: %d attempts", len(e.rc.ids))
 	}
@@ -248,7 +250,9 @@ func TestRemovedEndpointFailsItsDeliveries(t *testing.T) {
 	if ok, err := e.p.RemoveEndpoint(t.Context(), e.store, scope, e.ep.ID); err != nil || !ok {
 		t.Fatalf("RemoveEndpoint = %v, %v", ok, err)
 	}
-	e.p.Deliver(t.Context(), e.store, e.now)
+	if _, err := e.p.Deliver(t.Context(), e.store, e.now); err != nil {
+		t.Fatal(err)
+	}
 	failed, _ := e.p.Deliveries(t.Context(), e.store, scope, webhooks.StateFailed)
 	if len(failed) != 1 || failed[0].LastError != "endpoint removed" || len(e.rc.ids) != 0 {
 		t.Fatalf("failed = %+v, sent %d", failed, len(e.rc.ids))

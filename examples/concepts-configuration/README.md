@@ -49,7 +49,7 @@ ParseSize("-1KB"): invalid_argument
 The Mux holds exactly the drivers this program imports; importing a driver package registers nothing.
 
 <!-- ds:block id=newmux-6gp3nw3a -->
-**newMux** · [`examples/concepts-configuration/main.go:68-77`](main.go#L68-L77)
+**newMux** · [`examples/concepts-configuration/main.go:73-82`](main.go#L73-L82)
 
 ```go
 func newMux() (*filesystem.Mux, error) {
@@ -68,7 +68,7 @@ func newMux() (*filesystem.Mux, error) {
 The parameters every scheme accepts, and what they change.
 
 <!-- ds:block id=openwithparams-e2jtzbhn -->
-**openWithParams** · [`examples/concepts-configuration/main.go:83-101`](main.go#L83-L101)
+**openWithParams** · [`examples/concepts-configuration/main.go:88-106`](main.go#L88-L106)
 
 ```go
 func openWithParams(ctx context.Context, mux *filesystem.Mux, dir string, out io.Writer) error {
@@ -96,7 +96,7 @@ func openWithParams(ctx context.Context, mux *filesystem.Mux, dir string, out io
 Configuration mistakes fail at start-up.
 
 <!-- ds:block id=refusals-2dba5qe4 -->
-**refusals** · [`examples/concepts-configuration/main.go:107-119`](main.go#L107-L119)
+**refusals** · [`examples/concepts-configuration/main.go:112-124`](main.go#L112-L124)
 
 ```go
 func refusals(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
@@ -118,7 +118,7 @@ func refusals(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
 Every disk from variables, with a map standing in for the process environment.
 
 <!-- ds:block id=fromenvironment-tvhw2dwd -->
-**fromEnvironment** · [`examples/concepts-configuration/main.go:125-144`](main.go#L125-L144)
+**fromEnvironment** · [`examples/concepts-configuration/main.go:130-149`](main.go#L130-L149)
 
 ```go
 func fromEnvironment(ctx context.Context, mux *filesystem.Mux, dir string, out io.Writer) (*filesystem.Manager, error) {
@@ -147,7 +147,7 @@ func fromEnvironment(ctx context.Context, mux *filesystem.Mux, dir string, out i
 The Manager's start-up check and a copy across two disks.
 
 <!-- ds:block id=managerops-tze3ff3x -->
-**managerOps** · [`examples/concepts-configuration/main.go:149-173`](main.go#L149-L173)
+**managerOps** · [`examples/concepts-configuration/main.go:154-178`](main.go#L154-L178)
 
 ```go
 func managerOps(ctx context.Context, mgr *filesystem.Manager, out io.Writer) error {
@@ -181,7 +181,7 @@ func managerOps(ctx context.Context, mgr *filesystem.Manager, out io.Writer) err
 A missing variable is named in the error.
 
 <!-- ds:block id=missingvariable-fv6t3a7d -->
-**missingVariable** · [`examples/concepts-configuration/main.go:178-183`](main.go#L178-L183)
+**missingVariable** · [`examples/concepts-configuration/main.go:183-188`](main.go#L183-L188)
 
 ```go
 func missingVariable(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
@@ -196,7 +196,7 @@ func missingVariable(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
 Human-readable sizes from configuration.
 
 <!-- ds:block id=sizes-82ucppeh -->
-**sizes** · [`examples/concepts-configuration/main.go:189-204`](main.go#L189-L204)
+**sizes** · [`examples/concepts-configuration/main.go:194-209`](main.go#L194-L209)
 
 ```go
 func sizes(out io.Writer) error {

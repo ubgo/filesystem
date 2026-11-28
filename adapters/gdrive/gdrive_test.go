@@ -276,7 +276,7 @@ func TestStatusMapping(t *testing.T) {
 		{http.StatusBadRequest, "invalid", filesystem.CodeInvalidArgument},
 	}
 	for _, c := range cases {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(c.status)
 			_, _ = fmt.Fprintf(w, `{"error":{"errors":[{"reason":%q}]}}`, c.reason)
 		}))

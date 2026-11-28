@@ -27,8 +27,10 @@ const (
 
 	// onProject is the kind of grants on the app's projects.
 	onProject acl.ResourceKind = "project"
-	carol                      = "user:carol"
-	dave                       = "user:dave"
+
+	// carol and dave are the subjects the walkthrough grants to.
+	carol = "user:carol"
+	dave  = "user:dave"
 	// grantLife is how long Carol's grant lasts: "access until Friday".
 	grantLife = 72 * time.Hour
 )

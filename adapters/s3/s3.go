@@ -36,12 +36,12 @@ import (
 type VisibilityMode string
 
 const (
-	// VisibilityNone: the bucket's policy decides who can read objects; the
+	// VisibilityNone means the bucket's policy decides who can read objects; the
 	// driver sends no ACLs and does not claim the SetVisibility capability.
 	// Correct for R2, B2, most self-hosted stores, and AWS buckets with
 	// "bucket owner enforced" object ownership (the AWS default since 2023).
 	VisibilityNone VisibilityMode = "none"
-	// VisibilityACL: per-object canned ACLs (public-read / private), for AWS
+	// VisibilityACL means per-object canned ACLs (public-read / private), for AWS
 	// buckets that still allow ACLs.
 	VisibilityACL VisibilityMode = "acl"
 )
@@ -450,10 +450,10 @@ func mapErr(err error) error {
 // than from a real answer). resp and its inner smithy error are non-nil:
 // errors.As found resp, and the SDK's As support needs the inner error.
 func httpResponse(resp *awshttp.ResponseError) *http.Response {
-	if resp.ResponseError.Response == nil {
+	if resp.Response == nil {
 		return nil
 	}
-	return resp.ResponseError.Response.Response
+	return resp.Response.Response
 }
 
 func codeForStatus(status int) filesystem.Code {

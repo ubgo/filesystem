@@ -64,7 +64,7 @@ func (f *dropFs) Rename(oldname, newname string) error {
 		return errors.New("permission denied")
 	}
 	if _, err := f.Stat(newname); err == nil && f.refuseExisting {
-		return errors.New("Cannot create a file when that file already exists.")
+		return errors.New(iisExistsReply)
 	}
 	return f.Fs.Rename(oldname, newname)
 }

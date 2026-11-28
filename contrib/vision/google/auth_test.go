@@ -25,7 +25,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 // that authenticates, no API key is needed and none is sent; without
 // either, New refuses.
 func TestNew_OAuthWithoutAPIKey(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"responses":[{"labelAnnotations":[{"description":"Dog","score":0.9}]}]}`))
 	}))
 	defer srv.Close()

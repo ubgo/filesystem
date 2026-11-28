@@ -54,7 +54,7 @@ func TestReceiveStoresPolicyHeaders(t *testing.T) {
 	}
 
 	// The headers see the file as stored, after Process renamed it.
-	p.Process = func(_ context.Context, in upload.Info, body io.Reader) (io.Reader, upload.Info, error) {
+	p.Process = func(_ context.Context, _ upload.Info, body io.Reader) (io.Reader, upload.Info, error) {
 		return body, upload.Info{Filename: "clean.png"}, nil
 	}
 	res, err := upload.Receive(ctx, d, strings.NewReader(pngData), "raw.png", p)

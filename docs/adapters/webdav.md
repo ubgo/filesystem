@@ -32,7 +32,7 @@ The DSN form is `webdavs://<user>@<host>/<path>?password_env=<VAR>` for https, a
 Plus the Mux's own `prefix`, `public_url`, `visibility` and `readonly` (see [configuration](../concepts/configuration.md)). Register the opener under both schemes:
 
 <!-- ds:block id=opendisk-nf626p2g -->
-**openDisk** · [`examples/adapters-webdav/main.go:71-80`](../../examples/adapters-webdav/main.go#L71-L80)
+**openDisk** · [`examples/adapters-webdav/main.go:76-85`](../../examples/adapters-webdav/main.go#L76-L85)
 
 ```go
 func openDisk(ctx context.Context, host string) (*filesystem.Disk, error) {
@@ -97,7 +97,7 @@ drv, err = webdav.New(ctx, webdav.Config{
 A write `PUT`s the body under a temporary name and `MOVE`s it into place, so the report below is never visible half-written. `Copy` and `Move` are a single server-side `COPY` and `MOVE`: no byte travels through your process.
 
 <!-- ds:block id=storereport-mmrnx7vt -->
-**storeReport** · [`examples/adapters-webdav/main.go:116-135`](../../examples/adapters-webdav/main.go#L116-L135)
+**storeReport** · [`examples/adapters-webdav/main.go:121-140`](../../examples/adapters-webdav/main.go#L121-L140)
 
 ```go
 func storeReport(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -130,7 +130,7 @@ The content type comes from the extension (`text/csv; charset=utf-8`), not from 
 WebDAV has real collections, so the disk declares `Dirs`: `MakeDir` creates a collection (with `MKCOL`, parents first) and `DirExists` asks the server. Unlike local disk and FTP, deleting the last file under a collection keeps the collection, because a WebDAV `DELETE` of a collection is recursive and checking it is empty first would race a concurrent write into it. `DeletePrefix` removes it.
 
 <!-- ds:block id=directories-uqurjtmh -->
-**directories** · [`examples/adapters-webdav/main.go:140-162`](../../examples/adapters-webdav/main.go#L140-L162)
+**directories** · [`examples/adapters-webdav/main.go:145-167`](../../examples/adapters-webdav/main.go#L145-L167)
 
 ```go
 func directories(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -166,7 +166,7 @@ A listing is built from files only, so the empty `inbox/2026` collection never a
 The disk declares `[copy,move,delete-prefix,sweep-abandoned,find-abandoned,dirs]`, plus `case-insensitive` when the probe finds the server's storage folds case. There is no visibility, metadata, stored content type or headers (servers differ in what they keep), no signed URLs, and no conditional write: a `MOVE` with `Overwrite: F` is a check-then-rename on common servers, not an atomic create. Asking for any of them is refused before a request, never silently dropped:
 
 <!-- ds:block id=refusedwrites-k5jge7dv -->
-**refusedWrites** · [`examples/adapters-webdav/main.go:168-177`](../../examples/adapters-webdav/main.go#L168-L177)
+**refusedWrites** · [`examples/adapters-webdav/main.go:173-182`](../../examples/adapters-webdav/main.go#L173-L182)
 
 ```go
 func refusedWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -189,7 +189,7 @@ The program prints `metadata: unsupported`, `if-not-exists: unsupported` and `re
 A process that dies between the staging `PUT` and the `MOVE` leaves a file in `.filesystem/tmp`. `FindAbandoned` lists such files older than a cutoff without touching them; `SweepAbandoned` removes the same set. Only files named the way `Write` names them (26 characters of lower-case base32) are ever touched. The example plants one, a day old, the way a crash would:
 
 <!-- ds:block id=sweepstaged-8xge4twb -->
-**sweepStaged** · [`examples/adapters-webdav/main.go:184-207`](../../examples/adapters-webdav/main.go#L184-L207)
+**sweepStaged** · [`examples/adapters-webdav/main.go:189-212`](../../examples/adapters-webdav/main.go#L189-L212)
 
 ```go
 func sweepStaged(ctx context.Context, out io.Writer, disk *filesystem.Disk, appDir string) error {
@@ -226,7 +226,7 @@ Run the sweep from a maintenance job (see [maintenance jobs](../concepts/mainten
 The opener refuses a DSN that would put the password at risk before it sends anything:
 
 <!-- ds:block id=refuseddsns-2pq3n5d3 -->
-**refusedDSNs** · [`examples/adapters-webdav/main.go:213-225`](../../examples/adapters-webdav/main.go#L213-L225)
+**refusedDSNs** · [`examples/adapters-webdav/main.go:218-230`](../../examples/adapters-webdav/main.go#L218-L230)
 
 ```go
 func refusedDSNs(ctx context.Context, out io.Writer, host string) {

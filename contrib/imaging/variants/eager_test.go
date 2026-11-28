@@ -22,7 +22,7 @@ func TestEager(t *testing.T) {
 	disk, _ := filesystem.NewDisk("media", memory.New())
 	mgr, _ := filesystem.NewManager(disk)
 	var failed []string
-	p, err := variants.New(transforms, imaging.Options{}, variants.WithEager(func(_ context.Context, f records.File, name string, err error) {
+	p, err := variants.New(transforms, imaging.Options{}, variants.WithEager(func(_ context.Context, f records.File, name string, _ error) {
 		failed = append(failed, f.Key+"/"+name)
 	}, "thumb"))
 	if err != nil {

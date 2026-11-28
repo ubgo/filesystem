@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"flag"
-	"fmt"
 	"time"
 
 	"github.com/ubgo/filesystem"
@@ -80,11 +79,11 @@ func cmdSync(ctx context.Context, c *cli, args []string) error {
 		}
 		switch {
 		case it.Err != nil:
-			fmt.Fprintf(c.stderr, "fs: %s %s: %v\n", it.Action, it.Key, it.Err)
+			c.warnf("fs: %s %s: %v\n", it.Action, it.Key, it.Err)
 		case opts.DryRun:
-			fmt.Fprintf(c.stdout, "would %s %s -> %s\n", it.Action, it.Key, it.Target)
+			c.printf("would %s %s -> %s\n", it.Action, it.Key, it.Target)
 		default:
-			fmt.Fprintf(c.stdout, "%s %s -> %s\n", it.Action, it.Key, it.Target)
+			c.printf("%s %s -> %s\n", it.Action, it.Key, it.Target)
 		}
 	}
 	rep, err := filesystem.Sync(ctx, src, srcDir, dst, dstDir, opts)
@@ -97,7 +96,7 @@ func cmdSync(ctx context.Context, c *cli, args []string) error {
 			return err
 		}
 	} else {
-		fmt.Fprintf(c.stdout, "%d copied, %d deleted, %d unchanged, %d failed\n", rep.Copied, rep.Deleted, rep.Unchanged, rep.Failed)
+		c.printf("%d copied, %d deleted, %d unchanged, %d failed\n", rep.Copied, rep.Deleted, rep.Unchanged, rep.Failed)
 	}
 	if rep.Failed > 0 {
 		return &partialError{failed: rep.Failed, total: rep.Copied + rep.Deleted + rep.Failed}
@@ -132,7 +131,7 @@ func cmdSweep(ctx context.Context, c *cli, args []string) error {
 		out.Count, err = upload.FindStale(ctx, d, dir, cutoff, func(e filesystem.Entry) {
 			out.Keys = append(out.Keys, e.Key)
 			if !c.json {
-				fmt.Fprintf(c.stdout, "would delete %s\n", e.Key)
+				c.printf("would delete %s\n", e.Key)
 			}
 		})
 	} else {
@@ -145,7 +144,7 @@ func cmdSweep(ctx context.Context, c *cli, args []string) error {
 		return emit(c, out)
 	}
 	if !dryRun {
-		fmt.Fprintf(c.stdout, "%d deleted\n", out.Count)
+		c.printf("%d deleted\n", out.Count)
 	}
 	return nil
 }

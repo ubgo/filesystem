@@ -152,7 +152,7 @@ cfg.AuthorizeUpload = func(ctx context.Context, r tus.UploadRequest) error {
 **App.record** · [`examples/recipe-resumable-uploads/main.go:153-169`](../../examples/recipe-resumable-uploads/main.go#L153-L169)
 
 ```go
-func (a *App) record(ctx context.Context, res upload.Result, meta map[string]string) error {
+func (a *App) record(ctx context.Context, res upload.Result, _ map[string]string) error {
 	user, err := userFrom(ctx)
 	if err != nil {
 		return err
@@ -170,9 +170,9 @@ func (a *App) record(ctx context.Context, res upload.Result, meta map[string]str
 	})
 }
 ```
-<!-- /ds:block hash=a22cf5 -->
+<!-- /ds:block hash=56d70f -->
 
-`res` is the `upload.Result` of the stored file: its key, the safe file name from the client's `filename` metadata, the detected type, the size and the SHA-256. `meta` is the client's whole `Upload-Metadata`, for anything else your client sends (an album ID, a caption); treat it as untrusted input.
+`res` is the `upload.Result` of the stored file: its key, the safe file name from the client's `filename` metadata, the detected type, the size and the SHA-256. The third argument, unused here (`_`), is the client's whole `Upload-Metadata`, for anything else your client sends (an album ID, a caption); a `record` that reads it treats it as untrusted input.
 
 `Authorize` runs on every request but CORS preflights, so an anonymous `PATCH`, `HEAD` or `DELETE` is refused with `403` like an anonymous creation; the refusal carries tusd's CORS headers, so a browser client reads the `403` instead of a network error. It checks who is calling, not that the caller created that upload: the upload's URL, a random 128-bit ID, is still what ties a session to its creator, the way presigned URLs are. `record` attaches the file to the user of the request that sent the last chunk, the signed-in user.
 

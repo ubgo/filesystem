@@ -115,7 +115,7 @@ func TestServeEntrySendfileRefusesBadKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	mapped := false
-	sf := &fshttp.Sendfile{Path: func(disk, key string) (string, bool) { mapped = true; return "/internal/" + key, true }}
+	sf := &fshttp.Sendfile{Path: func(_, key string) (string, bool) { mapped = true; return "/internal/" + key, true }}
 	e.Key = "../a.png"
 	rec := httptest.NewRecorder()
 	fshttp.ServeEntry(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), d, e, fshttp.ServeOptions{Sendfile: sf})

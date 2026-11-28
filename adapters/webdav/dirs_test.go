@@ -111,7 +111,7 @@ func TestMakeDirAndDirExists(t *testing.T) {
 // DirExists, and one that describes some other resource is a missing one.
 func TestDirsServerFailures(t *testing.T) {
 	ctx := t.Context()
-	failing := fakeServer(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusInternalServerError) })
+	failing := fakeServer(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) })
 	t.Cleanup(failing.Close)
 	drv := fakeDriver(t, failing.URL)
 	if err := drv.MakeDir(ctx, "x"); err == nil {
@@ -124,7 +124,7 @@ func TestDirsServerFailures(t *testing.T) {
 	if found, err := drv.FindAbandoned(ctx, time.Now()); err != nil || len(found) != 0 {
 		t.Errorf("preview without a staging collection = %+v, %v", found, err)
 	}
-	other := fakeServer(func(w http.ResponseWriter, r *http.Request) {
+	other := fakeServer(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusMultiStatus)
 		_, _ = w.Write([]byte(`<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"></D:multistatus>`))
 	})

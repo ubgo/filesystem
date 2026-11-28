@@ -30,18 +30,24 @@ const (
 )
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	a, err := app.New(ctx, baseURL, fsgin.ScopeOf)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	gin.SetMode(gin.ReleaseMode)
 	log.Printf("listening on %s", baseURL)
 	srv := &http.Server{Addr: addr, Handler: newRouter(a), ReadHeaderTimeout: app.ReadHeaderTimeout}
-	if err := app.ServeUntilDone(ctx, srv); err != nil {
-		log.Fatal(err)
-	}
+	return app.ServeUntilDone(ctx, srv)
 }
 
 // newRouter mounts the library on gin. The signed-in group resolves the

@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/chi
 The guide, with output from a run: [framework adapters](../../docs/integrations/framework-adapters.md). The routing of [`examples/frameworks/adapters/chi`](../../examples/frameworks/adapters/chi/main.go):
 
 <!-- ds:block id=newrouter-h2hv55wp -->
-**newRouter** · [`examples/frameworks/adapters/chi/main.go:51-62`](../../examples/frameworks/adapters/chi/main.go#L51-L62)
+**newRouter** · [`examples/frameworks/adapters/chi/main.go:57-68`](../../examples/frameworks/adapters/chi/main.go#L57-L68)
 
 ```go
 func newRouter(a *app.App) chi.Router {

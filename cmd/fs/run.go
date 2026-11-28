@@ -11,6 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/adapters/azure"
@@ -98,13 +99,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	global := flag.NewFlagSet("fs", flag.ContinueOnError)
 	global.SetOutput(stderr)
 	asJSON := global.Bool("json", false, "machine-readable output")
-	global.Usage = func() { usage(stderr) }
+	global.Usage = func() { warn(stderr, usage()) }
 	if err := global.Parse(args); err != nil {
 		return exitUsage
 	}
 	rest := global.Args()
 	if len(rest) == 0 || rest[0] == "help" {
-		usage(stdout)
+		if _, err := io.WriteString(stdout, usage()); err != nil {
+			return exitFailed
+		}
 		if len(rest) == 0 {
 			return exitUsage
 		}
@@ -112,17 +115,22 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	}
 	cmd, ok := commands[rest[0]]
 	if !ok {
-		fmt.Fprintf(stderr, "fs: unknown command %q\n", rest[0])
-		usage(stderr)
+		warn(stderr, fmt.Sprintf("fs: unknown command %q\n", rest[0])+usage())
 		return exitUsage
 	}
-	c := &cli{stdin: stdin, stdout: stdout, stderr: stderr, getenv: getenv, json: *asJSON, mux: newMux()}
+	out := &stickyWriter{w: stdout}
+	c := &cli{stdin: stdin, stdout: out, stderr: stderr, getenv: getenv, json: *asJSON, mux: newMux()}
 	err := cmd.run(ctx, c, rest[1:])
+	if err == nil && out.err != nil {
+		// The command did its work but its report did not reach the
+		// reader (a full disk, a closed pipe): that is a failure too.
+		err = fmt.Errorf("writing the output: %w", out.err)
+	}
 	switch {
 	case err == nil:
 		return exitOK
 	case errors.Is(err, errUsage):
-		fmt.Fprintf(stderr, "usage: fs %s\n", cmd.usage)
+		warn(stderr, "usage: fs "+cmd.usage+"\n")
 		return exitUsage
 	}
 	var partial *partialError
@@ -133,9 +141,46 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if c.json {
 		_ = json.NewEncoder(stdout).Encode(errorOutput{Error: err.Error(), Code: filesystem.CodeOf(err)})
 	} else {
-		fmt.Fprintln(stderr, "fs:", err)
+		warn(stderr, "fs: "+err.Error()+"\n")
 	}
 	return exitFailed
+}
+
+// stickyWriter is standard output for one command. It keeps the first
+// failed write and refuses every write after it, so the text a command
+// prints line by line is checked once: run turns the kept error into a
+// failed command instead of exiting 0 with half a listing.
+type stickyWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (s *stickyWriter) Write(p []byte) (int, error) {
+	if s.err != nil {
+		return 0, s.err
+	}
+	n, err := s.w.Write(p)
+	s.err = err
+	return n, err
+}
+
+// printf writes a line of text output. The error is not dropped: c.stdout
+// is the stickyWriter, which keeps it for run to report.
+func (c *cli) printf(format string, args ...any) {
+	_, _ = fmt.Fprintf(c.stdout, format, args...)
+}
+
+// warnf reports a failure on standard error; see warn.
+func (c *cli) warnf(format string, args ...any) {
+	warn(c.stderr, fmt.Sprintf(format, args...))
+}
+
+// warn writes msg to standard error. Its error is ignored on purpose:
+// standard error is where failures are reported, so when writing there
+// fails too there is nowhere left to say so, and the exit code still
+// tells the caller.
+func warn(stderr io.Writer, msg string) {
+	_, _ = io.WriteString(stderr, msg)
 }
 
 func newMux() *filesystem.Mux {
@@ -156,16 +201,23 @@ func newMux() *filesystem.Mux {
 	return m
 }
 
-func usage(w io.Writer) {
-	fmt.Fprintln(w, "fs: work with any disk ubgo/filesystem can open.")
-	fmt.Fprintln(w, "\nUsage: fs [-json] COMMAND ARGS\n\nA LOCATION is a DSN whose fragment is the key: 'file:///srv/files#docs/a.pdf'.\n\nCommands:")
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+// usage is the help text: the commands in commandOrder, each summary in
+// one column two spaces after the longest usage line.
+func usage() string {
+	var b strings.Builder
+	fmt.Fprintln(&b, "fs: work with any disk ubgo/filesystem can open.")
+	fmt.Fprintln(&b, "\nUsage: fs [-json] COMMAND ARGS\n\nA LOCATION is a DSN whose fragment is the key: 'file:///srv/files#docs/a.pdf'.\n\nCommands:")
+	width := 0
 	for _, name := range commandOrder {
-		fmt.Fprintf(tw, "  %s\t%s\n", commands[name].usage, commands[name].summary)
+		width = max(width, utf8.RuneCountInString(commands[name].usage))
 	}
-	_ = tw.Flush()
-	fmt.Fprintln(w, "\nSchemes: file, mem, s3, gs, azblob, sftp, ftp, ftps, ftps-implicit, webdav, webdavs, cloudinary, vercelblob. url on file, mem, sftp, ftp and webdav signs with "+envSigningSecret+" (and "+envSigningKeyID+", "+envSigningBase+").")
-	fmt.Fprintln(w, "\nExamples:\n  fs ls -r 'file:///srv/files#avatars'\n  fs cp 'file:///srv/files#a.png' 's3://media?region=auto&endpoint=https://acct.r2.cloudflarestorage.com#a.png'\n  fs -json stat 's3://media?region=us-east-1#reports/q3.pdf'")
+	for _, name := range commandOrder {
+		u := commands[name].usage
+		fmt.Fprintf(&b, "  %s%s  %s\n", u, strings.Repeat(" ", width-utf8.RuneCountInString(u)), commands[name].summary)
+	}
+	fmt.Fprintln(&b, "\nSchemes: file, mem, s3, gs, azblob, sftp, ftp, ftps, ftps-implicit, webdav, webdavs, cloudinary, vercelblob. url on file, mem, sftp, ftp and webdav signs with "+envSigningSecret+" (and "+envSigningKeyID+", "+envSigningBase+").")
+	fmt.Fprintln(&b, "\nExamples:\n  fs ls -r 'file:///srv/files#avatars'\n  fs cp 'file:///srv/files#a.png' 's3://media?region=auto&endpoint=https://acct.r2.cloudflarestorage.com#a.png'\n  fs -json stat 's3://media?region=us-east-1#reports/q3.pdf'")
+	return b.String()
 }
 
 // open parses LOCATION into a disk named diskName and a key.
@@ -254,10 +306,10 @@ func (c *cli) entry(e filesystem.Entry) error {
 	if c.json {
 		return emit(c, toOutput(e))
 	}
-	fmt.Fprintf(c.stdout, "key:          %s\nsize:         %d\nmodified:     %s\ncontent type: %s\netag:         %s\nvisibility:   %s\n",
+	c.printf("key:          %s\nsize:         %d\nmodified:     %s\ncontent type: %s\netag:         %s\nvisibility:   %s\n",
 		e.Key, e.Size, e.ModTime.UTC().Format(time.RFC3339), e.ContentType, e.ETag, e.Visibility)
 	if e.SHA256 != "" {
-		fmt.Fprintf(c.stdout, "sha256:       %s\n", e.SHA256)
+		c.printf("sha256:       %s\n", e.SHA256)
 	}
 	return nil
 }
@@ -290,10 +342,12 @@ func cmdLs(ctx context.Context, c *cli, args []string) error {
 			out = append(out, toOutput(e))
 			continue
 		}
+		// tw writes into c.stdout, the stickyWriter, which keeps any
+		// failure for run; tw.Flush below returns it too.
 		if e.IsDir {
-			fmt.Fprintf(tw, "%s\t%s\t%s/\t\n", "-", "-", e.Key)
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s/\t\n", "-", "-", e.Key)
 		} else {
-			fmt.Fprintf(tw, "%d\t%s\t%s\t\n", e.Size, e.ModTime.UTC().Format(time.DateTime), e.Key)
+			_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t\n", e.Size, e.ModTime.UTC().Format(time.DateTime), e.Key)
 		}
 	}
 	if c.json {
@@ -500,7 +554,7 @@ func cmdURL(ctx context.Context, c *cli, args []string) error {
 		exp := req.ExpiresAt.UTC()
 		return emit(c, urlOutput{Method: string(req.Method), URL: req.URL, Headers: req.Header, ExpiresAt: &exp})
 	}
-	fmt.Fprintln(c.stdout, req.URL)
+	c.printf("%s\n", req.URL)
 	return nil
 }
 
@@ -533,7 +587,7 @@ func cmdCheck(ctx context.Context, c *cli, args []string) error {
 		return err
 	}
 	if !c.json {
-		fmt.Fprintln(c.stdout, "ok")
+		c.printf("ok\n")
 	}
 	return c.ok()
 }

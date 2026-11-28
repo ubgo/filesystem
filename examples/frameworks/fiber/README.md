@@ -121,7 +121,7 @@ const (
 `newRouter` sets the body limit and a read timeout long enough for the largest upload, adapts each handler with `adaptor.HTTPHandler` (tus with `fsfiber.Handler`), and strips each catch-all route's prefix with `http.StripPrefix`. `All` registers every method, `PATCH` included for tus.
 
 <!-- ds:block id=newrouter-bqey7agv -->
-**newRouter** · [`examples/frameworks/fiber/main.go:93-104`](main.go#L93-L104)
+**newRouter** · [`examples/frameworks/fiber/main.go:99-110`](main.go#L99-L110)
 
 ```go
 func newRouter(h app.Handlers) *fiber.App {
@@ -142,7 +142,7 @@ func newRouter(h app.Handlers) *fiber.App {
 `fileInfo` is a handler of the application's own, mounted at `GET /info/*` next to the library's routes: it calls `Disk.Stat` directly for a signed-in user, with the request's context, and answers errors with the status of their code and `fshttp.ClientMessage` (via `app.ProblemOf`), never `err.Error()`. fiber hands the wildcard over still percent-encoded, so the handler unescapes it with `url.PathUnescape`; the Disk refuses `..` itself.
 
 <!-- ds:block id=fileinfo-tk4wrea2 -->
-**fileInfo** · [`examples/frameworks/fiber/main.go:114-131`](main.go#L114-L131)
+**fileInfo** · [`examples/frameworks/fiber/main.go:120-137`](main.go#L120-L137)
 
 ```go
 func fileInfo(disk *filesystem.Disk) fiber.Handler {

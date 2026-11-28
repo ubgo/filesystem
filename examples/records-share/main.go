@@ -272,9 +272,17 @@ func serveLink(ctx context.Context, dir string) error {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	dir, err := os.MkdirTemp("", "records-share")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred clean-up
@@ -287,6 +295,7 @@ func main() {
 		err = run(ctx, os.Stdout, dir)
 	}
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
+	return nil
 }

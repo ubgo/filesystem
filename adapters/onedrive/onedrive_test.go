@@ -258,7 +258,7 @@ func TestStatusMapping(t *testing.T) {
 		http.StatusBadRequest:            filesystem.CodeInvalidArgument,
 	}
 	for status, want := range cases {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(status)
 			_, _ = io.WriteString(w, `{"error":{"code":"x"}}`)
 		}))

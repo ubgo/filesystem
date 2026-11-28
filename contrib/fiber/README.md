@@ -11,7 +11,7 @@ fiber is not `net/http`: a value a fiber middleware stores never reaches a handl
 The guide, with output from a run: [framework adapters](../../docs/integrations/framework-adapters.md). The routing of [`examples/frameworks/adapters/fiber`](../../examples/frameworks/adapters/fiber/main.go):
 
 <!-- ds:block id=newapp-tmz72tk7 -->
-**newApp** · [`examples/frameworks/adapters/fiber/main.go:64-80`](../../examples/frameworks/adapters/fiber/main.go#L64-L80)
+**newApp** · [`examples/frameworks/adapters/fiber/main.go:70-86`](../../examples/frameworks/adapters/fiber/main.go#L70-L86)
 
 ```go
 func newApp(a *app.App) *fiber.App {

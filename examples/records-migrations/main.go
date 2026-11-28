@@ -197,18 +197,21 @@ func printScript(w io.Writer) error {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	if len(os.Args) > 1 && os.Args[1] == "sql" {
-		if err := printScript(os.Stdout); err != nil {
-			log.Fatal(err)
-		}
-		return
+		return printScript(os.Stdout)
 	}
 	dir, err := os.MkdirTemp("", "records-migrations")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := run(context.Background(), os.Stdout, dir); err != nil {
-		log.Fatal(err)
-	}
+	return run(context.Background(), os.Stdout, dir)
 }

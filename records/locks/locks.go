@@ -347,8 +347,8 @@ func WithSharedLocks() Option { return func(p *Plugin) { p.shared = true } }
 // WithMaxTTL sets the longest lock Lock takes (DefaultMaxTTL otherwise);
 // a longer ttl is refused, not shortened, so a caller never holds a lock
 // shorter than it believes. An editor that needs longer extends its own
-// lock by locking again. max must be positive.
-func WithMaxTTL(max time.Duration) Option { return func(p *Plugin) { p.maxTTL = max } }
+// lock by locking again. limit must be positive.
+func WithMaxTTL(limit time.Duration) Option { return func(p *Plugin) { p.maxTTL = limit } }
 
 // WithClock gives this plugin its own clock, for tests. Without it the
 // plugin reads records.Store.Now, so records.WithClock rules the plugin

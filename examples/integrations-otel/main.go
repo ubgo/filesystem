@@ -134,7 +134,7 @@ func printSpans(out io.Writer, spans []sdktrace.ReadOnlySpan) {
 	for _, s := range spans {
 		fmt.Fprintf(out, "span %-18s status=%-5s", s.Name(), s.Status().Code)
 		for _, kv := range s.Attributes() {
-			fmt.Fprintf(out, " %s=%s", kv.Key, kv.Value.Emit())
+			fmt.Fprintf(out, " %s=%s", kv.Key, kv.Value.String())
 		}
 		fmt.Fprintln(out)
 	}
@@ -168,7 +168,7 @@ func printMetrics(out io.Writer, rm metricdata.ResourceMetrics) {
 func attrs(kvs []attribute.KeyValue) string {
 	parts := make([]string, len(kvs))
 	for i, kv := range kvs {
-		parts[i] = string(kv.Key) + "=" + kv.Value.Emit()
+		parts[i] = string(kv.Key) + "=" + kv.Value.String()
 	}
 	return strings.Join(parts, " ")
 }

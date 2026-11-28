@@ -262,17 +262,25 @@ func run(ctx context.Context, out io.Writer, addr string) error {
 }
 
 func main() {
-	srv, err := startSMTP(os.Stdout)
-	if err != nil {
+	if err := runMain(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
+	srv, err := startSMTP(os.Stdout)
+	if err != nil {
+		return err
 	}
 	defer func() { _ = srv.Close() }()
 	if err := run(context.Background(), os.Stdout, srv.Addr().String()); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	<-srv.done
+	return nil
 }
 
 // smtpServer is a minimal in-process SMTP server that accepts one message

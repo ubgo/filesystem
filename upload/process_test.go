@@ -40,7 +40,7 @@ func TestProcess(t *testing.T) {
 		process upload.Processor
 		code    filesystem.Code
 	}{
-		"refused output type": {func(_ context.Context, in upload.Info, b io.Reader) (io.Reader, upload.Info, error) {
+		"refused output type": {func(_ context.Context, _ upload.Info, b io.Reader) (io.Reader, upload.Info, error) {
 			return b, upload.Info{ContentType: "text/html"}, nil
 		}, filesystem.CodeRejected},
 		"processor error": {func(context.Context, upload.Info, io.Reader) (io.Reader, upload.Info, error) {

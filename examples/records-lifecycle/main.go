@@ -205,14 +205,20 @@ func sweep(ctx context.Context, s *records.Store, now time.Time) (int, error) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	dir, err := os.MkdirTemp("", "records-lifecycle")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := run(context.Background(), os.Stdout, dir); err != nil {
-		log.Fatal(err)
-	}
+	return run(context.Background(), os.Stdout, dir)
 }
 
 // run wires the Store and runs every demo.

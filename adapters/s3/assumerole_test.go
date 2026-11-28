@@ -128,7 +128,7 @@ func TestRoleCredentialsRefusals(t *testing.T) {
 		"no session":      func(o *fss3.RoleOptions) { o.SessionName = "" },
 		"too short":       func(o *fss3.RoleOptions) { o.Duration = time.Minute },
 		"too long":        func(o *fss3.RoleOptions) { o.Duration = 13 * time.Hour },
-		"no STS client":   func(o *fss3.RoleOptions) {},
+		"no STS client":   func(_ *fss3.RoleOptions) {},
 		"negative length": func(o *fss3.RoleOptions) { o.Duration = -time.Hour },
 	} {
 		o := roleOpts()

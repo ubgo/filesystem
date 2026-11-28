@@ -381,7 +381,7 @@ func TestWriteStopsWhenTheContextEnds(t *testing.T) {
 // object, and a reply of another kind than "exists" after the parents were
 // made.
 func TestRenameEdges(t *testing.T) {
-	exists := errors.New("Cannot create a file when that file already exists.")
+	exists := errors.New(iisExistsReply)
 	refuseOver := func(f *faulty) func(string, string) error {
 		return func(op, name string) error {
 			if op != opRename {
@@ -579,13 +579,13 @@ func TestMoreBrokenConnections(t *testing.T) {
 				return err
 			}},
 		{"staged check", nil,
-			func(f *faulty) func(string, string) error {
+			func(_ *faulty) func(string, string) error {
 				refused := false
 				return func(op, name string) error {
 					switch {
 					case op == opRename && strings.HasSuffix(name, "/app/k"):
 						refused = true
-						return errors.New("Cannot create a file when that file already exists.")
+						return errors.New(iisExistsReply)
 					case op == opStat && refused && strings.Contains(name, ftp.StagingDir+"/tmp/"):
 						return errStall // the SIZE of the staged file, after the refusal
 					}
@@ -724,7 +724,7 @@ func TestReplaceKeepsTheOldObject(t *testing.T) {
 			}
 			switch {
 			case over(name):
-				return errors.New("Cannot create a file when that file already exists.")
+				return errors.New(iisExistsReply)
 			case aside && strings.Contains(name, "/"+ftp.StagingDir+"/"):
 				return quota
 			case strings.HasSuffix(name, "/app/doc") && n > 0:
@@ -815,7 +815,7 @@ func TestReplaceCutWhileMovingAside(t *testing.T) {
 			return errStall
 		}
 		if _, err := os.Stat(filepath.Join(f.m.dir, filepath.FromSlash(name))); err == nil {
-			return errors.New("Cannot create a file when that file already exists.")
+			return errors.New(iisExistsReply)
 		}
 		return nil
 	})

@@ -201,7 +201,7 @@ type config struct {
 <!-- /ds:block hash=2062c6 -->
 
 <!-- ds:block id=quickstart-main-q476eb9b -->
-**main** · [`examples/quickstart/main.go:106-120`](main.go#L106-L120)
+**main** · [`examples/quickstart/main.go:106-125`](main.go#L106-L125)
 
 ```go
 func main() {
@@ -214,18 +214,23 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer a.Close()
 	log.Printf("listening on %s; files and database in %s", cfg.BaseURL, cfg.DataDir)
 	srv := &http.Server{Addr: addr, Handler: a.Handler(), ReadHeaderTimeout: readHeaderTimeout}
-	log.Fatal(srv.ListenAndServe())
+	err = srv.ListenAndServe()
+	// Close the database and the disks before exiting: log.Fatal ends the
+	// process at once, so a deferred Close would never run.
+	if closeErr := a.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+	log.Fatal(err)
 }
 ```
-<!-- /ds:block hash=4883fd -->
+<!-- /ds:block hash=524160 -->
 
 Wiring, where any mistake (a bad DSN, a short secret) fails at start-up rather than at the first upload:
 
 <!-- ds:block id=quickstart-newapp-sbmrwauk -->
-**newApp** · [`examples/quickstart/main.go:135-156`](main.go#L135-L156)
+**newApp** · [`examples/quickstart/main.go:140-161`](main.go#L140-L161)
 
 ```go
 func newApp(ctx context.Context, cfg config) (*app, error) {
@@ -254,7 +259,7 @@ func newApp(ctx context.Context, cfg config) (*app, error) {
 <!-- /ds:block hash=b28393 -->
 
 <!-- ds:block id=quickstart-opendisks-8e548zhk -->
-**openDisks** · [`examples/quickstart/main.go:162-183`](main.go#L162-L183)
+**openDisks** · [`examples/quickstart/main.go:167-188`](main.go#L167-L188)
 
 ```go
 func openDisks(ctx context.Context, cfg config, signer *signedurl.Signer) (*filesystem.Manager, error) {
@@ -283,7 +288,7 @@ func openDisks(ctx context.Context, cfg config, signer *signedurl.Signer) (*file
 <!-- /ds:block hash=efd17f -->
 
 <!-- ds:block id=quickstart-opendb-hejp8gnt -->
-**openDB** · [`examples/quickstart/main.go:188-190`](main.go#L188-L190)
+**openDB** · [`examples/quickstart/main.go:193-195`](main.go#L193-L195)
 
 ```go
 func openDB(path string) (*sql.DB, error) {
@@ -293,7 +298,7 @@ func openDB(path string) (*sql.DB, error) {
 <!-- /ds:block hash=5a8f70 -->
 
 <!-- ds:block id=quickstart-openstore-nwxqwbhb -->
-**openStore** · [`examples/quickstart/main.go:195-204`](main.go#L195-L204)
+**openStore** · [`examples/quickstart/main.go:200-209`](main.go#L200-L209)
 
 ```go
 func openStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*records.Store, error) {
@@ -312,7 +317,7 @@ func openStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*rec
 What an upload must be to become a photo: an image by its bytes, at most 5 MiB, whose name does not claim another type, under a random key:
 
 <!-- ds:block id=quickstart-policy-zu25btv2 -->
-**photoPolicy** · [`examples/quickstart/main.go:215-222`](main.go#L215-L222)
+**photoPolicy** · [`examples/quickstart/main.go:220-227`](main.go#L220-L227)
 
 ```go
 func photoPolicy() upload.Policy {
@@ -329,7 +334,7 @@ func photoPolicy() upload.Policy {
 The routes, and the user standing in for authentication:
 
 <!-- ds:block id=quickstart-handler-ys6fdgek -->
-**app.Handler** · [`examples/quickstart/main.go:227-241`](main.go#L227-L241)
+**app.Handler** · [`examples/quickstart/main.go:232-246`](main.go#L232-L246)
 
 ```go
 func (a *app) Handler() http.Handler {
@@ -351,7 +356,7 @@ func (a *app) Handler() http.Handler {
 <!-- /ds:block hash=1fbbcf -->
 
 <!-- ds:block id=quickstart-requireuser-yutht6zb -->
-**requireUser** · [`examples/quickstart/main.go:250-260`](main.go#L250-L260)
+**requireUser** · [`examples/quickstart/main.go:255-265`](main.go#L255-L265)
 
 ```go
 func requireUser(next http.Handler) http.Handler {
@@ -369,7 +374,7 @@ func requireUser(next http.Handler) http.Handler {
 <!-- /ds:block hash=c83ee8 -->
 
 <!-- ds:block id=quickstart-currentuser-m487796w -->
-**currentUser** · [`examples/quickstart/main.go:266-269`](main.go#L266-L269)
+**currentUser** · [`examples/quickstart/main.go:271-274`](main.go#L271-L274)
 
 ```go
 func currentUser(r *http.Request) string {
@@ -382,7 +387,7 @@ func currentUser(r *http.Request) string {
 Upload, streamed from the connection to the disk and attached to the user in one transaction:
 
 <!-- ds:block id=quickstart-uploadphoto-xwydn32c -->
-**app.uploadPhoto** · [`examples/quickstart/main.go:273-287`](main.go#L273-L287)
+**app.uploadPhoto** · [`examples/quickstart/main.go:278-292`](main.go#L278-L292)
 
 ```go
 func (a *app) uploadPhoto(w http.ResponseWriter, r *http.Request) {
@@ -404,7 +409,7 @@ func (a *app) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=9bac50 -->
 
 <!-- ds:block id=quickstart-formfile-jwqeg25d -->
-**formFile** · [`examples/quickstart/main.go:292-307`](main.go#L292-L307)
+**formFile** · [`examples/quickstart/main.go:297-312`](main.go#L297-L312)
 
 ```go
 func formFile(r *http.Request) (*multipart.Part, error) {
@@ -427,7 +432,7 @@ func formFile(r *http.Request) (*multipart.Part, error) {
 <!-- /ds:block hash=7887c2 -->
 
 <!-- ds:block id=quickstart-addphoto-rwxdsegc -->
-**app.addPhoto** · [`examples/quickstart/main.go:313-324`](main.go#L313-L324)
+**app.addPhoto** · [`examples/quickstart/main.go:318-329`](main.go#L318-L329)
 
 ```go
 func (a *app) addPhoto(ctx context.Context, user string, body io.Reader, filename string) (records.File, error) {
@@ -448,7 +453,7 @@ func (a *app) addPhoto(ctx context.Context, user string, body io.Reader, filenam
 Listing and opening:
 
 <!-- ds:block id=quickstart-photo-c3f4dmpd -->
-**photo** · [`examples/quickstart/main.go:329-335`](main.go#L329-L335)
+**photo** · [`examples/quickstart/main.go:334-340`](main.go#L334-L340)
 
 ```go
 type photo struct {
@@ -462,7 +467,7 @@ type photo struct {
 <!-- /ds:block hash=830006 -->
 
 <!-- ds:block id=quickstart-listphotos-j8nb4nzd -->
-**app.listPhotos** · [`examples/quickstart/main.go:345-357`](main.go#L345-L357)
+**app.listPhotos** · [`examples/quickstart/main.go:350-362`](main.go#L350-L362)
 
 ```go
 func (a *app) listPhotos(w http.ResponseWriter, r *http.Request) {
@@ -482,7 +487,7 @@ func (a *app) listPhotos(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=ed3709 -->
 
 <!-- ds:block id=quickstart-openphoto-vs3hcttn -->
-**app.openPhoto** · [`examples/quickstart/main.go:363-378`](main.go#L363-L378)
+**app.openPhoto** · [`examples/quickstart/main.go:368-383`](main.go#L368-L383)
 
 ```go
 func (a *app) openPhoto(w http.ResponseWriter, r *http.Request) {
@@ -507,7 +512,7 @@ func (a *app) openPhoto(w http.ResponseWriter, r *http.Request) {
 Trash, restore and purge:
 
 <!-- ds:block id=quickstart-trashphoto-khwwnesx -->
-**app.trashPhoto** · [`examples/quickstart/main.go:382-388`](main.go#L382-L388)
+**app.trashPhoto** · [`examples/quickstart/main.go:387-393`](main.go#L387-L393)
 
 ```go
 func (a *app) trashPhoto(w http.ResponseWriter, r *http.Request) {
@@ -521,7 +526,7 @@ func (a *app) trashPhoto(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=9c97fc -->
 
 <!-- ds:block id=app-restorephoto-h7tavh77 -->
-**app.restorePhoto** · [`examples/quickstart/main.go:393-399`](main.go#L393-L399)
+**app.restorePhoto** · [`examples/quickstart/main.go:398-404`](main.go#L398-L404)
 
 ```go
 func (a *app) restorePhoto(w http.ResponseWriter, r *http.Request) {
@@ -535,7 +540,7 @@ func (a *app) restorePhoto(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=451f92 -->
 
 <!-- ds:block id=quickstart-listtrash-pzv93qp4 -->
-**app.listTrash** · [`examples/quickstart/main.go:404-415`](main.go#L404-L415)
+**app.listTrash** · [`examples/quickstart/main.go:409-420`](main.go#L409-L420)
 
 ```go
 func (a *app) listTrash(w http.ResponseWriter, r *http.Request) {
@@ -554,7 +559,7 @@ func (a *app) listTrash(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=a752ef -->
 
 <!-- ds:block id=quickstart-purgephoto-8f9jkzp7 -->
-**app.purgePhoto** · [`examples/quickstart/main.go:421-435`](main.go#L421-L435)
+**app.purgePhoto** · [`examples/quickstart/main.go:426-440`](main.go#L426-L440)
 
 ```go
 func (a *app) purgePhoto(w http.ResponseWriter, r *http.Request) {
@@ -578,7 +583,7 @@ func (a *app) purgePhoto(w http.ResponseWriter, r *http.Request) {
 Errors: the status from the code, and no internal detail for a server-side failure:
 
 <!-- ds:block id=quickstart-writeerror-ajcm3vft -->
-**writeError** · [`examples/quickstart/main.go:441-449`](main.go#L441-L449)
+**writeError** · [`examples/quickstart/main.go:446-454`](main.go#L446-L454)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {

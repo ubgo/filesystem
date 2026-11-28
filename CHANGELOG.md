@@ -4,6 +4,26 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## core v0.1.1, adapters/s3 v0.1.1, records v0.1.5, contrib/audio v0.1.2, contrib/imaging v0.1.2, contrib/tus v0.1.1, contrib/video v0.1.2, contrib/vision v0.1.2, jobs/diskjobs v0.1.1, cmd/fs v0.1.2 (2026-11-28)
+
+The repository now runs golangci-lint in every module (`task lint`, part of `task check`) with the same linters as the other ubgo libraries, set in the root `.golangci.yml`. A contributor or a user reading the code found unchecked errors and dead code, and nothing stopped new ones from being added. The 243 findings in code are fixed. Two targeted exclusions cover the rest, each with its reason in `.golangci.yml`: the example programs printing their walkthrough with `fmt.Fprint*` (879 unchecked prints the guides copy verbatim), and `adapters/s3` reading the deprecated legacy `Prefix` of a stored lifecycle or replication rule, which it must read to represent such a rule exactly (3).
+
+**[bug fix]** The `local` driver (core module) did not compile on OpenBSD or DragonFly BSD: it read the change time from `syscall.Stat_t.Ctimespec`, a field those two platforms name `Ctim`, so any program importing `github.com/ubgo/filesystem/local` (and `go install github.com/ubgo/filesystem/cmd/fs@latest`) failed to build there. It now reads `Ctim` on Linux, OpenBSD and DragonFly and `Ctimespec` on macOS, FreeBSD and NetBSD, and `task vet` cross-vets NetBSD, OpenBSD and DragonFly as well, so the gap cannot return. `cmd/fs` `v0.1.2` requires the core at `v0.1.1` for this fix.
+
+**[behaviour change]** `fs` exited 0 when its text output could not be written (a full disk behind `fs ls > list.txt`, a closed pipe): the command looked successful with a cut-short listing or report. A failed write to standard output now makes the command exit 1 and print `fs: writing the output: …` on standard error, for `stat`, `ls`, `check`, `url`, `cp -r`/`mv -r`, `sync`, `sweep` and `help` alike (the `-json` output already failed this way). The help text is unchanged.
+
+No other behaviour changes. The rest is code tidying with the same behaviour:
+
+- Parameters named after built-ins (`max`, `min`) are renamed, in `records` (`WithRoleLimit`, `locks.WithMaxTTL`, `share.NewAttemptLimiter`, `share.NewAttemptLimiterClock`), `contrib/video/ffmpeg` (`Runner.OutputFile`, `OutputLimit`), `contrib/vision` (`WithMinScore`), `contrib/imaging`, `jobs/diskjobs` and the core's `local` driver. Signatures and callers are unchanged.
+- Dead code removed: an unused constant in `contrib/imaging/placeholder`.
+- Conditions rewritten without a negated group (core `disk_temp.go` and `scan`, `records` text checks), an explicit embedded selector shortened (`adapters/s3`, `records/recordstest`), redundant conversions and declared types dropped (core `local` on the BSDs, `upload`, `contrib/tus`), and `contrib/audio` joins its carried byte with `slices.Concat` instead of appending to a slice it does not own.
+- `filesystemtest`: the case-sensitivity case's failure message now starts in lower case (`the keys A.txt and a.txt are not two objects, …`).
+- `adapters/gcs`: the doc comments of its exported constants are reworded; no code changed, so it is not re-tagged.
+
+Tests: unchecked errors in tests are now checked, test tables whose keys hold deliberate whitespace are slices of cases, and slicing at `strings.Index` in tests fails the test with a message instead of panicking when the text is missing.
+
+Not released: every example program's `main` now runs its deferred clean-up (temporary directories, test servers, signal handlers) when it fails, instead of exiting past it with `os.Exit` or `log.Fatal`; the quickstart closes its database and disks before exiting; an unused table in the browser direct-uploads recipe is removed. The guides that copy this code are refreshed.
+
 ## records v0.1.4 (2026-11-28)
 
 **[bug fix]** Two processes running `records` `Migrate` on one fresh SQLite file at the same moment, with `journal_mode(WAL)` in the DSN, could fail with `records: look for the earlier ledger fs_migrations: database is locked` before anything ran (16 of 40 rounds measured on `v0.1.3`). This hits anyone who opens SQLite the way the guides do (busy timeout and WAL) and starts a web process and a worker, or two test binaries, against a new file. `v0.1.3` read its earlier ledger (`fs_migrations`) on a connection of its own before the ledger took over, and while the other process was switching the file to WAL SQLite refused that first statement whatever the busy timeout. `Migrate` now reads the earlier ledger inside the adoption, on the connection the ledger opens and holds its lock on (`github.com/ubgo/sqlb/contrib/migrate` `v0.1.3`, `Ledger.AdoptPrepared`), on every engine. Two processes on 200 fresh files now succeed every time, with WAL in the DSN and with a plain busy timeout. The caveat in `v0.1.3`'s entry and in the Migrations guide (switch the file to WAL before several processes start) no longer applies and is removed from the guides.

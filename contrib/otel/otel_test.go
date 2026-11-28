@@ -23,7 +23,7 @@ import (
 func attr(kvs []attribute.KeyValue, k attribute.Key) (string, bool) {
 	for _, kv := range kvs {
 		if kv.Key == k {
-			return kv.Value.Emit(), true
+			return kv.Value.String(), true
 		}
 	}
 	return "", false
@@ -185,12 +185,12 @@ func TestFailedSpanCarriesNoKeyUnlessAsked(t *testing.T) {
 	texts := func(s sdktrace.ReadOnlySpan) []string {
 		out := []string{s.Name(), s.Status().Description}
 		for _, kv := range s.Attributes() {
-			out = append(out, kv.Value.Emit())
+			out = append(out, kv.Value.String())
 		}
 		for _, ev := range s.Events() {
 			out = append(out, ev.Name)
 			for _, kv := range ev.Attributes {
-				out = append(out, kv.Value.Emit())
+				out = append(out, kv.Value.String())
 			}
 		}
 		return out

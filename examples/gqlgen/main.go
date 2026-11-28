@@ -52,11 +52,19 @@ var policy = upload.Policy{
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	h, _, err := newServer(ctx)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}
 	errs := make(chan error, 1)
@@ -70,8 +78,9 @@ func main() {
 		err = srv.Shutdown(shutdown)
 	}
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+		return err
 	}
+	return nil
 }
 
 // newServer wires the disk, the records store and the GraphQL handler,

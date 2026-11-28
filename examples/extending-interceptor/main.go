@@ -74,18 +74,18 @@ func ReportSlow(threshold time.Duration, now func() time.Time, report func(SlowO
 	}
 }
 
-// Budget refuses writes once the bytes stored through this disk pass max.
+// Budget refuses writes once the bytes stored through this disk pass limit.
 // It checks before the call and charges after it, from op.Bytes, which
 // the Disk sets to what was actually stored: the client's declared size
 // never enters into it. The check and the charge are not one atomic step,
 // so concurrent writes can pass the limit by one write each; a hard limit
 // belongs in the database (see records/quota).
 // ds:def id=budget-ezqw4enw
-func Budget(max int64) (filesystem.Interceptor, *atomic.Int64) {
+func Budget(limit int64) (filesystem.Interceptor, *atomic.Int64) {
 	var used atomic.Int64
 	return func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
-		if op.Kind == filesystem.OpWrite && used.Load() >= max {
-			return filesystem.Errorf(filesystem.CodeQuotaExceeded, "disk %s used its %d bytes", op.Disk, max)
+		if op.Kind == filesystem.OpWrite && used.Load() >= limit {
+			return filesystem.Errorf(filesystem.CodeQuotaExceeded, "disk %s used its %d bytes", op.Disk, limit)
 		}
 		err := call(ctx)
 		if err == nil && op.Bytes > 0 {

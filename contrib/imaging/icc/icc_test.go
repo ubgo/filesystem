@@ -161,7 +161,7 @@ func TestToneCurves(t *testing.T) {
 	}{
 		"curv identity": {curv(), func(x float64) float64 { return x }},
 		"curv gamma":    {curv(0x0233), gamma(563.0 / 256)}, // Adobe RGB's 2.2
-		"curv table":    {curv(0, 0x4000, 0xffff), func(x float64) float64 { return interp(x) }},
+		"curv table":    {curv(0, 0x4000, 0xffff), interp},
 		"para 0":        {para(0, 1.8), gamma(1.8)},
 		"para 1":        {para(1, 2.0, 1, 0), gamma(2.0)},
 		"para 2":        {para(2, 2.0, 1, 0, 0.1), func(x float64) float64 { return x*x + 0.1 }},

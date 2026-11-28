@@ -32,7 +32,7 @@ With the default limit, a 4 MiB + 1 byte upload never reaches the library: fiber
 `adaptor.HTTPHandler` turns an `http.Handler` into a fiber handler; tus goes through `fsfiber.Handler` instead, for the reason under [Pitfalls](#pitfalls). Each catch-all route (`/*`) is wrapped in `http.StripPrefix`, because the library's handlers route on the path below their mount point. `All` registers every method, `PATCH` included for tus:
 
 <!-- ds:block id=newrouter-bqey7agv -->
-**newRouter** · [`examples/frameworks/fiber/main.go:93-104`](../../examples/frameworks/fiber/main.go#L93-L104)
+**newRouter** · [`examples/frameworks/fiber/main.go:99-110`](../../examples/frameworks/fiber/main.go#L99-L110)
 
 ```go
 func newRouter(h app.Handlers) *fiber.App {
@@ -89,7 +89,7 @@ Check: `go test ./fiber` passes; it runs the form upload and a refused HTML file
 Everything your app does with files beyond the shipped endpoints (a metadata route, a rename, an export) is a native fiber handler that calls the `Disk` or the `Store` directly; it needs no adaptor. The program has one at `GET /info/*`, answering the metadata of one object of the media disk to a signed-in user:
 
 <!-- ds:block id=fileinfo-tk4wrea2 -->
-**fileInfo** · [`examples/frameworks/fiber/main.go:114-131`](../../examples/frameworks/fiber/main.go#L114-L131)
+**fileInfo** · [`examples/frameworks/fiber/main.go:120-137`](../../examples/frameworks/fiber/main.go#L120-L137)
 
 ```go
 func fileInfo(disk *filesystem.Disk) fiber.Handler {

@@ -96,14 +96,14 @@ func checkACLKey(key string) error {
 type PredefinedACL string
 
 const (
-	// ACLPrivate: the object's owner alone. The default.
+	// ACLPrivate gives access to the object's owner alone. The default.
 	ACLPrivate PredefinedACL = "private"
-	// ACLProjectPrivate: the owner, plus the project's owners, editors and
-	// viewers by role.
+	// ACLProjectPrivate gives access to the owner, plus the project's
+	// owners, editors and viewers by role.
 	ACLProjectPrivate PredefinedACL = "projectPrivate"
-	// ACLBucketOwnerRead: the owner, plus read for the bucket's owner.
+	// ACLBucketOwnerRead gives access to the owner, plus read for the bucket's owner.
 	ACLBucketOwnerRead PredefinedACL = "bucketOwnerRead"
-	// ACLBucketOwnerFullControl: the owner, plus full control for the
+	// ACLBucketOwnerFullControl gives access to the owner, plus full control for the
 	// bucket's owner. Set it when this disk writes into a bucket another
 	// project owns, so the owner can manage what it receives.
 	ACLBucketOwnerFullControl PredefinedACL = "bucketOwnerFullControl"

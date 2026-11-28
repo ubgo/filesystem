@@ -161,25 +161,29 @@ func New(dataDir string, s scan.Scanner) (http.Handler, *filesystem.Disk, error)
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	dir, err := os.MkdirTemp("", "recipe-virus-scanning-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	h, _, err := New(dir, newScanner(os.LookupEnv))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	fmt.Println("listening on http://"+listenAddr, "data in", dir)
 	srv := &http.Server{Addr: listenAddr, Handler: h, ReadHeaderTimeout: readHeaderTimeout}
-	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return serve.UntilDone(ctx, srv)
 }

@@ -63,7 +63,7 @@ var textFields = []struct {
 func checkText(m map[string]string) error {
 	for _, fld := range textFields {
 		v := m[fld.key]
-		bad := func(r rune) bool { return unicode.IsControl(r) && !(fld.multiline && r == '\n') }
+		bad := func(r rune) bool { return unicode.IsControl(r) && (!fld.multiline || r != '\n') }
 		if !utf8.ValidString(v) || utf8.RuneCountInString(v) > fld.max || strings.IndexFunc(v, bad) >= 0 {
 			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: %s must be valid UTF-8 of at most %d characters without control characters", fld.key, fld.max)
 		}

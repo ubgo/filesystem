@@ -138,7 +138,7 @@ type faultyTx struct {
 
 func (t faultyTx) Commit() error {
 	if err := t.faults.step(); err != nil {
-		_ = t.Tx.Rollback()
+		_ = t.Rollback()
 		return err
 	}
 	return t.Tx.Commit()

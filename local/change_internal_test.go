@@ -191,7 +191,7 @@ type prunedParent struct {
 }
 
 func (p prunedParent) Rename(oldname, newname string) error {
-	prune := func() { _ = p.fileRoot.Remove(path.Dir(newname)) }
+	prune := func() { _ = p.Remove(path.Dir(newname)) }
 	if p.once != nil {
 		p.once.Do(prune)
 	} else {

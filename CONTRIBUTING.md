@@ -16,7 +16,7 @@ task work   # the same as: go work init (once), then go work use -r .
 task check
 ```
 
-That runs gofmt, vet (on the host and for linux, windows and freebsd), the tests of every module, the Markdown wrap check and docsync's drift check. Everything must be green before a change is proposed.
+That runs gofmt, vet (on the host and for linux, windows, freebsd, netbsd, openbsd and dragonfly), golangci-lint in every module (`task lint`, with the root `.golangci.yml`; it needs golangci-lint v2), the tests of every module, the Markdown wrap check and docsync's drift check. Everything must be green before a change is proposed.
 
 A change that touches SQL, a driver or a handler also runs against the real backends. Each of these tasks starts a throwaway container from `compose.yml`, runs, and removes it with its data afterwards, even when a test fails; run them one at a time:
 
@@ -43,7 +43,7 @@ task test:clamav    # the scan package against a real clamd
 
 **Records keep the object-first ordering.** Object first, row second when a file is created; row first, object last (after the commit) when it goes; an upload whose transaction rolls back deletes its object. Plugins reach the tables through the records hook interfaces, never by writing another plugin's rows.
 
-**Every closed-set value is a named constant, every export has a doc comment** that says why it exists and what stays true, and no diagnostic is suppressed: no `//nolint`, no skipped test, no loosened assertion.
+**Every closed-set value is a named constant, every export has a doc comment** that says why it exists and what stays true, and no diagnostic is suppressed: no `//nolint`, no skipped test, no loosened assertion. A lint finding is fixed at its cause; an unchecked error that is truly right to ignore (a best-effort clean-up) is written `_ =` with a one-line reason. The only exclusions are the rules in `.golangci.yml`, each with the reason it is correct.
 
 **Guide code is copied, never typed.** A code block in `docs/` or an example README sits between `<!-- ds:block id=… -->` markers and is written by `ds refresh` from an example `task check` compiles and tests (docsync repo mode). `ds check` fails when a copy is edited by hand or its source changes; run `ds refresh` after changing the example, and re-run a walkthrough for real when its output changes.
 

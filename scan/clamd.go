@@ -154,7 +154,7 @@ func stream(w io.Writer, r io.Reader, size int) (readErr, sendErr error) {
 // readReply reads one NUL-terminated reply.
 func readReply(r io.Reader) (string, error) {
 	reply, err := bufio.NewReader(io.LimitReader(r, maxReplyBytes)).ReadString(0)
-	if err != nil && !(errors.Is(err, io.EOF) && reply != "") {
+	if err != nil && (!errors.Is(err, io.EOF) || reply == "") {
 		return "", filesystem.NewError(filesystem.CodeUnavailable, fmt.Errorf("scan: reading clamd's reply: %w", err))
 	}
 	return strings.TrimRight(reply, "\x00\n"), nil

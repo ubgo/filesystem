@@ -43,7 +43,7 @@ NewDisk(liar): filesystem: invalid_argument: driver main.liarDriver declares cap
 The fallbacks: two operations the local driver has no capability for, behaving exactly as on a backend that does them natively.
 
 <!-- ds:block id=fallbacks-njuba3a9 -->
-**fallbacks** · [`examples/concepts-capabilities/main.go:68-82`](main.go#L68-L82)
+**fallbacks** · [`examples/concepts-capabilities/main.go:73-87`](main.go#L73-L87)
 
 ```go
 func fallbacks(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {
@@ -67,7 +67,7 @@ func fallbacks(ctx context.Context, disk *filesystem.Disk, out io.Writer) error 
 Options with no fallback are refused before anything is written, rather than dropped with a reported success.
 
 <!-- ds:block id=unsupported-kra8uej8 -->
-**unsupported** · [`examples/concepts-capabilities/main.go:88-103`](main.go#L88-L103)
+**unsupported** · [`examples/concepts-capabilities/main.go:93-108`](main.go#L93-L108)
 
 ```go
 func unsupported(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {
@@ -92,7 +92,7 @@ func unsupported(ctx context.Context, disk *filesystem.Disk, out io.Writer) erro
 Branching on a capability is how an application offers a feature only where the backend has it.
 
 <!-- ds:block id=checkfirst-u4pgcann -->
-**checkFirst** · [`examples/concepts-capabilities/main.go:110-117`](main.go#L110-L117)
+**checkFirst** · [`examples/concepts-capabilities/main.go:115-122`](main.go#L115-L122)
 
 ```go
 func checkFirst(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -109,7 +109,7 @@ func checkFirst(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
 A driver that forwards the six `Driver` methods to a memory driver but claims server-side copy, and `NewDisk` catching the claim.
 
 <!-- ds:block id=liardriver-gzywh4kk -->
-**liarDriver** · [`examples/concepts-capabilities/main.go:122`](main.go#L122-L122)
+**liarDriver** · [`examples/concepts-capabilities/main.go:127`](main.go#L127-L127)
 
 ```go
 type liarDriver struct{ inner *memory.Driver }
@@ -117,7 +117,7 @@ type liarDriver struct{ inner *memory.Driver }
 <!-- /ds:block hash=44519c -->
 
 <!-- ds:block id=refuseliar-wra6kbkq -->
-**refuseLiar** · [`examples/concepts-capabilities/main.go:150-153`](main.go#L150-L153)
+**refuseLiar** · [`examples/concepts-capabilities/main.go:155-158`](main.go#L155-L158)
 
 ```go
 func refuseLiar(out io.Writer) {

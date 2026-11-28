@@ -59,13 +59,18 @@ var pngBytes = []byte{
 }
 
 func main() {
-	srv := httptest.NewServer(gofakes3.New(s3mem.New()).Server())
-	defer srv.Close()
-	if err := run(context.Background(), os.Stdout, srv.URL); err != nil {
+	if err := runMain(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		srv.Close()
 		os.Exit(1)
 	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
+	srv := httptest.NewServer(gofakes3.New(s3mem.New()).Server())
+	defer srv.Close()
+	return run(context.Background(), os.Stdout, srv.URL)
 }
 
 // run is main without the process: every step prints what it saw to out.

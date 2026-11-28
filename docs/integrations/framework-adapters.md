@@ -33,7 +33,7 @@ The four packages have the same shape, so moving between frameworks changes only
 On gin, the exact upload route stays `gin.WrapH`; everything under a prefix goes through `fsgin.Mount`, on the engine or on a group. The `/me` group resolves the user and the tenant once, and the records endpoints and the app's own export route sit inside it:
 
 <!-- ds:block id=newrouter-d2ksmg3g -->
-**newRouter** · [`examples/frameworks/adapters/gin/main.go:52-64`](../../examples/frameworks/adapters/gin/main.go#L52-L64)
+**newRouter** · [`examples/frameworks/adapters/gin/main.go:58-70`](../../examples/frameworks/adapters/gin/main.go#L58-L70)
 
 ```go
 func newRouter(a *app.App) *gin.Engine {
@@ -79,7 +79,7 @@ curl -s -H 'X-User: bob' -F file=@report.txt localhost:8191/me/media/owners/user
 The export route is the application's own handler. It reads the tenant with `ScopeOf`, asks the store for the user's files (the actor is in the request's context), and streams them with `Zip`; any failure goes through `Error`:
 
 <!-- ds:block id=export-d258zs7b -->
-**export** · [`examples/frameworks/adapters/gin/main.go:68-81`](../../examples/frameworks/adapters/gin/main.go#L68-L81)
+**export** · [`examples/frameworks/adapters/gin/main.go:74-87`](../../examples/frameworks/adapters/gin/main.go#L74-L87)
 
 ```go
 func export(c *gin.Context, a *app.App) {
@@ -176,7 +176,7 @@ The 401 of `Actor` and `Scope` reaches the writer as `ErrUnauthenticated`, or as
 echo handlers return errors, so the echo program installs `fsecho.ErrorHandler` once and its export handler returns the library's errors as they are:
 
 <!-- ds:block id=newrouter-qwzddubq -->
-**newRouter** · [`examples/frameworks/adapters/echo/main.go:51-65`](../../examples/frameworks/adapters/echo/main.go#L51-L65)
+**newRouter** · [`examples/frameworks/adapters/echo/main.go:57-71`](../../examples/frameworks/adapters/echo/main.go#L57-L71)
 
 ```go
 func newRouter(a *app.App) *echo.Echo {
@@ -198,7 +198,7 @@ func newRouter(a *app.App) *echo.Echo {
 <!-- /ds:block hash=c730d3 -->
 
 <!-- ds:block id=export-mqkcmukz -->
-**export** · [`examples/frameworks/adapters/echo/main.go:69-80`](../../examples/frameworks/adapters/echo/main.go#L69-L80)
+**export** · [`examples/frameworks/adapters/echo/main.go:75-86`](../../examples/frameworks/adapters/echo/main.go#L75-L86)
 
 ```go
 func export(c echo.Context, a *app.App) error {
@@ -219,7 +219,7 @@ func export(c echo.Context, a *app.App) error {
 fiber is not `net/http`, so a value its middleware stores never reaches an adapted handler's `*http.Request` by itself. Mount every library handler through `fsfiber.Mount` or `fsfiber.Handler`, which carry the actor and the scope across; fiber's own `adaptor.HTTPHandler` would leave `uploaded_by` empty:
 
 <!-- ds:block id=newapp-tmz72tk7 -->
-**newApp** · [`examples/frameworks/adapters/fiber/main.go:64-80`](../../examples/frameworks/adapters/fiber/main.go#L64-L80)
+**newApp** · [`examples/frameworks/adapters/fiber/main.go:70-86`](../../examples/frameworks/adapters/fiber/main.go#L70-L86)
 
 ```go
 func newApp(a *app.App) *fiber.App {
@@ -245,7 +245,7 @@ func newApp(a *app.App) *fiber.App {
 chi is `net/http` throughout, so `fschi.Actor` and `fschi.Scope` are ordinary `func(http.Handler) http.Handler` middleware and take the same functions the other programs wrap:
 
 <!-- ds:block id=newrouter-h2hv55wp -->
-**newRouter** · [`examples/frameworks/adapters/chi/main.go:51-62`](../../examples/frameworks/adapters/chi/main.go#L51-L62)
+**newRouter** · [`examples/frameworks/adapters/chi/main.go:57-68`](../../examples/frameworks/adapters/chi/main.go#L57-L68)
 
 ```go
 func newRouter(a *app.App) chi.Router {

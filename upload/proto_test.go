@@ -72,7 +72,7 @@ func TestFolderUpload(t *testing.T) {
 		t.Fatalf("folder upload %+v, %v", res, err)
 	}
 	// A Process step that renames the file keeps its folder.
-	p.Process = func(_ context.Context, in upload.Info, body io.Reader) (io.Reader, upload.Info, error) {
+	p.Process = func(_ context.Context, _ upload.Info, body io.Reader) (io.Reader, upload.Info, error) {
 		return body, upload.Info{Filename: "clean.png"}, nil
 	}
 	if res, _ := upload.Receive(ctx, d, strings.NewReader(pngData), "Holiday/raw.png", p); res.Key != "drive/u1/Holiday/clean.png" {
@@ -651,10 +651,18 @@ func TestChunkedBrokenBodies(t *testing.T) {
 	whole, _ := io.ReadAll(b)
 	text := string(whole)
 	errBroken := errors.New("connection reset")
+	// at is where sub starts in text at or after from; the body must hold it.
+	at := func(sub string, from int) int {
+		i := strings.Index(text[from:], sub)
+		if i < 0 {
+			t.Fatalf("the chunk body lacks %q", sub)
+		}
+		return from + i
+	}
 	for name, cut := range map[string]int{
-		"in part headers":  strings.Index(text, "\r\n--") + strings.Index(text[strings.Index(text, "\r\n--"):], "Content-Disposition") + 5,
-		"inside a field":   strings.Index(text, f.UploadID) + len(f.UploadID) + 8,
-		"inside the chunk": strings.Index(text, "pppp") + 10,
+		"in part headers":  at("Content-Disposition", at("\r\n--", 0)) + 5,
+		"inside a field":   at(f.UploadID, 0) + len(f.UploadID) + 8,
+		"inside the chunk": at("pppp", 0) + 10,
 	} {
 		body := io.MultiReader(strings.NewReader(text[:cut]), iotest.ErrReader(errBroken))
 		if rec := sendChunk(t, h, "u1", body, ct); rec.Code < 400 {

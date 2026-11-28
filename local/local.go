@@ -362,10 +362,10 @@ func (d *Driver) Append(ctx context.Context, key string, body io.Reader, opts fi
 }
 
 // checkAppendSize refuses an append to cur (nil for a new file) that
-// would take it past max (when positive). Callers hold the key's lock, so
+// would take it past limit (when positive). Callers hold the key's lock, so
 // no other append grows it meanwhile.
-func (d *Driver) checkAppendSize(tmp string, cur fs.FileInfo, max int64) error {
-	if max <= 0 {
+func (d *Driver) checkAppendSize(tmp string, cur fs.FileInfo, limit int64) error {
+	if limit <= 0 {
 		return nil
 	}
 	staged, err := d.root.Stat(tmp)
@@ -376,8 +376,8 @@ func (d *Driver) checkAppendSize(tmp string, cur fs.FileInfo, max int64) error {
 	if cur != nil {
 		current = cur.Size()
 	}
-	if current+staged.Size() > max {
-		return filesystem.Errorf(filesystem.CodeTooLarge, "the object would exceed %d bytes", max)
+	if current+staged.Size() > limit {
+		return filesystem.Errorf(filesystem.CodeTooLarge, "the object would exceed %d bytes", limit)
 	}
 	return nil
 }

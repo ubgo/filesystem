@@ -119,7 +119,7 @@ func New(ctx context.Context, dataDir, baseURL string, secret []byte) (*App, err
 	}
 	files, err := recordshttp.Handler(recordshttp.Config{
 		Store: app.Store, Disk: diskName, Policy: policy,
-		Scope: func(r *http.Request) (string, error) { return identify(r) },
+		Scope: identify,
 		// Every member of a workspace may do everything in it; a real app
 		// checks roles or project membership here.
 		Authorize: func(*http.Request, recordshttp.Action, recordshttp.Target) error { return nil },
@@ -352,6 +352,15 @@ func (a *App) usage(w http.ResponseWriter, r *http.Request) {
 const defaultAddr = "localhost:8080"
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
@@ -360,19 +369,14 @@ func main() {
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "drive-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	app, err := New(ctx, dir, "http://"+*addr, bytes.Repeat([]byte("change-me"), 4))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	fmt.Println("listening on", *addr, "; data in", dir)
 	srv := &http.Server{Addr: *addr, Handler: app.Handler, ReadHeaderTimeout: 10 * time.Second}
-	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return serve.UntilDone(ctx, srv)
 }

@@ -55,7 +55,7 @@ On a filesystem that ignores letter case (macOS by default) the capabilities lin
 `local.New` creates the directory if missing and sets the modes for public files, private files and directories.
 
 <!-- ds:block id=openwithnew-nqjh7jsb -->
-**openWithNew** · [`examples/adapters-local/main.go:97-103`](main.go#L97-L103)
+**openWithNew** · [`examples/adapters-local/main.go:102-108`](main.go#L102-L108)
 
 ```go
 func openWithNew(dir string) (*filesystem.Disk, error) {
@@ -71,7 +71,7 @@ func openWithNew(dir string) (*filesystem.Disk, error) {
 Visibility as file modes, read through `filesystem.As[*os.Root]`, the escape hatch to the confined root.
 
 <!-- ds:block id=modes-snss4cwu -->
-**modes** · [`examples/adapters-local/main.go:108-131`](main.go#L108-L131)
+**modes** · [`examples/adapters-local/main.go:113-136`](main.go#L113-L136)
 
 ```go
 func modes(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -104,7 +104,7 @@ func modes(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
 A once-only write and an atomic rename, the building blocks of a simple lock or job handoff.
 
 <!-- ds:block id=conditionalandmove-es5n5qrq -->
-**conditionalAndMove** · [`examples/adapters-local/main.go:136-152`](main.go#L136-L152)
+**conditionalAndMove** · [`examples/adapters-local/main.go:141-157`](main.go#L141-L157)
 
 ```go
 func conditionalAndMove(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -130,7 +130,7 @@ func conditionalAndMove(ctx context.Context, out io.Writer, disk *filesystem.Dis
 A server-side multipart upload, the same API as on S3 or Azure.
 
 <!-- ds:block id=servermultipart-cqu8hk6y -->
-**serverMultipart** · [`examples/adapters-local/main.go:157-177`](main.go#L157-L177)
+**serverMultipart** · [`examples/adapters-local/main.go:162-182`](main.go#L162-L182)
 
 ```go
 func serverMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -160,7 +160,7 @@ func serverMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) 
 The staging directory refused as a key, and the options a directory cannot store refused rather than lost.
 
 <!-- ds:block id=refusedkeysandoptions-2u29xn83 -->
-**refusedKeysAndOptions** · [`examples/adapters-local/main.go:182-190`](main.go#L182-L190)
+**refusedKeysAndOptions** · [`examples/adapters-local/main.go:187-195`](main.go#L187-L195)
 
 ```go
 func refusedKeysAndOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -178,7 +178,7 @@ func refusedKeysAndOptions(ctx context.Context, out io.Writer, disk *filesystem.
 Names Windows reserves are refused on every system, so the directory can be copied to Windows later; `local.AllowReservedNames()` lifts this.
 
 <!-- ds:block id=reservednames-jp8rg5h9 -->
-**reservedNames** · [`examples/adapters-local/main.go:269-279`](main.go#L269-L279)
+**reservedNames** · [`examples/adapters-local/main.go:274-284`](main.go#L274-L284)
 
 ```go
 func reservedNames(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -198,7 +198,7 @@ func reservedNames(ctx context.Context, out io.Writer, disk *filesystem.Disk) er
 A local disk has no service to sign for it, so the application does: a `signedurl.Signer` makes the URLs, and they point back at the application.
 
 <!-- ds:block id=opensigned-8jywgss3 -->
-**openSigned** · [`examples/adapters-local/main.go:196-207`](main.go#L196-L207)
+**openSigned** · [`examples/adapters-local/main.go:201-212`](main.go#L201-L212)
 
 ```go
 func openSigned(ctx context.Context, dir, base string) (*filesystem.Disk, *signedurl.Signer, error) {
@@ -219,7 +219,7 @@ func openSigned(ctx context.Context, dir, base string) (*filesystem.Disk, *signe
 `fshttp.Signed` behind `/files` checks the signature and streams the file.
 
 <!-- ds:block id=signeddownload-373dhs6j -->
-**signedDownload** · [`examples/adapters-local/main.go:212-240`](main.go#L212-L240)
+**signedDownload** · [`examples/adapters-local/main.go:217-245`](main.go#L217-L245)
 
 ```go
 func signedDownload(ctx context.Context, out io.Writer, dir string) error {
@@ -257,7 +257,7 @@ func signedDownload(ctx context.Context, out io.Writer, dir string) error {
 Public files served by a web server or CDN: the `public_url` parameter is all `PublicURL` needs.
 
 <!-- ds:block id=publicurls-t4f5xshw -->
-**publicURLs** · [`examples/adapters-local/main.go:246-262`](main.go#L246-L262)
+**publicURLs** · [`examples/adapters-local/main.go:251-267`](main.go#L251-L267)
 
 ```go
 func publicURLs(ctx context.Context, out io.Writer, dir string) error {
@@ -283,7 +283,7 @@ func publicURLs(ctx context.Context, out io.Writer, dir string) error {
 A cache directory whose files can be rebuilt skips every fsync with `local.WithDurability`.
 
 <!-- ds:block id=opencache-ymvzq9g7 -->
-**openCache** · [`examples/adapters-local/main.go:290-296`](main.go#L290-L296)
+**openCache** · [`examples/adapters-local/main.go:295-301`](main.go#L295-L301)
 
 ```go
 func openCache(dir string) (*filesystem.Disk, error) {
@@ -299,7 +299,7 @@ func openCache(dir string) (*filesystem.Disk, error) {
 The closed set of levels, a write through the cache disk, and an unknown level refused.
 
 <!-- ds:block id=durabilitylevels-x36jn8tm -->
-**durabilityLevels** · [`examples/adapters-local/main.go:301-316`](main.go#L301-L316)
+**durabilityLevels** · [`examples/adapters-local/main.go:306-321`](main.go#L306-L321)
 
 ```go
 func durabilityLevels(ctx context.Context, out io.Writer, dir string) error {

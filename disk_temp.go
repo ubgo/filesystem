@@ -79,7 +79,7 @@ func tempExtension(key string) string {
 		return ""
 	}
 	for _, c := range ext[1:] {
-		if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return ""
 		}
 	}

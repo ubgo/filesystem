@@ -228,7 +228,7 @@ func TestChecksumAlgorithm(t *testing.T) {
 	if got := e.Metadata[fss3.MetaChecksumPrefix+"crc32c"]; got != "mnG7TA==" {
 		t.Errorf("Stat checksum = %v", e.Metadata)
 	}
-	sha1 := withOpts(t, ctx, d, "b.txt", fss3.RequestOptions{ChecksumAlgorithm: types.ChecksumAlgorithmSha1})
+	sha1 := withOpts(ctx, t, d, "b.txt", fss3.RequestOptions{ChecksumAlgorithm: types.ChecksumAlgorithmSha1})
 	if _, err := d.WriteBytes(sha1, "b.txt", []byte("hello"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestChecksumAlgorithm(t *testing.T) {
 	p.fail(http.MethodPut, "PutObject", http.StatusBadRequest, "BadDigest")
 	_, err = d.WriteBytes(ctx, "c.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeInvalidArgument)
-	_, err = d.WriteBytes(withOpts(t, ctx, d, "d.txt", fss3.RequestOptions{ChecksumAlgorithm: "MD5"}), "d.txt", []byte("x"), filesystem.WriteOptions{})
+	_, err = d.WriteBytes(withOpts(ctx, t, d, "d.txt", fss3.RequestOptions{ChecksumAlgorithm: "MD5"}), "d.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeInvalidArgument)
 	_, err = fss3.New(fss3.Config{Client: client, Bucket: bucket, ChecksumAlgorithm: "XXHASH"})
 	wantCode(t, err, filesystem.CodeInvalidArgument)

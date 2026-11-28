@@ -172,7 +172,7 @@ func TestKeyContext(t *testing.T) {
 	type tenantKey struct{}
 	d := newDisk(t, memory.New())
 	p := images
-	p.KeyContext = func(ctx context.Context, info upload.Info) (string, error) {
+	p.KeyContext = func(ctx context.Context, _ upload.Info) (string, error) {
 		tenant, ok := ctx.Value(tenantKey{}).(string)
 		if !ok {
 			return "", filesystem.Errorf(filesystem.CodePermission, "no tenant")

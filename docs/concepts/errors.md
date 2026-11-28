@@ -30,7 +30,7 @@ The snippets come from `examples/concepts-errors`. Run it with `go run ./concept
 `filesystem.CodeOf(err)` returns the code of the outermost `*filesystem.Error` in the chain, `""` for `nil`, and otherwise classifies the error the way the Disk does: `not_found`, `exists` or `permission` for the `io/fs` sentinels, `unavailable` for a context that was cancelled or passed its deadline, and `unknown` for anything else. A `switch` on it is the usual shape:
 
 <!-- ds:block id=avatarordefault-e4fy6urs -->
-**avatarOrDefault** · [`examples/concepts-errors/main.go:64-76`](../../examples/concepts-errors/main.go#L64-L76)
+**avatarOrDefault** · [`examples/concepts-errors/main.go:69-81`](../../examples/concepts-errors/main.go#L69-L81)
 
 ```go
 func avatarOrDefault(ctx context.Context, disk *filesystem.Disk, key string) string {
@@ -64,7 +64,7 @@ Check: `errors.Is ErrNotFound: true` and `wrapped, still not_found`.
 The Disk fills in the operation, the disk name and the key before returning, so a log line always says what failed where. `errors.As` reaches the struct:
 
 <!-- ds:block id=describe-meqmwbzm -->
-**describe** · [`examples/concepts-errors/main.go:81-88`](../../examples/concepts-errors/main.go#L81-L88)
+**describe** · [`examples/concepts-errors/main.go:86-93`](../../examples/concepts-errors/main.go#L86-L93)
 
 ```go
 func describe(out io.Writer, err error) {
@@ -92,7 +92,7 @@ The message format is `filesystem: <op> <disk>:<key>: <code>: <cause>`, with emp
 `*filesystem.Error` keeps the backend's own error as its cause, reachable through `errors.As`. On local disk that is an `*fs.PathError`; on S3 the SDK's `smithy.APIError`, on GCS a `*googleapi.Error`. This is the escape hatch for vendor-specific handling, such as reading an S3 request ID for a support ticket. Code that uses it is tied to that backend; portable code stops at the code.
 
 <!-- ds:block id=nativecause-z956hs3j -->
-**nativeCause** · [`examples/concepts-errors/main.go:95-110`](../../examples/concepts-errors/main.go#L95-L110)
+**nativeCause** · [`examples/concepts-errors/main.go:100-115`](../../examples/concepts-errors/main.go#L100-L115)
 
 ```go
 func nativeCause(ctx context.Context, out io.Writer, dir string) error {
@@ -121,7 +121,7 @@ Check: `local: not_found, native *fs.PathError: true`.
 `DeleteKeys` deletes every key it can and reports the rest in a `*filesystem.BatchError`, whose `Failures` list each failed key with its own error. One bad key never stops a cleanup. `errors.Is` and `CodeOf` see the per-key errors, so `errors.Is(err, filesystem.ErrPermission)` asks whether any key failed for lack of permission.
 
 <!-- ds:block id=batch-qkwf94nk -->
-**batch** · [`examples/concepts-errors/main.go:116-130`](../../examples/concepts-errors/main.go#L116-L130)
+**batch** · [`examples/concepts-errors/main.go:121-135`](../../examples/concepts-errors/main.go#L121-L135)
 
 ```go
 func batch(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -151,7 +151,7 @@ A driver that returns an error other than a `*BatchError` from its bulk delete m
 `fshttp.StatusOf(err)` maps an error to the status a handler should answer with. The library's handlers (`fshttp`, `upload`, `recordshttp`) use it, and it is exported so your own handlers answer the same way:
 
 <!-- ds:block id=statuses-hn9je66t -->
-**statuses** · [`examples/concepts-errors/main.go:135-140`](../../examples/concepts-errors/main.go#L135-L140)
+**statuses** · [`examples/concepts-errors/main.go:140-145`](../../examples/concepts-errors/main.go#L140-L145)
 
 ```go
 func statuses(out io.Writer) {

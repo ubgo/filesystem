@@ -68,7 +68,7 @@ func newEnv(t *testing.T) (*env, func(string) error) {
 }
 
 // thirds is 300 × 100: red, green and blue thirds.
-func thirds(t *testing.T) []byte {
+func thirds(_ *testing.T) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, 300, 100))
 	for y := range 100 {
 		for x := range 300 {

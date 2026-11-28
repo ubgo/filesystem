@@ -75,11 +75,11 @@ func ReportSlow(threshold time.Duration, now func() time.Time, report func(SlowO
 **Budget** · [`examples/extending-interceptor/main.go:84-96`](main.go#L84-L96)
 
 ```go
-func Budget(max int64) (filesystem.Interceptor, *atomic.Int64) {
+func Budget(limit int64) (filesystem.Interceptor, *atomic.Int64) {
 	var used atomic.Int64
 	return func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
-		if op.Kind == filesystem.OpWrite && used.Load() >= max {
-			return filesystem.Errorf(filesystem.CodeQuotaExceeded, "disk %s used its %d bytes", op.Disk, max)
+		if op.Kind == filesystem.OpWrite && used.Load() >= limit {
+			return filesystem.Errorf(filesystem.CodeQuotaExceeded, "disk %s used its %d bytes", op.Disk, limit)
 		}
 		err := call(ctx)
 		if err == nil && op.Bytes > 0 {
@@ -89,7 +89,7 @@ func Budget(max int64) (filesystem.Interceptor, *atomic.Int64) {
 	}, &used
 }
 ```
-<!-- /ds:block hash=ce3a73 -->
+<!-- /ds:block hash=36175b -->
 
 `newDisk` installs them in order: `ReportSlow` outermost so it sees whole operations, retries included; `Freeze` and `Budget` outside `layer.Retry` so a refusal never costs a backoff.
 

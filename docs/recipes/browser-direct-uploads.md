@@ -275,7 +275,7 @@ Sweep deletes as it lists, so a failure part-way returns the count so far and a 
 Errors answer with the code, and with the message only when it describes the client's own input:
 
 <!-- ds:block id=writeerror-56yg78mg -->
-**writeError** · [`examples/recipe-browser-direct-uploads/main.go:386-389`](../../examples/recipe-browser-direct-uploads/main.go#L386-L389)
+**writeError** · [`examples/recipe-browser-direct-uploads/main.go:376-379`](../../examples/recipe-browser-direct-uploads/main.go#L376-L379)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {

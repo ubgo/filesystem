@@ -94,7 +94,7 @@ func TestHashScannerInPolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := c.inspect(ctx, disk, upload.Result{Key: "u"})
-			if filesystem.CodeOf(err) != c.want && !(c.want == "" && err == nil) {
+			if filesystem.CodeOf(err) != c.want && (c.want != "" || err != nil) {
 				t.Fatalf("got %v, want code %q", err, c.want)
 			}
 		})

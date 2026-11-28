@@ -89,7 +89,7 @@ func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err 
 <!-- /ds:block hash=ac9a3a -->
 
 <!-- ds:block id=trashdemo-jwggkmyz -->
-**trashDemo** · [`examples/records-lifecycle/main.go:247-263`](../../examples/records-lifecycle/main.go#L247-L263)
+**trashDemo** · [`examples/records-lifecycle/main.go:253-269`](../../examples/records-lifecycle/main.go#L253-L269)
 
 ```go
 func trashDemo(ctx context.Context, w io.Writer, s *records.Store, _ *Clock) error {
@@ -460,7 +460,7 @@ A file someone has [checked out](../plugins/locks.md) refuses the purge with `lo
 The rows are gone before the object is deleted, so an object deletion failure can never leave a row pointing at missing bytes; it leaves bytes nothing points at. Where that failure goes depends on whether a caller is still waiting:
 
 <!-- ds:block id=objecterrordemo-z4zrdxnd -->
-**objectErrorDemo** · [`examples/records-lifecycle/main.go:334-348`](../../examples/records-lifecycle/main.go#L334-L348)
+**objectErrorDemo** · [`examples/records-lifecycle/main.go:340-354`](../../examples/records-lifecycle/main.go#L340-L354)
 
 ```go
 func objectErrorDemo(ctx context.Context, w io.Writer, s *records.Store, failed *[]string) error {

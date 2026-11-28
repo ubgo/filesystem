@@ -36,7 +36,7 @@ via Config: archived file exists=true
 The DSN carries no secret, only the paths of the files that hold them; the path after the host is absolute on the server.
 
 <!-- ds:block id=sftpdsn-3chvpnn6 -->
-**sftpDSN** · [`examples/adapters-sftp/main.go:96-101`](main.go#L96-L101)
+**sftpDSN** · [`examples/adapters-sftp/main.go:101-106`](main.go#L101-L106)
 
 ```go
 func sftpDSN(addr, root string, creds credentials) string {
@@ -51,7 +51,7 @@ func sftpDSN(addr, root string, creds credentials) string {
 Dial, verify the host key, log in and open the directory as a disk.
 
 <!-- ds:block id=openwithdsn-n7y5ygk9 -->
-**openWithDSN** · [`examples/adapters-sftp/main.go:106-112`](main.go#L106-L112)
+**openWithDSN** · [`examples/adapters-sftp/main.go:111-117`](main.go#L111-L117)
 
 ```go
 func openWithDSN(ctx context.Context, addr, root string, creds credentials) (*filesystem.Disk, error) {
@@ -67,7 +67,7 @@ func openWithDSN(ctx context.Context, addr, root string, creds credentials) (*fi
 The partner-exchange flow: drop atomically, refuse to overwrite, stat, archive with a rename, list.
 
 <!-- ds:block id=dropandpickup-hrcthtrj -->
-**dropAndPickUp** · [`examples/adapters-sftp/main.go:118-140`](main.go#L118-L140)
+**dropAndPickUp** · [`examples/adapters-sftp/main.go:123-145`](main.go#L123-L145)
 
 ```go
 func dropAndPickUp(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -99,7 +99,7 @@ func dropAndPickUp(ctx context.Context, out io.Writer, disk *filesystem.Disk) er
 What SFTP cannot store, as error codes.
 
 <!-- ds:block id=refusedoptions-kha3m599 -->
-**refusedOptions** · [`examples/adapters-sftp/main.go:145-151`](main.go#L145-L151)
+**refusedOptions** · [`examples/adapters-sftp/main.go:150-156`](main.go#L150-L156)
 
 ```go
 func refusedOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -115,7 +115,7 @@ func refusedOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) e
 For an application that manages its own SSH connection (a jump host, an agent, keep-alives): hand the SFTP client to `New` with a `Closer`, so `Disk.Close` closes the connection.
 
 <!-- ds:block id=openwithconfig-k4zbz2j8 -->
-**openWithConfig** · [`examples/adapters-sftp/main.go:157-186`](main.go#L157-L186)
+**openWithConfig** · [`examples/adapters-sftp/main.go:162-191`](main.go#L162-L191)
 
 ```go
 func openWithConfig(ctx context.Context, out io.Writer, addr, root string, creds credentials) error {
@@ -154,7 +154,7 @@ func openWithConfig(ctx context.Context, out io.Writer, addr, root string, creds
 The `known_hosts` line `ssh-keyscan` would print for the server; without a matching line the driver refuses to connect.
 
 <!-- ds:block id=writeknownhosts-jg44gy3b -->
-**writeKnownHosts** · [`examples/adapters-sftp/main.go:216-219`](main.go#L216-L219)
+**writeKnownHosts** · [`examples/adapters-sftp/main.go:221-224`](main.go#L221-L224)
 
 ```go
 func writeKnownHosts(c credentials, addr string) error {

@@ -101,7 +101,7 @@ func TestLocation_CustomDiskAndPrefix(t *testing.T) {
 func TestLocation_ErrorFailsClosed(t *testing.T) {
 	requirePrograms(t)
 	requireProgram(t, pdf.DefaultPDFToText)
-	loc := func(f records.File, name string) (string, string, error) {
+	loc := func(_ records.File, name string) (string, string, error) {
 		if name == pdf.DerivedText {
 			return "", "", filesystem.Errorf(filesystem.CodeUnavailable, "the search bucket is down")
 		}

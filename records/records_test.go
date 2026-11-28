@@ -634,7 +634,7 @@ func TestTxAndHelpers(t *testing.T) {
 	}
 	e.store.OnRollback(ctx, func(context.Context) { t.Error("OnRollback ran outside a transaction") })
 	err := e.store.Tx(ctx, func(ctx context.Context, outer *sql.Tx) error {
-		return e.store.Tx(ctx, func(ctx context.Context, inner *sql.Tx) error {
+		return e.store.Tx(ctx, func(_ context.Context, inner *sql.Tx) error {
 			if inner != outer {
 				t.Error("nested Tx did not join")
 			}

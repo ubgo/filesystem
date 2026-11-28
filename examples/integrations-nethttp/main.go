@@ -102,13 +102,19 @@ var policy = upload.Policy{
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	useGorilla := flag.Bool("gorilla", false, "serve the routes with gorilla/mux instead of http.ServeMux")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *useGorilla); err != nil {
-		log.Fatal(err)
-	}
+	return run(ctx, *useGorilla)
 }
 
 // run wires the app and serves it until the process is stopped.

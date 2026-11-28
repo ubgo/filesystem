@@ -201,7 +201,7 @@ func (c *countClose) Close() error { c.n.Add(1); return c.ReadCloser.Close() }
 func TestHedgeAnswersFromTheSecondAttempt(t *testing.T) {
 	ctx := t.Context()
 	drv := &slowFirst{Driver: memory.New()}
-	if _, err := drv.Driver.Write(ctx, "k", bytes.NewReader([]byte("hello")), filesystem.WriteOptions{}); err != nil {
+	if _, err := drv.Write(ctx, "k", bytes.NewReader([]byte("hello")), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	d := disk(t, drv, layer.Hedge(10*time.Millisecond))
@@ -282,7 +282,7 @@ func (r *ctxReader) Read(p []byte) (int, error) {
 func TestHedgeReturnsTheReaderOfTheAttemptItPicks(t *testing.T) {
 	ctx := t.Context()
 	drv := &ctxBound{Driver: memory.New()}
-	if _, err := drv.Driver.Write(ctx, "k", bytes.NewReader([]byte("hello")), filesystem.WriteOptions{}); err != nil {
+	if _, err := drv.Write(ctx, "k", bytes.NewReader([]byte("hello")), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	var seen atomic.Int64

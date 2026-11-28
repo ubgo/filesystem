@@ -47,7 +47,7 @@ The second are the app's own decisions: the disk's name, where links are served,
 The disk is opened from a DSN through a `Mux`, so moving to S3 later is a configuration change ([production](production.md), step 1). The `Mux` knows only the drivers you register: here the local directory driver and the memory driver.
 
 <!-- ds:block id=quickstart-opendisks-8e548zhk -->
-**openDisks** · [`examples/quickstart/main.go:162-183`](../../examples/quickstart/main.go#L162-L183)
+**openDisks** · [`examples/quickstart/main.go:167-188`](../../examples/quickstart/main.go#L167-L188)
 
 ```go
 func openDisks(ctx context.Context, cfg config, signer *signedurl.Signer) (*filesystem.Manager, error) {
@@ -86,7 +86,7 @@ Three things happen here that matter later:
 `records` keeps one row per file (`fs_files`) and one per attachment of a file to something of yours (`fs_attachments`). It runs on SQLite, Postgres and MySQL and never imports a driver; the app opens the `*sql.DB`.
 
 <!-- ds:block id=quickstart-opendb-hejp8gnt -->
-**openDB** · [`examples/quickstart/main.go:188-190`](../../examples/quickstart/main.go#L188-L190)
+**openDB** · [`examples/quickstart/main.go:193-195`](../../examples/quickstart/main.go#L193-L195)
 
 ```go
 func openDB(path string) (*sql.DB, error) {
@@ -96,7 +96,7 @@ func openDB(path string) (*sql.DB, error) {
 <!-- /ds:block hash=5a8f70 -->
 
 <!-- ds:block id=quickstart-openstore-nwxqwbhb -->
-**openStore** · [`examples/quickstart/main.go:195-204`](../../examples/quickstart/main.go#L195-L204)
+**openStore** · [`examples/quickstart/main.go:200-209`](../../examples/quickstart/main.go#L200-L209)
 
 ```go
 func openStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*records.Store, error) {
@@ -132,7 +132,7 @@ type config struct {
 <!-- /ds:block hash=2062c6 -->
 
 <!-- ds:block id=quickstart-newapp-sbmrwauk -->
-**newApp** · [`examples/quickstart/main.go:135-156`](../../examples/quickstart/main.go#L135-L156)
+**newApp** · [`examples/quickstart/main.go:140-161`](../../examples/quickstart/main.go#L140-L161)
 
 ```go
 func newApp(ctx context.Context, cfg config) (*app, error) {
@@ -161,7 +161,7 @@ func newApp(ctx context.Context, cfg config) (*app, error) {
 <!-- /ds:block hash=b28393 -->
 
 <!-- ds:block id=quickstart-main-q476eb9b -->
-**main** · [`examples/quickstart/main.go:106-120`](../../examples/quickstart/main.go#L106-L120)
+**main** · [`examples/quickstart/main.go:106-125`](../../examples/quickstart/main.go#L106-L125)
 
 ```go
 func main() {
@@ -174,13 +174,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer a.Close()
 	log.Printf("listening on %s; files and database in %s", cfg.BaseURL, cfg.DataDir)
 	srv := &http.Server{Addr: addr, Handler: a.Handler(), ReadHeaderTimeout: readHeaderTimeout}
-	log.Fatal(srv.ListenAndServe())
+	err = srv.ListenAndServe()
+	// Close the database and the disks before exiting: log.Fatal ends the
+	// process at once, so a deferred Close would never run.
+	if closeErr := a.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+	log.Fatal(err)
 }
 ```
-<!-- /ds:block hash=4883fd -->
+<!-- /ds:block hash=524160 -->
 
 The signing secret must be at least 32 bytes (`signedurl.MinKeyBytes`); a shorter one fails `newApp`. Without `QUICKSTART_SECRET` the program makes a random one, which is fine for a tutorial but means every link it handed out stops working when it restarts. Production keeps the secret in a secret store and can rotate it ([production](production.md), step 2).
 
@@ -189,7 +194,7 @@ The signing secret must be at least 32 bytes (`signedurl.MinKeyBytes`); a shorte
 An upload policy is the whole answer to "what may this endpoint store". Every upload path in the library enforces it on the server, against the bytes actually received:
 
 <!-- ds:block id=quickstart-policy-zu25btv2 -->
-**photoPolicy** · [`examples/quickstart/main.go:215-222`](../../examples/quickstart/main.go#L215-L222)
+**photoPolicy** · [`examples/quickstart/main.go:220-227`](../../examples/quickstart/main.go#L220-L227)
 
 ```go
 func photoPolicy() upload.Policy {
@@ -212,7 +217,7 @@ func photoPolicy() upload.Policy {
 ## Step 7 — Routes and the signed-in user
 
 <!-- ds:block id=quickstart-handler-ys6fdgek -->
-**app.Handler** · [`examples/quickstart/main.go:227-241`](../../examples/quickstart/main.go#L227-L241)
+**app.Handler** · [`examples/quickstart/main.go:232-246`](../../examples/quickstart/main.go#L232-L246)
 
 ```go
 func (a *app) Handler() http.Handler {
@@ -236,7 +241,7 @@ func (a *app) Handler() http.Handler {
 The photo routes sit behind `requireUser`. The signed links under `/files/` do not: a signed link is its own authorisation, checked by `fshttp.Signed`, which refuses a missing, altered or expired signature with a bare `403`.
 
 <!-- ds:block id=quickstart-requireuser-yutht6zb -->
-**requireUser** · [`examples/quickstart/main.go:250-260`](../../examples/quickstart/main.go#L250-L260)
+**requireUser** · [`examples/quickstart/main.go:255-265`](../../examples/quickstart/main.go#L255-L265)
 
 ```go
 func requireUser(next http.Handler) http.Handler {
@@ -256,7 +261,7 @@ func requireUser(next http.Handler) http.Handler {
 `records.WithActor` puts the user in the context, and the store records it as `uploaded_by` on every file created with that context; the `audit` plugin logs it too. Set it once, in the middleware that authenticates.
 
 <!-- ds:block id=quickstart-currentuser-m487796w -->
-**currentUser** · [`examples/quickstart/main.go:266-269`](../../examples/quickstart/main.go#L266-L269)
+**currentUser** · [`examples/quickstart/main.go:271-274`](../../examples/quickstart/main.go#L271-L274)
 
 ```go
 func currentUser(r *http.Request) string {
@@ -273,7 +278,7 @@ The user is also the **scope** of every call below. A scope is the tenant, works
 The handler caps the request body, finds the file in the form, and hands the stream to `addPhoto`:
 
 <!-- ds:block id=quickstart-uploadphoto-xwydn32c -->
-**app.uploadPhoto** · [`examples/quickstart/main.go:273-287`](../../examples/quickstart/main.go#L273-L287)
+**app.uploadPhoto** · [`examples/quickstart/main.go:278-292`](../../examples/quickstart/main.go#L278-L292)
 
 ```go
 func (a *app) uploadPhoto(w http.ResponseWriter, r *http.Request) {
@@ -297,7 +302,7 @@ func (a *app) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 `r.MultipartReader` reads the form as a stream. `r.FormFile` would be shorter, but it first copies the whole upload into memory or a temporary file; with `MultipartReader` the bytes go from the connection to the disk with no copy in between.
 
 <!-- ds:block id=quickstart-formfile-jwqeg25d -->
-**formFile** · [`examples/quickstart/main.go:292-307`](../../examples/quickstart/main.go#L292-L307)
+**formFile** · [`examples/quickstart/main.go:297-312`](../../examples/quickstart/main.go#L297-L312)
 
 ```go
 func formFile(r *http.Request) (*multipart.Part, error) {
@@ -322,7 +327,7 @@ func formFile(r *http.Request) (*multipart.Part, error) {
 The upload and the attachment happen in one transaction:
 
 <!-- ds:block id=quickstart-addphoto-rwxdsegc -->
-**app.addPhoto** · [`examples/quickstart/main.go:313-324`](../../examples/quickstart/main.go#L313-L324)
+**app.addPhoto** · [`examples/quickstart/main.go:318-329`](../../examples/quickstart/main.go#L318-L329)
 
 ```go
 func (a *app) addPhoto(ctx context.Context, user string, body io.Reader, filename string) (records.File, error) {
@@ -345,7 +350,7 @@ func (a *app) addPhoto(ctx context.Context, user string, body io.Reader, filenam
 The API never shows a storage key; clients address photos by ID:
 
 <!-- ds:block id=quickstart-photo-c3f4dmpd -->
-**photo** · [`examples/quickstart/main.go:329-335`](../../examples/quickstart/main.go#L329-L335)
+**photo** · [`examples/quickstart/main.go:334-340`](../../examples/quickstart/main.go#L334-L340)
 
 ```go
 type photo struct {
@@ -361,7 +366,7 @@ type photo struct {
 Errors carry a code, and one function turns any of them into an HTTP answer. `fshttp.StatusOf` maps each code to its status (`rejected` is 415, `too_large` 413, `not_found` 404); a server-side failure is logged and the client sees only the status text:
 
 <!-- ds:block id=quickstart-writeerror-ajcm3vft -->
-**writeError** · [`examples/quickstart/main.go:441-449`](../../examples/quickstart/main.go#L441-L449)
+**writeError** · [`examples/quickstart/main.go:446-454`](../../examples/quickstart/main.go#L446-L454)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {
@@ -447,7 +452,7 @@ Reading the `fs_` tables from your own queries is fine; change them only through
 ## Step 9 — List a user's photos
 
 <!-- ds:block id=quickstart-listphotos-j8nb4nzd -->
-**app.listPhotos** · [`examples/quickstart/main.go:345-357`](../../examples/quickstart/main.go#L345-L357)
+**app.listPhotos** · [`examples/quickstart/main.go:350-362`](../../examples/quickstart/main.go#L350-L362)
 
 ```go
 func (a *app) listPhotos(w http.ResponseWriter, r *http.Request) {
@@ -483,7 +488,7 @@ curl -s localhost:8082/photos -H 'X-User: bob'
 The file is private: there is no URL that serves it to anyone. To show it, the app hands out a link signed for this one object that works for five minutes:
 
 <!-- ds:block id=quickstart-openphoto-vs3hcttn -->
-**app.openPhoto** · [`examples/quickstart/main.go:363-378`](../../examples/quickstart/main.go#L363-L378)
+**app.openPhoto** · [`examples/quickstart/main.go:368-383`](../../examples/quickstart/main.go#L368-L383)
 
 ```go
 func (a *app) openPhoto(w http.ResponseWriter, r *http.Request) {
@@ -563,7 +568,7 @@ Check: `got.png` holds exactly the bytes of `beach.png` (`cmp got.png beach.png`
 Deleting is two steps, as in most products: the trash, from which a file can come back, then the purge, which is final.
 
 <!-- ds:block id=quickstart-trashphoto-khwwnesx -->
-**app.trashPhoto** · [`examples/quickstart/main.go:382-388`](../../examples/quickstart/main.go#L382-L388)
+**app.trashPhoto** · [`examples/quickstart/main.go:387-393`](../../examples/quickstart/main.go#L387-L393)
 
 ```go
 func (a *app) trashPhoto(w http.ResponseWriter, r *http.Request) {
@@ -579,7 +584,7 @@ func (a *app) trashPhoto(w http.ResponseWriter, r *http.Request) {
 A trashed file keeps its row, its bytes and its attachments; `Attachments` and `Files` stop listing it until `Restore`. The trash itself is a `Files` query with `Trashed: true`:
 
 <!-- ds:block id=quickstart-listtrash-pzv93qp4 -->
-**app.listTrash** · [`examples/quickstart/main.go:404-415`](../../examples/quickstart/main.go#L404-L415)
+**app.listTrash** · [`examples/quickstart/main.go:409-420`](../../examples/quickstart/main.go#L409-L420)
 
 ```go
 func (a *app) listTrash(w http.ResponseWriter, r *http.Request) {
@@ -614,7 +619,7 @@ HTTP/1.1 204 No Content
 `POST /photos/{id}/restore` answers `204` and the photo is listed again, in its old position. Purging deletes the attachment and the row in one transaction, then the object once that transaction has committed, so a rollback can never leave a row pointing at deleted bytes:
 
 <!-- ds:block id=quickstart-purgephoto-8f9jkzp7 -->
-**app.purgePhoto** · [`examples/quickstart/main.go:421-435`](../../examples/quickstart/main.go#L421-L435)
+**app.purgePhoto** · [`examples/quickstart/main.go:426-440`](../../examples/quickstart/main.go#L426-L440)
 
 ```go
 func (a *app) purgePhoto(w http.ResponseWriter, r *http.Request) {

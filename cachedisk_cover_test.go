@@ -331,7 +331,7 @@ func TestCachedReadReportsEachUndroppableCopy(t *testing.T) {
 		t.Fatalf("move: %v", err)
 	}
 	got := seen.got()
-	if len(got) != 2 || !(got[0] == "a" && got[1] == "b" || got[0] == "b" && got[1] == "a") {
+	if len(got) != 2 || (got[0] != "a" || got[1] != "b") && (got[0] != "b" || got[1] != "a") {
 		t.Fatalf("OnCacheError told %v, want a and b", got)
 	}
 }

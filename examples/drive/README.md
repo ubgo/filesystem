@@ -174,7 +174,7 @@ func New(ctx context.Context, dataDir, baseURL string, secret []byte) (*App, err
 		return nil, err
 	}
 ```
-<!-- /ds:block hash=6d7eb4 -->
+<!-- /ds:block hash=9cec62 -->
 
 The second half mounts the HTTP routes:
 
@@ -184,7 +184,7 @@ The second half mounts the HTTP routes:
 ```go
 	files, err := recordshttp.Handler(recordshttp.Config{
 		Store: app.Store, Disk: diskName, Policy: policy,
-		Scope: func(r *http.Request) (string, error) { return identify(r) },
+		Scope: identify,
 		// Every member of a workspace may do everything in it; a real app
 		// checks roles or project membership here.
 		Authorize: func(*http.Request, recordshttp.Action, recordshttp.Target) error { return nil },
@@ -208,7 +208,7 @@ The second half mounts the HTTP routes:
 	return app, nil
 }
 ```
-<!-- /ds:block hash=6d7eb4 -->
+<!-- /ds:block hash=9cec62 -->
 
 `identify` returns the request's workspace; it is the demo's only stand-in for authentication.
 

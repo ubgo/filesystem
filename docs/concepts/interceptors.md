@@ -376,7 +376,7 @@ func faults(ctx context.Context, out io.Writer) error {
 	_, err = bare.WriteBytes(ctx, "a.txt", []byte("x"), filesystem.WriteOptions{})
 	fmt.Fprintf(out, "fault without retry: %s\n", filesystem.CodeOf(err))
 	attempts := 0
-	count := func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
+	count := func(ctx context.Context, _ *filesystem.Op, call filesystem.Call) error {
 		attempts++
 		return call(ctx)
 	}
@@ -397,7 +397,7 @@ func faults(ctx context.Context, out io.Writer) error {
 	return nil
 }
 ```
-<!-- /ds:block hash=784395 -->
+<!-- /ds:block hash=3a8d47 -->
 
 Check: `fault without retry: unavailable`, then `fault inside retry: 20 writes stored in 43 attempts`. Half the attempts failed and every write still landed; with seed 7 the count is 43 on every run, which is what lets a test assert it. An injected failure says so in its message, so it is easy to tell from a real one. Fault is for tests and chaos runs only: never build it into a production chain behind a flag someone can forget.
 

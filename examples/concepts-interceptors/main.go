@@ -336,7 +336,7 @@ func faults(ctx context.Context, out io.Writer) error {
 	_, err = bare.WriteBytes(ctx, "a.txt", []byte("x"), filesystem.WriteOptions{})
 	fmt.Fprintf(out, "fault without retry: %s\n", filesystem.CodeOf(err))
 	attempts := 0
-	count := func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
+	count := func(ctx context.Context, _ *filesystem.Op, call filesystem.Call) error {
 		attempts++
 		return call(ctx)
 	}

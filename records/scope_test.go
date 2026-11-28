@@ -156,7 +156,7 @@ func (r *racer) PurgeScope(ctx context.Context, s *records.Store, scope string) 
 		_, err := s.CreateFile(ctx, records.NewFile{Scope: scope, Disk: "media", Key: key})
 		return err
 	}
-	s.OnRollback(ctx, func(ctx context.Context) { _ = record(context.WithoutCancel(context.Background())) })
+	s.OnRollback(ctx, func(_ context.Context) { _ = record(context.WithoutCancel(context.Background())) })
 	return record(ctx)
 }
 

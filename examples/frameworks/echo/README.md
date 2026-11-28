@@ -105,7 +105,7 @@ Tickets and Uppy work the same way as in [integrations-nethttp](../../integratio
 `newRouter` is the whole echo integration. `echo.WrapHandler` adapts each handler; each catch-all route strips its prefix with `http.StripPrefix`, because the handlers route on the path below their mount point. `Any` registers every method, `PATCH` included for tus.
 
 <!-- ds:block id=newrouter-kbd8hm3u -->
-**newRouter** · [`examples/frameworks/echo/main.go:75-86`](main.go#L75-L86)
+**newRouter** · [`examples/frameworks/echo/main.go:81-92`](main.go#L81-L92)
 
 ```go
 func newRouter(h app.Handlers) *echo.Echo {
@@ -126,7 +126,7 @@ func newRouter(h app.Handlers) *echo.Echo {
 `fileInfo` is a handler of the application's own, mounted at `GET /info/*` next to the library's routes: it calls `Disk.Stat` directly for a signed-in user, with the request's context, and answers errors with the status of their code and `fshttp.ClientMessage` (via `app.ProblemOf`), never `err.Error()`. echo decodes the wildcard itself unless it routed on the escaped path (`URL.RawPath`, set when the URL holds an escape such as `%2F`), so the handler unescapes it with `url.PathUnescape` only in that case: unescaping a value echo already decoded would turn a literal `%20` in a key into a space. The Disk refuses `..` itself.
 
 <!-- ds:block id=fileinfo-6u4e3d28 -->
-**fileInfo** · [`examples/frameworks/echo/main.go:96-119`](main.go#L96-L119)
+**fileInfo** · [`examples/frameworks/echo/main.go:102-125`](main.go#L102-L125)
 
 ```go
 func fileInfo(disk *filesystem.Disk) echo.HandlerFunc {

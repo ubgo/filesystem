@@ -43,16 +43,21 @@ const maxAvatar = 1 << 20
 const sqliteDSN = "file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	dir, err := os.MkdirTemp("", "adapters-sqlblob-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := run(context.Background(), os.Stdout, dir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return run(context.Background(), os.Stdout, dir)
 }
 
 // openDB opens the application's SQLite file and reports the journal mode

@@ -15,7 +15,7 @@ import (
 // hugeJSON answers with a valid JSON object whose padding runs past
 // maxJSONBody after the fields given in head (which ends with a comma).
 func hugeJSON(head string) *httptest.Server {
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, head, `"pad":"`, strings.Repeat("a", maxJSONBody), `"}`)
 	}))
 }

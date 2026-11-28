@@ -31,32 +31,32 @@ const (
 	DefaultAttemptWindow = 15 * time.Minute
 )
 
-// NewAttemptLimiter allows max attempts in flight or failed per key in
+// NewAttemptLimiter allows limit attempts in flight or failed per key in
 // each window, counted in this process from the first attempt of the
 // window. Its state lives in the value it returns, never in a package
 // variable, and holds at most MaxTrackedKeys keys: expired windows are
 // dropped oldest first as attempts are taken, and past the cap the oldest
 // window is dropped, both in amortised constant time.
-func NewAttemptLimiter(max int, window time.Duration) AttemptLimiter {
-	return NewAttemptLimiterClock(max, window, time.Now)
+func NewAttemptLimiter(limit int, window time.Duration) AttemptLimiter {
+	return NewAttemptLimiterClock(limit, window, time.Now)
 }
 
 // NewAttemptLimiterClock is NewAttemptLimiter reading time from now, so a
 // window follows the same clock as the rest of a deployment: the Handler
 // builds its own limiter with the Store's clock (records.WithClock), and a
 // test can age a window without sleeping. A nil now is time.Now.
-func NewAttemptLimiterClock(max int, window time.Duration, now func() time.Time) AttemptLimiter {
+func NewAttemptLimiterClock(limit int, window time.Duration, now func() time.Time) AttemptLimiter {
 	if now == nil {
 		now = time.Now
 	}
-	return newWindowLimiter(max, window, MaxTrackedKeys, now)
+	return newWindowLimiter(limit, window, MaxTrackedKeys, now)
 }
 
 // MaxTrackedKeys bounds the memory of NewAttemptLimiter's limiter.
 const MaxTrackedKeys = 100_000
 
-func newWindowLimiter(max int, window time.Duration, keys int, now func() time.Time) *windowLimiter {
-	return &windowLimiter{max: max, window: window, keys: keys, now: now, seen: map[string]*failures{}}
+func newWindowLimiter(limit int, window time.Duration, keys int, now func() time.Time) *windowLimiter {
+	return &windowLimiter{max: limit, window: window, keys: keys, now: now, seen: map[string]*failures{}}
 }
 
 // failures is one key's window: when it started and how many attempts it

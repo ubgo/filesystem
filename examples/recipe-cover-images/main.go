@@ -304,25 +304,29 @@ func writeJSON[T any](w http.ResponseWriter, status int, v T) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	dir, err := os.MkdirTemp("", "recipe-cover-images-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	app, err := New(ctx, dir, baseURL)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	fmt.Println("listening on", baseURL, "data in", dir)
 	srv := &http.Server{Addr: listenAddr, Handler: app.Handler, ReadHeaderTimeout: readHeaderTimeout}
-	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return serve.UntilDone(ctx, srv)
 }

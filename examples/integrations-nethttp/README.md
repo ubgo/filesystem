@@ -179,7 +179,7 @@ var policy = upload.Policy{
 `Handlers` holds one plain `http.Handler` per library endpoint, which is why the same values mount on net/http, gorilla, chi, gin, echo or fiber.
 
 <!-- ds:block id=handlers-85duqk3k -->
-**Handlers** · [`examples/integrations-nethttp/main.go:159-167`](main.go#L159-L167)
+**Handlers** · [`examples/integrations-nethttp/main.go:165-173`](main.go#L165-L173)
 
 ```go
 type Handlers struct {
@@ -197,7 +197,7 @@ type Handlers struct {
 `newSigner` makes the HMAC signer for the memory disks, whose backend cannot sign. Production loads the secret from a secret store and keeps old keys listed while links signed with them are alive.
 
 <!-- ds:block id=newsigner-hv3c3az5 -->
-**newSigner** · [`examples/integrations-nethttp/main.go:197-203`](main.go#L197-L203)
+**newSigner** · [`examples/integrations-nethttp/main.go:203-209`](main.go#L203-L209)
 
 ```go
 func newSigner(base string) (*signedurl.Signer, error) {
@@ -213,7 +213,7 @@ func newSigner(base string) (*signedurl.Signer, error) {
 `newDisks` opens the memory disks from DSNs, so the same code takes `s3://…` or `file:///…` in production; the S3 disk is built from a client because its endpoint is the in-process fake.
 
 <!-- ds:block id=newdisks-2t595xpg -->
-**newDisks** · [`examples/integrations-nethttp/main.go:209-231`](main.go#L209-L231)
+**newDisks** · [`examples/integrations-nethttp/main.go:215-237`](main.go#L215-L237)
 
 ```go
 func newDisks(ctx context.Context, baseURL, s3URL string, signer *signedurl.Signer) (Disks, error) {
@@ -245,7 +245,7 @@ func newDisks(ctx context.Context, baseURL, s3URL string, signer *signedurl.Sign
 `newHandlers` builds every endpoint once, so construction errors (a missing hook, an invalid policy) surface at start-up.
 
 <!-- ds:block id=newhandlers-y3r6cbah -->
-**newHandlers** · [`examples/integrations-nethttp/main.go:273-291`](main.go#L273-L291)
+**newHandlers** · [`examples/integrations-nethttp/main.go:279-297`](main.go#L279-L297)
 
 ```go
 func newHandlers(disks Disks, store *records.Store, signer *signedurl.Signer, tusDir string) (Handlers, error) {
@@ -273,7 +273,7 @@ func newHandlers(disks Disks, store *records.Store, signer *signedurl.Signer, tu
 `newRecordsHandler` configures `recordshttp`. `Scope` and `Authorize` are required: the library knows nothing about users, so these two hooks are where the app's authentication decides. `authorize` lets a user act on their own owner routes and on files they uploaded, and `withUser` records the user as the actor of every change.
 
 <!-- ds:block id=newrecordshandler-365kkwzk -->
-**newRecordsHandler** · [`examples/integrations-nethttp/main.go:297-312`](main.go#L297-L312)
+**newRecordsHandler** · [`examples/integrations-nethttp/main.go:303-318`](main.go#L303-L318)
 
 ```go
 func newRecordsHandler(store *records.Store) (http.Handler, error) {
@@ -296,7 +296,7 @@ func newRecordsHandler(store *records.Store) (http.Handler, error) {
 <!-- /ds:block hash=6afa34 -->
 
 <!-- ds:block id=authorize-u2cj265k -->
-**authorize** · [`examples/integrations-nethttp/main.go:323-338`](main.go#L323-L338)
+**authorize** · [`examples/integrations-nethttp/main.go:329-344`](main.go#L329-L344)
 
 ```go
 func authorize(ctx context.Context, store *records.Store, user string, t recordshttp.Target) error {
@@ -319,7 +319,7 @@ func authorize(ctx context.Context, store *records.Store, user string, t records
 <!-- /ds:block hash=d443cc -->
 
 <!-- ds:block id=withuser-gs93hupd -->
-**withUser** · [`examples/integrations-nethttp/main.go:343-350`](main.go#L343-L350)
+**withUser** · [`examples/integrations-nethttp/main.go:349-356`](main.go#L349-L356)
 
 ```go
 func withUser(next http.Handler) http.Handler {
@@ -336,7 +336,7 @@ func withUser(next http.Handler) http.Handler {
 `allowUppy` runs on every Uppy request after create, because the upload ID and key come from the client; without it any user could complete or abort another's upload.
 
 <!-- ds:block id=allowuppy-peqz35h9 -->
-**allowUppy** · [`examples/integrations-nethttp/main.go:356-364`](main.go#L356-L364)
+**allowUppy** · [`examples/integrations-nethttp/main.go:362-370`](main.go#L362-L370)
 
 ```go
 func allowUppy(r *http.Request, key string) error {
@@ -354,7 +354,7 @@ func allowUppy(r *http.Request, key string) error {
 `newServeMux` and `newGorilla` mount the same handlers. Each handler routes on the path below its mount point, so each is wrapped in `http.StripPrefix`; tus expects its prefix stripped with the trailing slash.
 
 <!-- ds:block id=newservemux-usseuwm9 -->
-**newServeMux** · [`examples/integrations-nethttp/main.go:371-381`](main.go#L371-L381)
+**newServeMux** · [`examples/integrations-nethttp/main.go:377-387`](main.go#L377-L387)
 
 ```go
 func newServeMux(h Handlers) *http.ServeMux {
@@ -372,7 +372,7 @@ func newServeMux(h Handlers) *http.ServeMux {
 <!-- /ds:block hash=e08e36 -->
 
 <!-- ds:block id=newgorilla-et5p2jev -->
-**newGorilla** · [`examples/integrations-nethttp/main.go:386-396`](main.go#L386-L396)
+**newGorilla** · [`examples/integrations-nethttp/main.go:392-402`](main.go#L392-L402)
 
 ```go
 func newGorilla(h Handlers) *mux.Router {
@@ -392,7 +392,7 @@ func newGorilla(h Handlers) *mux.Router {
 `serveUntilDone` serves until `main`'s `signal.NotifyContext` is cancelled by Ctrl+C or SIGTERM, then shuts the server down gracefully and returns, so the deferred clean-up (the fake S3 and the tus directory) runs instead of being skipped by a killed process.
 
 <!-- ds:block id=serveuntildone-wvuc3w29 -->
-**serveUntilDone** · [`examples/integrations-nethttp/main.go:419-430`](main.go#L419-L430)
+**serveUntilDone** · [`examples/integrations-nethttp/main.go:425-436`](main.go#L425-L436)
 
 ```go
 func serveUntilDone(ctx context.Context, srv *http.Server) error {

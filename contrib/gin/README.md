@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/gin
 The guide, with output from a run: [framework adapters](../../docs/integrations/framework-adapters.md). The routing of [`examples/frameworks/adapters/gin`](../../examples/frameworks/adapters/gin/main.go):
 
 <!-- ds:block id=newrouter-d2ksmg3g -->
-**newRouter** · [`examples/frameworks/adapters/gin/main.go:52-64`](../../examples/frameworks/adapters/gin/main.go#L52-L64)
+**newRouter** · [`examples/frameworks/adapters/gin/main.go:58-70`](../../examples/frameworks/adapters/gin/main.go#L58-L70)
 
 ```go
 func newRouter(a *app.App) *gin.Engine {

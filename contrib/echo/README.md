@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/echo
 The guide, with output from a run: [framework adapters](../../docs/integrations/framework-adapters.md). The routing of [`examples/frameworks/adapters/echo`](../../examples/frameworks/adapters/echo/main.go):
 
 <!-- ds:block id=newrouter-qwzddubq -->
-**newRouter** · [`examples/frameworks/adapters/echo/main.go:51-65`](../../examples/frameworks/adapters/echo/main.go#L51-L65)
+**newRouter** · [`examples/frameworks/adapters/echo/main.go:57-71`](../../examples/frameworks/adapters/echo/main.go#L57-L71)
 
 ```go
 func newRouter(a *app.App) *echo.Echo {

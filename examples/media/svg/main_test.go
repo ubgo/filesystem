@@ -27,8 +27,12 @@ func TestRun(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}
 	}
+	_, stored, ok := strings.Cut(out.String(), "stored")
+	if !ok {
+		t.Fatalf("output lacks the stored document:\n%s", out.String())
+	}
 	for _, bad := range []string{"steal", "evil.example", "<script", "<a"} {
-		if strings.Contains(out.String()[strings.Index(out.String(), "stored"):], bad) {
+		if strings.Contains(stored, bad) {
 			t.Errorf("stored document keeps %q:\n%s", bad, out.String())
 		}
 	}

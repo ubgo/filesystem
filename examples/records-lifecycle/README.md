@@ -126,7 +126,7 @@ func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err 
 <!-- /ds:block hash=ac9a3a -->
 
 <!-- ds:block id=trashdemo-jwggkmyz -->
-**trashDemo** · [`examples/records-lifecycle/main.go:247-263`](main.go#L247-L263)
+**trashDemo** · [`examples/records-lifecycle/main.go:253-269`](main.go#L253-L269)
 
 ```go
 func trashDemo(ctx context.Context, w io.Writer, s *records.Store, _ *Clock) error {
@@ -202,7 +202,7 @@ func sweep(ctx context.Context, s *records.Store, now time.Time) (int, error) {
 Object deletion failures outside and inside a transaction:
 
 <!-- ds:block id=objecterrordemo-z4zrdxnd -->
-**objectErrorDemo** · [`examples/records-lifecycle/main.go:334-348`](main.go#L334-L348)
+**objectErrorDemo** · [`examples/records-lifecycle/main.go:340-354`](main.go#L340-L354)
 
 ```go
 func objectErrorDemo(ctx context.Context, w io.Writer, s *records.Store, failed *[]string) error {

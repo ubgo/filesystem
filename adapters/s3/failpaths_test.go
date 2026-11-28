@@ -39,9 +39,9 @@ func TestWriteSettingsRefusedEverywhere(t *testing.T) {
 		t.Fatalf("Versions = %+v, %v", vs, err)
 	}
 	tagged := fss3.RequestOptions{Tags: map[string]string{"team": "ops"}}
-	src := withOpts(t, ctx, d, "doc.txt", tagged)
-	dst := withOpts(t, ctx, d, "copy.txt", tagged)
-	up := withOpts(t, ctx, d, "up.bin", tagged)
+	src := withOpts(ctx, t, d, "doc.txt", tagged)
+	dst := withOpts(ctx, t, d, "copy.txt", tagged)
+	up := withOpts(ctx, t, d, "up.bin", tagged)
 	before := len(p.sent(http.MethodPut, "")) + len(p.sent(http.MethodPost, ""))
 	_, mpErr := d.CreateMultipart(up, "up.bin", filesystem.WriteOptions{})
 	_, copyErr := d.Copy(dst, "doc.txt", "copy.txt")
@@ -70,7 +70,7 @@ func TestWriteSettingsRefusedEverywhere(t *testing.T) {
 func TestEmptyTagKeyRefused(t *testing.T) {
 	ctx := t.Context()
 	d, p := newDisk(t, fss3.Config{Tagging: true})
-	bad := withOpts(t, ctx, d, "a.txt", fss3.RequestOptions{Tags: map[string]string{"": "x"}})
+	bad := withOpts(ctx, t, d, "a.txt", fss3.RequestOptions{Tags: map[string]string{"": "x"}})
 	_, err := d.WriteBytes(bad, "a.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeInvalidArgument)
 	for _, r := range p.sent(http.MethodPut, "") {
@@ -89,7 +89,7 @@ func TestStatReportsEveryChecksumAlgorithm(t *testing.T) {
 	d, _ := newDisk(t, fss3.Config{})
 	for _, alg := range []types.ChecksumAlgorithm{types.ChecksumAlgorithmCrc32, types.ChecksumAlgorithmCrc32c, types.ChecksumAlgorithmCrc64nvme, types.ChecksumAlgorithmSha1, types.ChecksumAlgorithmSha256} {
 		key := "sum-" + strings.ToLower(string(alg)) + ".txt"
-		octx := withOpts(t, ctx, d, key, fss3.RequestOptions{ChecksumAlgorithm: alg})
+		octx := withOpts(ctx, t, d, key, fss3.RequestOptions{ChecksumAlgorithm: alg})
 		if _, err := d.WriteBytes(octx, key, []byte("hello"), filesystem.WriteOptions{}); err != nil {
 			t.Fatalf("%s: %v", alg, err)
 		}
@@ -98,7 +98,7 @@ func TestStatReportsEveryChecksumAlgorithm(t *testing.T) {
 			t.Errorf("%s: Stat metadata = %v, %v", alg, e.Metadata, err)
 		}
 	}
-	unknown := withOpts(t, ctx, d, "sum-crc32.txt", fss3.RequestOptions{ChecksumAlgorithm: "MD5"})
+	unknown := withOpts(ctx, t, d, "sum-crc32.txt", fss3.RequestOptions{ChecksumAlgorithm: "MD5"})
 	e, err := d.Stat(unknown, "sum-crc32.txt")
 	if err != nil {
 		t.Fatal(err)

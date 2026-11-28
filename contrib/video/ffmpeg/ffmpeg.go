@@ -132,10 +132,10 @@ func (r Runner) WorkFile(src io.Reader, fn func(path string) error) error {
 // OutputFile runs fn with the path of a fresh work file for a program to
 // write, then opens it and unlinks it, so nothing is left on disk
 // whatever the caller does with the file; the caller closes it. An output
-// larger than max is CodeTooLarge and an empty one CodeRejected. Pair it
+// larger than limit is CodeTooLarge and an empty one CodeRejected. Pair it
 // with OutputLimit in the program's arguments so FFmpeg stops writing at
 // the cap instead of filling the disk.
-func (r Runner) OutputFile(max int64, fn func(path string) error) (*os.File, error) {
+func (r Runner) OutputFile(limit int64, fn func(path string) error) (*os.File, error) {
 	dst, err := os.CreateTemp(r.TempDir, r.pkg()+"-out-*")
 	if err != nil {
 		return nil, err
@@ -158,11 +158,11 @@ func (r Runner) OutputFile(max int64, fn func(path string) error) (*os.File, err
 	case fi.Size() == 0:
 		_ = f.Close()
 		return nil, filesystem.Errorf(filesystem.CodeRejected, "%s: the program wrote nothing", r.pkg())
-	case fi.Size() >= max:
+	case fi.Size() >= limit:
 		// -fs stops FFmpeg at the cap, so an output that reached it was
 		// cut short.
 		_ = f.Close()
-		return nil, filesystem.Errorf(filesystem.CodeTooLarge, "%s: output larger than %d bytes", r.pkg(), max)
+		return nil, filesystem.Errorf(filesystem.CodeTooLarge, "%s: output larger than %d bytes", r.pkg(), limit)
 	}
 	return f, nil
 }
@@ -188,9 +188,9 @@ func (c *closeAtEOF) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// OutputLimit is FFmpeg's -fs option for an output of at most max bytes.
-func OutputLimit(max int64) []string {
-	return []string{"-fs", strconv.FormatInt(max, 10)}
+// OutputLimit is FFmpeg's -fs option for an output of at most limit bytes.
+func OutputLimit(limit int64) []string {
+	return []string{"-fs", strconv.FormatInt(limit, 10)}
 }
 
 // InputOptions limit what FFmpeg may open while reading the input; put

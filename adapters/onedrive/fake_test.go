@@ -274,7 +274,7 @@ func (f *fake) move(w http.ResponseWriter, r *http.Request, p string, it *gItem,
 		return
 	}
 	dst := strings.TrimPrefix(parent+"/"+in.Name, "/")
-	if f.items[strings.ToLower(dst)] != nil && strings.ToLower(dst) != strings.ToLower(p) {
+	if f.items[strings.ToLower(dst)] != nil && !strings.EqualFold(dst, p) {
 		if conflict != "replace" {
 			f.fail(w, http.StatusConflict, "nameAlreadyExists")
 			return

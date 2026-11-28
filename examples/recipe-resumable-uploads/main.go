@@ -150,7 +150,7 @@ func (a *App) newTus(disk *filesystem.Disk) (http.Handler, error) {
 // makes tus delete the object and fail the client's last request, so the
 // client never hears "done" for a file that has no row.
 // ds:def id=app-record-gyqamstd
-func (a *App) record(ctx context.Context, res upload.Result, meta map[string]string) error {
+func (a *App) record(ctx context.Context, res upload.Result, _ map[string]string) error {
 	user, err := userFrom(ctx)
 	if err != nil {
 		return err
@@ -258,33 +258,33 @@ func writeJSON[T any](w http.ResponseWriter, status int, v T) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	dir, err := os.MkdirTemp("", "recipe-resumable-uploads-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	if len(os.Args) > 1 && os.Args[1] == sharedCommand {
-		if err := sharedInstances(ctx, os.Stdout, dir); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
+		return sharedInstances(ctx, os.Stdout, dir)
 	}
 	app, err := New(ctx, dir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	go runSweeper(ctx, app.TempDir)
 	fmt.Println("listening on http://"+listenAddr, "data in", dir)
 	srv := &http.Server{Addr: listenAddr, Handler: app.Handler, ReadHeaderTimeout: readHeaderTimeout}
-	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return serve.UntilDone(ctx, srv)
 }

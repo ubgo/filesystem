@@ -129,7 +129,7 @@ func TestOutputFile(t *testing.T) {
 	if _, err := runner.OutputFile(10, func(string) error { return boom }); !errors.Is(err, boom) {
 		t.Fatalf("fn's error: %v", err)
 	}
-	if _, err := runner.OutputFile(10, func(path string) error { return os.Remove(path) }); err == nil {
+	if _, err := runner.OutputFile(10, os.Remove); err == nil {
 		t.Fatal("a vanished output was not reported")
 	}
 	if _, err := (ffmpeg.Runner{TempDir: filepath.Join(t.TempDir(), "absent")}).OutputFile(10, write("x")); err == nil {

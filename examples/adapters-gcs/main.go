@@ -52,16 +52,21 @@ const rsaBits = 2048
 const linkLifetime = 10 * time.Minute
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	srv, err := startFakeGCS()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer srv.Stop()
-	if err := run(context.Background(), os.Stdout, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return run(context.Background(), os.Stdout, srv)
 }
 
 // startFakeGCS serves an in-memory GCS API on a local port with the bucket

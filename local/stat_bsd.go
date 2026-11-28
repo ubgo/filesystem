@@ -1,4 +1,4 @@
-//go:build darwin || freebsd || netbsd || openbsd || dragonfly
+//go:build darwin || freebsd || netbsd
 
 package local
 
@@ -14,5 +14,5 @@ func statStamp(info fs.FileInfo) (ino uint64, ctime int64, ok bool) {
 	if !ok {
 		return 0, 0, false
 	}
-	return uint64(st.Ino), st.Ctimespec.Nano(), true
+	return st.Ino, st.Ctimespec.Nano(), true
 }

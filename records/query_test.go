@@ -35,19 +35,19 @@ func TestAttachedTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	any, _ := e.store.AttachedTo("t", post, "")
+	all, _ := e.store.AttachedTo("t", post, "")
 	if got := ids(gallery); got != "a.png" {
 		t.Fatalf("gallery = %s", got)
 	}
-	if got := ids(any); got != "b.png,a.png" {
+	if got := ids(all); got != "b.png,a.png" {
 		t.Fatalf("any role = %s", got)
 	}
 	// Combined with another condition.
-	if got := ids(any, sqlb.Eq(records.FileKey, "b.png")); got != "b.png" {
+	if got := ids(all, sqlb.Eq(records.FileKey, "b.png")); got != "b.png" {
 		t.Fatalf("combined = %s", got)
 	}
 	// Another scope's attachments never match.
-	if page, _ := e.store.Files(ctx, records.FileQuery{Scope: "u", Filters: []sqlb.Predicate{any}}); len(page.Files) != 0 {
+	if page, _ := e.store.Files(ctx, records.FileQuery{Scope: "u", Filters: []sqlb.Predicate{all}}); len(page.Files) != 0 {
 		t.Fatal("matched in another scope")
 	}
 	for _, c := range []struct {

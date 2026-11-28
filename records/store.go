@@ -200,20 +200,20 @@ const MaxRoleLimit = 1000
 // attachments of trashed files, which still take their place. Attach
 // past the cap is CodeQuotaExceeded naming the role and the cap. The
 // database enforces it under concurrent requests: the role's attachment
-// IDs are derived from scope, owner, role and a slot number 1..max, so
-// at most max rows can exist, and two Attach calls racing for the last
+// IDs are derived from scope, owner, role and a slot number 1..limit, so
+// at most limit rows can exist, and two Attach calls racing for the last
 // slot make one fail with CodeUnavailable, to retry. WithIDs does not
-// apply to such roles. max must be in [2, MaxRoleLimit] (one file is
+// apply to such roles. limit must be in [2, MaxRoleLimit] (one file is
 // WithSingleRoles), and a role cannot be both.
-func WithRoleLimit(role string, max int) Option {
+func WithRoleLimit(role string, limit int) Option {
 	return func(s *Store) error {
 		if !rolePattern.MatchString(role) {
 			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: role %q must match %s", role, rolePattern)
 		}
-		if max < 2 || max > MaxRoleLimit {
+		if limit < 2 || limit > MaxRoleLimit {
 			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: a role limit must be in [2, %d] (one file per owner is WithSingleRoles)", MaxRoleLimit)
 		}
-		s.roleLimits[role] = max
+		s.roleLimits[role] = limit
 		return nil
 	}
 }

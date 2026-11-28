@@ -370,16 +370,6 @@ func decodeJSON[T any](w http.ResponseWriter, r *http.Request, v *T) error {
 	return nil
 }
 
-// clientVisible lists the codes whose messages describe the client's own
-// input and may be shown to it. Any other error (a backend's message, a
-// key that does not exist) is answered with the status text only.
-var clientVisible = map[filesystem.Code]bool{
-	filesystem.CodeTooLarge:        true,
-	filesystem.CodeRejected:        true,
-	filesystem.CodeInvalidArgument: true,
-	filesystem.CodeInvalidKey:      true,
-}
-
 // writeError answers with the status for err's code and a JSON body that
 // names the code.
 // ds:def id=writeerror-56yg78mg
@@ -396,32 +386,35 @@ func writeJSON[T any](w http.ResponseWriter, status int, v T) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	disk, closeDisk, err := openDisk(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer closeDisk()
 	dir, err := os.MkdirTemp("", "recipe-browser-direct-uploads-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	app, err := New(ctx, disk, dir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	go runSweeper(ctx, disk)
 	fmt.Println("listening on http://" + listenAddr)
 	srv := &http.Server{Addr: listenAddr, Handler: app.Handler, ReadHeaderTimeout: readHeaderTimeout}
-	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return serve.UntilDone(ctx, srv)
 }

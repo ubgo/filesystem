@@ -52,16 +52,22 @@ const partSize = 5 << 20
 const linkLifetime = 5 * time.Minute
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	srv, fake := startFakeS3()
 	defer srv.Close()
 	// The opener reads credentials from the AWS default chain; the fake
 	// accepts any, so this program provides them the way a deployment does.
 	_ = os.Setenv("AWS_ACCESS_KEY_ID", fakeAccessKey)
 	_ = os.Setenv("AWS_SECRET_ACCESS_KEY", fakeSecretKey)
-	if err := run(context.Background(), os.Stdout, fake); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return run(context.Background(), os.Stdout, fake)
 }
 
 // startFakeS3 serves an in-memory S3 API (see fakeS3) on a local port.

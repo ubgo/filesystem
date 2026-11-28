@@ -203,13 +203,13 @@ func Daily(hour, minute int, loc *time.Location) func(now time.Time) time.Time {
 	}
 }
 
-// jitter is a random duration in [0, max]. It needs no cryptographic
+// jitter is a random duration in [0, limit]. It needs no cryptographic
 // randomness.
-func jitter(max time.Duration) time.Duration {
-	if max <= 0 {
+func jitter(limit time.Duration) time.Duration {
+	if limit <= 0 {
 		return 0
 	}
-	return time.Duration(rand.Int64N(int64(max) + 1))
+	return time.Duration(rand.Int64N(int64(limit) + 1))
 }
 
 // RunNow runs a job registered by Run immediately, in the caller's

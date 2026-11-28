@@ -122,7 +122,7 @@ func TestSubjectFunc(t *testing.T) {
 		{records.ServeShare, "shr_1", "[]"}, // the function replaced Served.Subject
 	} {
 		got, err := e.p.SubjectDays(ctx, e.store, "a", c.kind, c.subject, day1, day2)
-		if err != nil || fmt.Sprint(got) != c.want && !(c.want == "[]" && got == nil) {
+		if err != nil || fmt.Sprint(got) != c.want && (c.want != "[]" || got != nil) {
 			t.Fatalf("SubjectDays(%s, %s) = %v, %v; want %s", c.kind, c.subject, got, err, c.want)
 		}
 	}

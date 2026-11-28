@@ -30,11 +30,11 @@ import (
 type VisibilityMode string
 
 const (
-	// VisibilityNone: uniform bucket-level access (the GCS default and
+	// VisibilityNone means uniform bucket-level access (the GCS default and
 	// recommendation); IAM on the bucket decides who reads, and the driver
 	// does not claim SetVisibility.
 	VisibilityNone VisibilityMode = "none"
-	// VisibilityACL: fine-grained access; objects get the publicRead or
+	// VisibilityACL means fine-grained access; objects get the publicRead or
 	// private predefined ACL.
 	VisibilityACL VisibilityMode = "acl"
 )

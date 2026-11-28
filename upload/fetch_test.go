@@ -122,7 +122,7 @@ func TestFromURLRefusals(t *testing.T) {
 		}), small, loopback, filesystem.CodeTooLarge},
 		{"refused type", server(t, serve(htmlData, "Content-Type", "image/png")), images, loopback, filesystem.CodeRejected},
 		{"invalid policy", ok, upload.Policy{}, loopback, filesystem.CodeInvalidArgument},
-		{"timeout", server(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }), images,
+		{"timeout", server(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }), images,
 			upload.FetchOptions{AllowAddr: loopback.AllowAddr, Timeout: 50 * time.Millisecond}, filesystem.CodeUnavailable},
 		{"connection refused", closedPort(t), images, loopback, filesystem.CodeUnavailable},
 	}

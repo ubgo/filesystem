@@ -55,23 +55,23 @@ func scanTree(root string) ([]string, error) {
 	seen := map[string]bool{}
 	var walk func(dir string) error
 	walk = func(dir string) error {
-		real, err := filepath.EvalSymlinks(dir)
+		resolved, err := filepath.EvalSymlinks(dir)
 		if err != nil {
 			return err
 		}
-		if seen[real] {
+		if seen[resolved] {
 			return nil
 		}
-		seen[real] = true
+		seen[resolved] = true
 		// WalkDir does not follow a symlinked root, so walk the resolved
 		// directory and report paths through the link the user knows.
-		return filepath.WalkDir(real, func(rp string, d fs.DirEntry, err error) error {
+		return filepath.WalkDir(resolved, func(rp string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
-			p := filepath.Join(dir, strings.TrimPrefix(rp, real))
+			p := filepath.Join(dir, strings.TrimPrefix(rp, resolved))
 			name := d.Name()
-			if d.IsDir() && rp != real && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor") {
+			if d.IsDir() && rp != resolved && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor") {
 				return filepath.SkipDir
 			}
 			if d.Type()&fs.ModeSymlink != 0 {
@@ -85,7 +85,7 @@ func scanTree(root string) ([]string, error) {
 					return err
 				}
 				for _, finding := range f {
-					out = append(out, filepath.Join(dir, strings.TrimPrefix(finding, real)))
+					out = append(out, filepath.Join(dir, strings.TrimPrefix(finding, resolved)))
 				}
 			}
 			return nil

@@ -55,15 +55,18 @@ func TestNewRefusesUnsafePolicies(t *testing.T) {
 // application's own media/ and preview/ files.
 func TestNewRequiresADir(t *testing.T) {
 	disk := newDisk(t)
-	for dir, code := range map[string]filesystem.Code{
-		"":      filesystem.CodeInvalidArgument,
-		" \t":   filesystem.CodeInvalidArgument,
-		"/":     filesystem.CodeInvalidKey,
-		"..":    filesystem.CodeInvalidKey,
-		"../up": filesystem.CodeInvalidKey,
+	for _, c := range []struct {
+		dir  string
+		code filesystem.Code
+	}{
+		{"", filesystem.CodeInvalidArgument},
+		{" \t", filesystem.CodeInvalidArgument}, // whitespace only is the input under test
+		{"/", filesystem.CodeInvalidKey},
+		{"..", filesystem.CodeInvalidKey},
+		{"../up", filesystem.CodeInvalidKey},
 	} {
-		if _, err := remote.New(disk, remote.Options{Dir: dir, Policy: imagePolicy()}); filesystem.CodeOf(err) != code {
-			t.Errorf("Dir %q: New = %v, want %s", dir, err, code)
+		if _, err := remote.New(disk, remote.Options{Dir: c.dir, Policy: imagePolicy()}); filesystem.CodeOf(err) != c.code {
+			t.Errorf("Dir %q: New = %v, want %s", c.dir, err, c.code)
 		}
 	}
 }

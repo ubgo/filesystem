@@ -59,7 +59,7 @@ func Receive(ctx context.Context, disk *filesystem.Disk, body io.Reader, filenam
 	if err := p.AcceptsName(name, contentType); err != nil {
 		return Result{}, err
 	}
-	var stream io.Reader = io.MultiReader(bytes.NewReader(head), body)
+	stream := io.MultiReader(bytes.NewReader(head), body)
 	if p.Process != nil {
 		info, err := p.process(ctx, Info{Filename: name, ContentType: contentType}, &stream)
 		if err != nil {

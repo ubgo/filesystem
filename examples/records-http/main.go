@@ -136,7 +136,7 @@ func scopeOf(r *http.Request) (string, error) {
 // so it cannot enumerate them), and never across tenants.
 // ds:def id=authorizer-uejc9mcn
 func authorizer() func(*http.Request, recordshttp.Action, recordshttp.Target) error {
-	return func(r *http.Request, action recordshttp.Action, t recordshttp.Target) error {
+	return func(r *http.Request, _ recordshttp.Action, t recordshttp.Target) error {
 		user := r.Header.Get(headerUser)
 		if user == "" {
 			return errNotYours
@@ -234,18 +234,26 @@ func wire(ctx context.Context, db *sql.DB) (http.Handler, error) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server cleanly, so the deferred
 	// clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	dir, err := os.MkdirTemp("", "records-http")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	h, closeDB, err := build(ctx, dir)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer closeDB()
 	log.Printf("listening on %s", baseURL)
@@ -253,4 +261,5 @@ func main() {
 	if err := serve.UntilDone(ctx, srv); err != nil {
 		log.Print(err)
 	}
+	return nil
 }

@@ -23,7 +23,7 @@ func TestResponder(t *testing.T) {
 	e.GET("/err", func(c echo.Context) error {
 		return x.Error(c, fwtest.Err(fwtest.ErrorCase(c.QueryParam("case"))))
 	})
-	e.GET("/returned", func(c echo.Context) error { return fwtest.Err(fwtest.CaseRejected) })
+	e.GET("/returned", func(_ echo.Context) error { return fwtest.Err(fwtest.CaseRejected) })
 	e.GET("/scope", func(echo.Context) error { return nil }, x.Scope(func(echo.Context) (string, error) { return "", nil }))
 	e.GET("/actor", func(echo.Context) error { return nil }, x.Actor(func(echo.Context) (string, error) { return "", errors.New("expired") }))
 	get := func(path string) *http.Response {

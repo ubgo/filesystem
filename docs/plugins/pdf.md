@@ -18,7 +18,7 @@ A PDF is untrusted input to a large C library, so every call is bounded: at most
 `Tool.Inspect(limits)` is a `Policy.Inspect` that reads the stored file and refuses what `pdfinfo` cannot read or what has more than `MaxPages` pages; other content types pass untouched:
 
 <!-- ds:block id=policy-c9vcfm4h -->
-**policy** · [`examples/media/pdf/main.go:44-49`](../../examples/media/pdf/main.go#L44-L49)
+**policy** · [`examples/media/pdf/main.go:45-50`](../../examples/media/pdf/main.go#L45-L50)
 
 ```go
 var policy = upload.Policy{
@@ -35,7 +35,7 @@ var policy = upload.Policy{
 `pdf.NewPlugin(tool, opts...)` describes every PDF file when it is recorded and when its content is replaced: `pages`, `page_width_pt` and `page_height_pt` (the first page, in points) in the file's metadata. Only that `pdfinfo` step runs inside the upload's transaction. `WithPreview()` also stores a JPEG of the first page next to the PDF and records its key as `preview_key`, but that work, like the text, OCR and conversion below, runs after the upload commits: the file is marked `processing` (status detail `pdf: processing`) in the upload's transaction, then `Plugin.Process` runs outside any transaction under its own timeout (`WithProcessTimeout`, 10 minutes), records what it made on the row and marks the file `ready`, or `failed` with the reason (`pdf: unavailable` for a missing program or a timeout). The upload never fails because of it, and never holds its transaction open while a program runs. Read the file again (`store.File`) for the preview's key: the `File` that `Upload` returns is the row as inserted. The preview follows the file: deleted after a purge commits and replaced with the content; a run whose content was replaced meanwhile keeps nothing. Call `Process` from a job to retry a failed file or to backfill:
 
 <!-- ds:block id=newstore-fd7vah94 -->
-**newStore** · [`examples/media/pdf/main.go:85-108`](../../examples/media/pdf/main.go#L85-L108)
+**newStore** · [`examples/media/pdf/main.go:92-115`](../../examples/media/pdf/main.go#L92-L115)
 
 ```go
 func newStore(ctx context.Context) (*records.Store, *filesystem.Disk, error) {
