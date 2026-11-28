@@ -154,7 +154,7 @@ func TestLocationOnUnknownDiskFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := variants.New(transforms, imaging.Options{}, variants.WithLocation(func(f records.File, _ string) (string, string, error) {
+	p, err := variants.New(transforms, imaging.Options{}, variants.WithLocation(func(_ records.File, _ string) (string, string, error) {
 		return "missing", "x/", nil
 	}))
 	if err != nil {

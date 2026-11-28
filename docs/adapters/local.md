@@ -29,7 +29,7 @@ The directory is created (with its parents) if missing. The local opener takes n
 `local.New` opens the directory with options; this is the only way to change the file modes, the durability level or the reserved-name rule:
 
 <!-- ds:block id=openwithnew-nqjh7jsb -->
-**openWithNew** · [`examples/adapters-local/main.go:97-103`](../../examples/adapters-local/main.go#L97-L103)
+**openWithNew** · [`examples/adapters-local/main.go:102-108`](../../examples/adapters-local/main.go#L102-L108)
 
 ```go
 func openWithNew(dir string) (*filesystem.Disk, error) {
@@ -60,7 +60,7 @@ Try it: [`examples/adapters-local`](../../examples/adapters-local) runs this sec
 A public file gets the public mode and a private one the private mode, set exactly (the process umask does not change them). `Stat` reports `public` when the world-read bit is set. A web server running as another user can serve the public files directly; private ones stay readable only by the owner (or the group, with modes like the example's).
 
 <!-- ds:block id=modes-snss4cwu -->
-**modes** · [`examples/adapters-local/main.go:108-131`](../../examples/adapters-local/main.go#L108-L131)
+**modes** · [`examples/adapters-local/main.go:113-136`](../../examples/adapters-local/main.go#L113-L136)
 
 ```go
 func modes(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -118,7 +118,7 @@ How long a write waits for the disk is `local.WithDurability`, one of three leve
 The level is set in code only: a disk opened from a `file:` DSN always uses `DurabilityFull`, since the opener takes no parameters. A directory whose files can be rebuilt, such as generated thumbnails or a download cache, can skip every fsync:
 
 <!-- ds:block id=opencache-ymvzq9g7 -->
-**openCache** · [`examples/adapters-local/main.go:290-296`](../../examples/adapters-local/main.go#L290-L296)
+**openCache** · [`examples/adapters-local/main.go:295-301`](../../examples/adapters-local/main.go#L295-L301)
 
 ```go
 func openCache(dir string) (*filesystem.Disk, error) {
@@ -134,7 +134,7 @@ func openCache(dir string) (*filesystem.Disk, error) {
 `local.DurabilityValues` is the closed set, and a write through the cache disk behaves like any other; only what survives a crash changes:
 
 <!-- ds:block id=durabilitylevels-x36jn8tm -->
-**durabilityLevels** · [`examples/adapters-local/main.go:301-316`](../../examples/adapters-local/main.go#L301-L316)
+**durabilityLevels** · [`examples/adapters-local/main.go:306-321`](../../examples/adapters-local/main.go#L306-L321)
 
 ```go
 func durabilityLevels(ctx context.Context, out io.Writer, dir string) error {
@@ -165,7 +165,7 @@ Check: `durability levels: [full file none]`, `cache write (none): thumbs/p1.txt
 `IfNotExists` hard-links the temporary file to the key instead of renaming it; the link fails atomically when the key exists (`CodeExists`). The check is the link itself, after the whole body has been staged, so a losing writer streams its entire body before it learns it lost. The filesystem must support hard links, which every common Linux and macOS filesystem does. The staging name is unlinked under the key's lock before the entry is read, so the ETag the write returns is the object's current one and works in the next `IfMatch`. A write whose key's parent directory is removed by concurrent deletes three times in a row is `unavailable` (retry); a write waiting for the change time to move stops when its context ends. `Move` is an atomic rename inside the root.
 
 <!-- ds:block id=conditionalandmove-es5n5qrq -->
-**conditionalAndMove** · [`examples/adapters-local/main.go:136-152`](../../examples/adapters-local/main.go#L136-L152)
+**conditionalAndMove** · [`examples/adapters-local/main.go:141-157`](../../examples/adapters-local/main.go#L141-L157)
 
 ```go
 func conditionalAndMove(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -195,7 +195,7 @@ Check: `second conditional write: exists` and `moved: done/job-7 holds "worker-a
 Multipart works through your server (`UploadPart`); each part is stored under `.filesystem/multipart/<upload id>/` with its MD5 as ETag, and completion concatenates the parts into a staged file committed like any write. There are no presigned parts.
 
 <!-- ds:block id=servermultipart-cqu8hk6y -->
-**serverMultipart** · [`examples/adapters-local/main.go:157-177`](../../examples/adapters-local/main.go#L157-L177)
+**serverMultipart** · [`examples/adapters-local/main.go:162-182`](../../examples/adapters-local/main.go#L162-L182)
 
 ```go
 func serverMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -231,7 +231,7 @@ An upload that is neither completed nor aborted keeps its parts under `.filesyst
 A directory cannot sign URLs, so the disk gets a signer from your application: `signedurl` signs, and `fshttp.Signed` serves the URLs it issues (checking the signature, then streaming the file with ranges, ETag and `304` support). The same code then works on S3, where the backend signs instead.
 
 <!-- ds:block id=opensigned-8jywgss3 -->
-**openSigned** · [`examples/adapters-local/main.go:196-207`](../../examples/adapters-local/main.go#L196-L207)
+**openSigned** · [`examples/adapters-local/main.go:201-212`](../../examples/adapters-local/main.go#L201-L212)
 
 ```go
 func openSigned(ctx context.Context, dir, base string) (*filesystem.Disk, *signedurl.Signer, error) {
@@ -250,7 +250,7 @@ func openSigned(ctx context.Context, dir, base string) (*filesystem.Disk, *signe
 <!-- /ds:block hash=e97bf0 -->
 
 <!-- ds:block id=signeddownload-373dhs6j -->
-**signedDownload** · [`examples/adapters-local/main.go:212-240`](../../examples/adapters-local/main.go#L212-L240)
+**signedDownload** · [`examples/adapters-local/main.go:217-245`](../../examples/adapters-local/main.go#L217-L245)
 
 ```go
 func signedDownload(ctx context.Context, out io.Writer, dir string) error {
@@ -290,7 +290,7 @@ Check: `signed GET: 200 "signed copy"`.
 Public files served by a web server or CDN get their URL from `public_url`, without touching the disk:
 
 <!-- ds:block id=publicurls-t4f5xshw -->
-**publicURLs** · [`examples/adapters-local/main.go:246-262`](../../examples/adapters-local/main.go#L246-L262)
+**publicURLs** · [`examples/adapters-local/main.go:251-267`](../../examples/adapters-local/main.go#L251-L267)
 
 ```go
 func publicURLs(ctx context.Context, out io.Writer, dir string) error {
@@ -327,7 +327,7 @@ Check: `public URL: https://cdn.example.com/media/img/a%20b.png`. See [serving f
 - **Empty directories are removed** after a delete or move, so the tree mirrors the keys.
 
 <!-- ds:block id=refusedkeysandoptions-2u29xn83 -->
-**refusedKeysAndOptions** · [`examples/adapters-local/main.go:182-190`](../../examples/adapters-local/main.go#L182-L190)
+**refusedKeysAndOptions** · [`examples/adapters-local/main.go:187-195`](../../examples/adapters-local/main.go#L187-L195)
 
 ```go
 func refusedKeysAndOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -345,7 +345,7 @@ func refusedKeysAndOptions(ctx context.Context, out io.Writer, disk *filesystem.
 Check: `staging key: invalid_key`, `metadata: unsupported`, `headers: unsupported`.
 
 <!-- ds:block id=reservednames-jp8rg5h9 -->
-**reservedNames** · [`examples/adapters-local/main.go:269-279`](../../examples/adapters-local/main.go#L269-L279)
+**reservedNames** · [`examples/adapters-local/main.go:274-284`](../../examples/adapters-local/main.go#L274-L284)
 
 ```go
 func reservedNames(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {

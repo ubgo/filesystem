@@ -38,7 +38,7 @@ func (m *mapFocal) set(id string, pt imaging.Focal) {
 }
 
 // thirdsPNG is 300 × 100: red, green and blue thirds.
-func thirdsPNG(t *testing.T) []byte {
+func thirdsPNG(_ *testing.T) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, 300, 100))
 	for y := range 100 {
 		for x := range 300 {

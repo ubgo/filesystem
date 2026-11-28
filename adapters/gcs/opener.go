@@ -62,8 +62,9 @@ const (
 	ParamCredentialsEnv = "credentials_env"
 )
 
-// SigningAccountDefault, as ParamSigningAccount, reads the runtime's service
-// account from the metadata server once, when the disk opens.
+// SigningAccountDefault is the ParamSigningAccount value that reads the
+// runtime's service account from the metadata server once, when the disk
+// opens.
 const SigningAccountDefault = "default"
 
 // serviceAccountKey is the part of a service account JSON key file signing

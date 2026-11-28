@@ -15,14 +15,15 @@ import (
 var windowsLike = filesystem.KeyEscaper{Chars: `:*?<>|"\`, SegmentEnd: ". "}
 
 func TestKeyEscaper(t *testing.T) {
-	for key, want := range map[string]string{
-		"plain/key.txt": "plain/key.txt",
-		"a:b*c?.txt":    "a%3Ab%2Ac%3F.txt",
-		"100%/x":        "100%25/x",
-		"dir./name. ":   "dir%2E/name.%20",
-		`q"<>|`:         "q%22%3C%3E%7C",
-		"café/ü:é.txt":  "café/ü%3Aé.txt",
+	for _, c := range []struct{ key, want string }{
+		{"plain/key.txt", "plain/key.txt"},
+		{"a:b*c?.txt", "a%3Ab%2Ac%3F.txt"},
+		{"100%/x", "100%25/x"},
+		{"dir./name. ", "dir%2E/name.%20"}, // the trailing space is the input under test
+		{`q"<>|`, "q%22%3C%3E%7C"},
+		{"café/ü:é.txt", "café/ü%3Aé.txt"},
 	} {
+		key, want := c.key, c.want
 		got := windowsLike.EncodeKey(key)
 		if got != want {
 			t.Errorf("EncodeKey(%q) = %q, want %q", key, got, want)

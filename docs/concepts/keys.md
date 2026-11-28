@@ -40,7 +40,7 @@ var rawKeys = []string{
 <!-- /ds:block hash=127fdb -->
 
 <!-- ds:block id=cleankeys-je994xw5 -->
-**cleanKeys** · [`examples/concepts-keys/main.go:81-94`](../../examples/concepts-keys/main.go#L81-L94)
+**cleanKeys** · [`examples/concepts-keys/main.go:86-99`](../../examples/concepts-keys/main.go#L86-L99)
 
 ```go
 func cleanKeys(out io.Writer) {
@@ -69,7 +69,7 @@ Check: the program prints the table above, line by line: `CleanKey("a/../b.txt")
 Directories do not exist as objects. A "directory" is the set of keys sharing a prefix, which is how every object store behaves: there is nothing to create before writing `docs/2026/report.pdf`, and nothing left to delete after its last object is gone. `List` and `DeletePrefix` take a directory, cleaned by `CleanDir`, which follows the same rules except that `""`, `/` and `.` are valid and mean the root of the disk. The result never has a trailing slash.
 
 <!-- ds:block id=cleandirs-vhta3vw7 -->
-**cleanDirs** · [`examples/concepts-keys/main.go:99-104`](../../examples/concepts-keys/main.go#L99-L104)
+**cleanDirs** · [`examples/concepts-keys/main.go:104-109`](../../examples/concepts-keys/main.go#L104-L109)
 
 ```go
 func cleanDirs(out io.Writer) {
@@ -93,7 +93,7 @@ A directory matches whole segments only: listing `photo` returns `photo/1.jpg` b
 On a local disk, which has `Dirs`, the program creates an empty directory, finds it, and shows that `List` still returns no keys; `MakeDir` over an existing file is `exists`:
 
 <!-- ds:block id=directories-kvdjdjfk -->
-**directories** · [`examples/concepts-keys/main.go:174-207`](../../examples/concepts-keys/main.go#L174-L207)
+**directories** · [`examples/concepts-keys/main.go:179-212`](../../examples/concepts-keys/main.go#L179-L212)
 
 ```go
 func directories(ctx context.Context, out io.Writer, dir string) error {
@@ -142,7 +142,7 @@ Check: `CleanDir("/") -> "" <nil>` and `CleanDir("/avatars/") -> "avatars" <nil>
 Because the Disk cleans every key, a messy key reaches the same object as its clean form, and a traversal attempt fails before any driver code runs. The error names the operation, the disk and the key as the caller passed it, so logs show what was attempted.
 
 <!-- ds:block id=diskcleansfirst-khzhwncd -->
-**diskCleansFirst** · [`examples/concepts-keys/main.go:110-126`](../../examples/concepts-keys/main.go#L110-L126)
+**diskCleansFirst** · [`examples/concepts-keys/main.go:115-131`](../../examples/concepts-keys/main.go#L115-L131)
 
 ```go
 func diskCleansFirst(ctx context.Context, out io.Writer) error {
@@ -178,7 +178,7 @@ The local driver adds a second line of defence and two rules of its own:
 - A key cannot be both a file and a directory, because a real filesystem cannot hold `report` and `report/2026.pdf` at once. The second write fails with `CodeInvalidArgument`. Object stores, and the memory driver, allow both.
 
 <!-- ds:block id=locallimits-mf4jxpp8 -->
-**localLimits** · [`examples/concepts-keys/main.go:132-161`](../../examples/concepts-keys/main.go#L132-L161)
+**localLimits** · [`examples/concepts-keys/main.go:137-166`](../../examples/concepts-keys/main.go#L137-L166)
 
 ```go
 func localLimits(ctx context.Context, out io.Writer, dir string) error {
@@ -225,7 +225,7 @@ Keys are case-sensitive: `A.txt` and `a.txt` are two objects on every backend, e
 So that a directory written on Linux can be copied to Windows, the local driver also refuses, on every system, the names Windows reserves: a segment that is `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` or `LPT1`–`LPT9` before its first dot, in any case (`con.txt`, `docs/Nul.tar.gz`), or that ends in a dot or a space, with `invalid_key`. Only creating such a name is refused (a write, an append, a move's destination, a multipart upload): a file that already has one, copied in from elsewhere, can still be read, renamed away and deleted. `local.AllowReservedNames()` lifts the refusal where portability does not matter (it has no effect on Windows).
 
 <!-- ds:block id=reservednames-zu8ydtag -->
-**reservedNames** · [`examples/concepts-keys/main.go:213-241`](../../examples/concepts-keys/main.go#L213-L241)
+**reservedNames** · [`examples/concepts-keys/main.go:218-246`](../../examples/concepts-keys/main.go#L218-L246)
 
 ```go
 func reservedNames(ctx context.Context, out io.Writer, dir string) error {
@@ -269,7 +269,7 @@ The same visible name can arrive as two byte sequences: macOS sends `café` deco
 The program writes `café` decomposed and asks for it composed, first on a disk without a normaliser and then on one with `keynorm.NFC`:
 
 <!-- ds:block id=unicodespellings-bxzjhnys -->
-**unicodeSpellings** · [`examples/concepts-keys/main.go:255-276`](../../examples/concepts-keys/main.go#L255-L276)
+**unicodeSpellings** · [`examples/concepts-keys/main.go:260-281`](../../examples/concepts-keys/main.go#L260-L281)
 
 ```go
 func unicodeSpellings(ctx context.Context, out io.Writer) error {
@@ -306,7 +306,7 @@ Some backends refuse characters a key may hold: SFTP servers on Windows refuse `
 Applications never call the escaper themselves: the driver does, on every key it sends and every name it lists. This is what that looks like, with the set a driver for a Windows SFTP server would use:
 
 <!-- ds:block id=escapeunstorable-b2js8eq2 -->
-**escapeUnstorable** · [`examples/concepts-keys/main.go:283-295`](../../examples/concepts-keys/main.go#L283-L295)
+**escapeUnstorable** · [`examples/concepts-keys/main.go:288-300`](../../examples/concepts-keys/main.go#L288-L300)
 
 ```go
 func escapeUnstorable(out io.Writer) error {
@@ -332,7 +332,7 @@ Check: `escaped "reports/Q3: draft?.txt" -> "reports/Q3%3A draft%3F.txt" -> "rep
 `filesystem.EscapeKey` percent-escapes each segment of a clean key and keeps the slashes. Public URLs (`WithPublicURL`) and signed URLs use it, so a key with spaces, `#`, `?` or non-ASCII characters produces a working link.
 
 <!-- ds:block id=escapeforurl-aj8r565w -->
-**escapeForURL** · [`examples/concepts-keys/main.go:166-168`](../../examples/concepts-keys/main.go#L166-L168)
+**escapeForURL** · [`examples/concepts-keys/main.go:171-173`](../../examples/concepts-keys/main.go#L171-L173)
 
 ```go
 func escapeForURL(out io.Writer) {

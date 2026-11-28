@@ -86,7 +86,7 @@ func realDSN(t *testing.T) string {
 func TestTagsAgainstARealStore(t *testing.T) {
 	ctx := t.Context()
 	d, _ := realDisk(t, realDSN(t), "&tagging=true")
-	if _, err := d.WriteBytes(withOpts(t, ctx, d, "t.txt", fss3.RequestOptions{Tags: map[string]string{"team": "a b"}}), "t.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
+	if _, err := d.WriteBytes(withOpts(ctx, t, d, "t.txt", fss3.RequestOptions{Tags: map[string]string{"team": "a b"}}), "t.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := d.Tags(ctx, "t.txt"); err != nil || got["team"] != "a b" {

@@ -272,7 +272,7 @@ func uploadID(p string) string {
 // compose builds the store composer: cfg.Store, or a filestore in
 // TempDir, and cfg.Locker, or a filelocker in TempDir.
 func compose(cfg Config) (*handler.StoreComposer, SessionStore, error) {
-	var store SessionStore = cfg.Store
+	store := cfg.Store
 	if store == nil {
 		if err := os.MkdirAll(cfg.TempDir, 0o700); err != nil {
 			return nil, nil, err

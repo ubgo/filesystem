@@ -251,7 +251,7 @@ func TestSweepServerFailures(t *testing.T) {
 			m.wrapFs = func(inner afero.Fs) afero.Fs {
 				return sweepFs{Fs: inner, listed: listed, refuse: c.refuse, stall: c.stall, unlistable: c.unlistable}
 			}
-			var ctx context.Context = t.Context()
+			ctx := t.Context()
 			switch {
 			case c.deadline:
 				var cancel context.CancelFunc

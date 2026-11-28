@@ -472,7 +472,7 @@ func TestKeysRedacted(t *testing.T) {
 	}, "\n")
 	secrets := append([][]byte{masterKey}, spy.deks...)
 	for _, s := range secrets {
-		for _, form := range []string{string(s), hex.EncodeToString(s), fmt.Sprint(s), fmt.Sprintf("%x", s)} {
+		for _, form := range []string{string(s), hex.EncodeToString(s), fmt.Sprintf("%d", s), fmt.Sprintf("%x", s)} {
 			if strings.Contains(printed, form) {
 				t.Fatalf("a key appears in output:\n%s", printed)
 			}

@@ -39,7 +39,7 @@ type Mutation {
 Add gqlgen's multipart transport sized from the policy with `fsgql.MultipartForm`, which caps the request body at the files' total plus form overhead and keeps at most `fsgql.MaxMemory` of it in memory, so large uploads spill to temporary files instead. `fsgql.ErrorPresenter` answers the library's errors with the client-safe message and the code under `extensions.code`:
 
 <!-- ds:block id=newgraphql-du36vw6u -->
-**newGraphQL** · [`examples/gqlgen/main.go:110-116`](../../examples/gqlgen/main.go#L110-L116)
+**newGraphQL** · [`examples/gqlgen/main.go:119-125`](../../examples/gqlgen/main.go#L119-L125)
 
 ```go
 func newGraphQL(r *graph.Resolver) http.Handler {

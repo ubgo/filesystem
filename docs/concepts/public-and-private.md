@@ -20,7 +20,7 @@ Every object has one or the other. A write that does not choose gets the disk's 
 On a backend with the `SetVisibility` capability, each object has its own visibility: `WriteOptions.Visibility` sets it at write time, `Disk.SetVisibility` changes it later, and `Stat` reports it.
 
 <!-- ds:block id=privatebydefault-xxynnbq9 -->
-**privateByDefault** · [`examples/concepts-visibility/main.go:52-71`](../../examples/concepts-visibility/main.go#L52-L71)
+**privateByDefault** · [`examples/concepts-visibility/main.go:57-76`](../../examples/concepts-visibility/main.go#L57-L76)
 
 ```go
 func privateByDefault(ctx context.Context, out io.Writer) error {
@@ -61,7 +61,7 @@ How each backend stores it:
 On local disk the modes are 0644 and 0600 by default, so a web server serving the directory can read public files and nobody but the application's user can read private ones. `local.WithPermissions` changes the modes; the public mode must have the world-read bit and the private mode must not, because `Stat` reads visibility back from that bit.
 
 <!-- ds:block id=filemodes-3vmcc4tw -->
-**fileModes** · [`examples/concepts-visibility/main.go:77-100`](../../examples/concepts-visibility/main.go#L77-L100)
+**fileModes** · [`examples/concepts-visibility/main.go:82-105`](../../examples/concepts-visibility/main.go#L82-L105)
 
 ```go
 func fileModes(ctx context.Context, out io.Writer, dir string) error {
@@ -98,7 +98,7 @@ Check: `local public: -rw-r--r--` and `local private: -rw-------`.
 Most buckets today have no per-object visibility: AWS disables ACLs on new buckets by default, R2 and most self-hosted stores have none, GCS buckets with uniform access have none, and Azure decides per container. On such a disk the disk's default visibility is a description of every object on it, and the Disk refuses to pretend otherwise: a write asking for another visibility, or `SetVisibility`, fails with `CodeUnsupported`. The demo stands in for such a bucket by hiding the memory driver's capability:
 
 <!-- ds:block id=bucketwide-2wfzq3qx -->
-**bucketWide** · [`examples/concepts-visibility/main.go:107`](../../examples/concepts-visibility/main.go#L107-L107)
+**bucketWide** · [`examples/concepts-visibility/main.go:112`](../../examples/concepts-visibility/main.go#L112-L112)
 
 ```go
 type bucketWide struct{ *memory.Driver }
@@ -106,7 +106,7 @@ type bucketWide struct{ *memory.Driver }
 <!-- /ds:block hash=a719b8 -->
 
 <!-- ds:block id=wholedisk-p2thdqbt -->
-**wholeDisk** · [`examples/concepts-visibility/main.go:120-133`](../../examples/concepts-visibility/main.go#L120-L133)
+**wholeDisk** · [`examples/concepts-visibility/main.go:125-138`](../../examples/concepts-visibility/main.go#L125-L138)
 
 ```go
 func wholeDisk(ctx context.Context, out io.Writer) error {

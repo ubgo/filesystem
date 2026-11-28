@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -49,17 +50,23 @@ var policy = upload.Policy{
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	if len(os.Args) != 2 {
-		log.Fatal("usage: pdf <file>")
+		return errors.New("usage: pdf <file>")
 	}
 	f, err := os.Open(os.Args[1])
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = f.Close() }()
-	if err := run(context.Background(), os.Stdout, f, os.Args[1]); err != nil {
-		log.Fatal(err)
-	}
+	return run(context.Background(), os.Stdout, f, os.Args[1])
 }
 
 // run uploads body as filename and prints what was recorded.

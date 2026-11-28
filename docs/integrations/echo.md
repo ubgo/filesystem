@@ -14,7 +14,7 @@ You will have every HTTP endpoint the library ships served by an [echo](https://
 `echo.WrapHandler` turns an `http.Handler` into an `echo.HandlerFunc`. Each catch-all route (`/*`) is wrapped in `http.StripPrefix`, because the library's handlers route on the path below their mount point. `Any` registers every method, `PATCH` included for tus:
 
 <!-- ds:block id=newrouter-kbd8hm3u -->
-**newRouter** · [`examples/frameworks/echo/main.go:75-86`](../../examples/frameworks/echo/main.go#L75-L86)
+**newRouter** · [`examples/frameworks/echo/main.go:81-92`](../../examples/frameworks/echo/main.go#L81-L92)
 
 ```go
 func newRouter(h app.Handlers) *echo.Echo {
@@ -73,7 +73,7 @@ Check: `go test ./echo` passes; it runs the form upload and a refused HTML file,
 The library's handlers cover uploads and downloads; everything else your app does with files (a metadata endpoint, a "rename" button, an export) is an echo handler of your own that calls the `Disk` or the `Store` directly. The program has one, mounted at `GET /info/*`, that answers the metadata of one object of the media disk to a signed-in user:
 
 <!-- ds:block id=fileinfo-6u4e3d28 -->
-**fileInfo** · [`examples/frameworks/echo/main.go:96-119`](../../examples/frameworks/echo/main.go#L96-L119)
+**fileInfo** · [`examples/frameworks/echo/main.go:102-125`](../../examples/frameworks/echo/main.go#L102-L125)
 
 ```go
 func fileInfo(disk *filesystem.Disk) echo.HandlerFunc {

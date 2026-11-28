@@ -75,7 +75,7 @@ func TestHandler_ContextOutlivesTheRequest(t *testing.T) {
 func TestHandler_ShutdownCancelsARunningHandler(t *testing.T) {
 	started, cancelled := make(chan struct{}), make(chan struct{})
 	f := fiber.New()
-	f.Get("/", fsfiber.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	f.Get("/", fsfiber.Handler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		close(started)
 		<-r.Context().Done()
 		close(cancelled)

@@ -37,7 +37,7 @@ type fakeQueue struct {
 	deleted  []string
 }
 
-func (q *fakeQueue) ReceiveMessage(_ context.Context, in *awssqs.ReceiveMessageInput, _ ...func(*awssqs.Options)) (*awssqs.ReceiveMessageOutput, error) {
+func (q *fakeQueue) ReceiveMessage(_ context.Context, _ *awssqs.ReceiveMessageInput, _ ...func(*awssqs.Options)) (*awssqs.ReceiveMessageOutput, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	out := &awssqs.ReceiveMessageOutput{Messages: q.messages}

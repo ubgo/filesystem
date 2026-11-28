@@ -113,10 +113,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer a.Close()
 	log.Printf("listening on %s; files and database in %s", cfg.BaseURL, cfg.DataDir)
 	srv := &http.Server{Addr: addr, Handler: a.Handler(), ReadHeaderTimeout: readHeaderTimeout}
-	log.Fatal(srv.ListenAndServe())
+	err = srv.ListenAndServe()
+	// Close the database and the disks before exiting: log.Fatal ends the
+	// process at once, so a deferred Close would never run.
+	if closeErr := a.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
+	log.Fatal(err)
 }
 
 // app holds what the handlers use: the records store (rows and bytes),

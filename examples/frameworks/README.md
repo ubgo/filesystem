@@ -173,7 +173,7 @@ The routing itself is one function per framework: [chi](chi), [gin](gin), [echo]
 With an adapter, the routing also resolves identity once for a group. On gin, `fsgin.Actor` records the user for the records store and `fsgin.Scope` the tenant that recordshttp reads through `fsgin.ScopeOf`; the other three are in [adapters](adapters).
 
 <!-- ds:block id=newrouter-d2ksmg3g -->
-**newRouter** · [`examples/frameworks/adapters/gin/main.go:52-64`](adapters/gin/main.go#L52-L64)
+**newRouter** · [`examples/frameworks/adapters/gin/main.go:58-70`](adapters/gin/main.go#L58-L70)
 
 ```go
 func newRouter(a *app.App) *gin.Engine {

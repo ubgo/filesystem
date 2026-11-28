@@ -132,7 +132,7 @@ func (n noVisibility) Capabilities() filesystem.Capabilities {
 func TestVisibilityStorageSweep(t *testing.T) {
 	ctx := t.Context()
 	var failAt, seen int // failAt 0 never fails
-	fail := filesystem.WithInterceptors(func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
+	fail := filesystem.WithInterceptors(func(ctx context.Context, _ *filesystem.Op, call filesystem.Call) error {
 		seen++
 		if seen == failAt {
 			return filesystem.Errorf(filesystem.CodeUnavailable, "injected")

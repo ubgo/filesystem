@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -318,5 +319,62 @@ func TestPutFromAPipe(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "p.txt")); string(got) != "piped" {
 		t.Errorf("stored %q", got)
+	}
+}
+
+// failingWriter is standard output on a full disk or a closed pipe.
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+// TestFailedOutputFailsTheCommand: a command whose text output cannot be
+// written exits 1 and says so, instead of exiting 0 as if the listing,
+// the object or the report had reached the reader.
+func TestFailedOutputFailsTheCommand(t *testing.T) {
+	dir := t.TempDir()
+	if r := fsRun(t, "body", "put", loc(dir, "docs/a.txt")); r.code != exitOK {
+		t.Fatalf("put = %+v", r)
+	}
+	other := t.TempDir()
+	for _, args := range [][]string{
+		{"stat", loc(dir, "docs/a.txt")},
+		{"ls", loc(dir, "")},
+		{"check", "file://" + dir},
+		{"sync", "-dry-run", loc(dir, "docs"), loc(other, "docs")},
+		{"cp", "-r", "-dry-run", loc(dir, "docs"), loc(other, "docs")},
+		{"help"},
+	} {
+		var errb bytes.Buffer
+		code := run(t.Context(), args, func(string) string { return "" }, strings.NewReader(""), failingWriter{}, &errb)
+		if code != exitFailed {
+			t.Errorf("%s with a failing standard output = exit %d, want %d (stderr %q)", args[0], code, exitFailed, errb.String())
+		}
+		if args[0] != "help" && !strings.Contains(errb.String(), "no space left on device") {
+			t.Errorf("%s: stderr %q does not name the write failure", args[0], errb.String())
+		}
+	}
+}
+
+// TestHelpColumns: every summary in the help starts in the same column,
+// two spaces after the longest usage line.
+func TestHelpColumns(t *testing.T) {
+	r := fsRun(t, "", "help")
+	col := -1
+	for _, name := range commandOrder {
+		u := commands[name].usage
+		line := ""
+		for _, l := range strings.Split(r.stdout, "\n") {
+			if strings.HasPrefix(l, "  "+u+"  ") {
+				line = l
+			}
+		}
+		at := strings.Index(line, commands[name].summary)
+		if line == "" || at < 0 {
+			t.Fatalf("help lacks %q:\n%s", name, r.stdout)
+		}
+		if col >= 0 && at != col {
+			t.Errorf("%s summary at column %d, others at %d:\n%s", name, at, col, r.stdout)
+		}
+		col = at
 	}
 }

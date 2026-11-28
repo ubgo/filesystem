@@ -14,7 +14,7 @@ You will have every HTTP endpoint the library ships served by a [gin](https://gi
 `gin.WrapH` turns an `http.Handler` into a gin handler. Each library handler routes on the path below its mount point, so a catch-all route (`/*path`) is wrapped in `http.StripPrefix`. `Any` registers every method, which tus (`PATCH`, `HEAD`, `DELETE`, `OPTIONS`) and the signed-link handler (`GET`, `HEAD`, `PUT`) need:
 
 <!-- ds:block id=newrouter-h32462p2 -->
-**newRouter** · [`examples/frameworks/gin/main.go:75-86`](../../examples/frameworks/gin/main.go#L75-L86)
+**newRouter** · [`examples/frameworks/gin/main.go:81-92`](../../examples/frameworks/gin/main.go#L81-L92)
 
 ```go
 func newRouter(h app.Handlers) *gin.Engine {
@@ -79,7 +79,7 @@ Check: `go test ./gin` passes. It runs the form upload (and a refused HTML file)
 Everything your app does with files beyond the shipped endpoints (a metadata route, a rename, an export) is a gin handler of your own that calls the `Disk` or the `Store` directly. The program has one at `GET /info/*key`, answering the metadata of one object of the media disk to a signed-in user:
 
 <!-- ds:block id=fileinfo-zpspbcnp -->
-**fileInfo** · [`examples/frameworks/gin/main.go:97-110`](../../examples/frameworks/gin/main.go#L97-L110)
+**fileInfo** · [`examples/frameworks/gin/main.go:103-116`](../../examples/frameworks/gin/main.go#L103-L116)
 
 ```go
 func fileInfo(disk *filesystem.Disk) gin.HandlerFunc {

@@ -416,7 +416,7 @@ func TestOpFieldsSeenByInterceptors(t *testing.T) {
 func TestInterceptorOrder(t *testing.T) {
 	var trace []string
 	mk := func(name string) filesystem.Interceptor {
-		return func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
+		return func(ctx context.Context, _ *filesystem.Op, call filesystem.Call) error {
 			trace = append(trace, name+">")
 			err := call(ctx)
 			trace = append(trace, "<"+name)

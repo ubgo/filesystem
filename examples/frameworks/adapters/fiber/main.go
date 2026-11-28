@@ -39,11 +39,19 @@ const (
 )
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	a, err := app.New(ctx, baseURL, fsfiber.ScopeOf)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	f := newApp(a)
 	go func() {
@@ -51,9 +59,7 @@ func main() {
 		_ = f.ShutdownWithTimeout(app.ShutdownTimeout)
 	}()
 	log.Printf("listening on %s", baseURL)
-	if err := f.Listen(addr, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
-		log.Fatal(err)
-	}
+	return f.Listen(addr, fiber.ListenConfig{DisableStartupMessage: true})
 }
 
 // newApp mounts the library on fiber. Every library handler goes through

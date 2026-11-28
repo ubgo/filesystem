@@ -81,9 +81,9 @@ func TestProcessInputs(t *testing.T) {
 		}
 	}
 	// A transparent PNG becomes a JPEG on white, not black.
-	clear := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	transparent := image.NewNRGBA(image.Rect(0, 0, 4, 4))
 	var buf bytes.Buffer
-	_ = png.Encode(&buf, clear)
+	_ = png.Encode(&buf, transparent)
 	res, err := imaging.Process(&buf, imaging.Transform{Mode: imaging.ModeFit, Width: 4, Height: 4, Format: imaging.FormatJPEG}, imaging.Options{})
 	if err != nil {
 		t.Fatal(err)

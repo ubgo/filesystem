@@ -45,6 +45,11 @@ const (
 	testPassword = "s3cret-pass"
 )
 
+// iisExistsReply is the text IIS answers a rename onto an existing file
+// with, word for word (capital and full stop included), so the driver's
+// phrase match is tested against what the server really sends.
+const iisExistsReply = "Cannot create a file when that file already exists."
+
 // mainDriver is an in-process FTP server's configuration: one user whose
 // files live in dir, optionally over TLS.
 type mainDriver struct {
@@ -480,7 +485,7 @@ func (f *renameFs) Rename(oldname, newname string) error {
 		return errors.New(f.vanishReply)
 	}
 	if _, err := f.Stat(newname); err == nil && f.refuseExisting {
-		return errors.New("Cannot create a file when that file already exists.")
+		return errors.New(iisExistsReply)
 	}
 	if f.refuseNext > 0 {
 		f.refuseNext--

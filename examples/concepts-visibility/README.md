@@ -42,7 +42,7 @@ The key in the last three lines is random and changes on every run.
 Private by default, then published.
 
 <!-- ds:block id=privatebydefault-xxynnbq9 -->
-**privateByDefault** · [`examples/concepts-visibility/main.go:52-71`](main.go#L52-L71)
+**privateByDefault** · [`examples/concepts-visibility/main.go:57-76`](main.go#L57-L76)
 
 ```go
 func privateByDefault(ctx context.Context, out io.Writer) error {
@@ -71,7 +71,7 @@ func privateByDefault(ctx context.Context, out io.Writer) error {
 Visibility as file modes on the local driver.
 
 <!-- ds:block id=filemodes-3vmcc4tw -->
-**fileModes** · [`examples/concepts-visibility/main.go:77-100`](main.go#L77-L100)
+**fileModes** · [`examples/concepts-visibility/main.go:82-105`](main.go#L82-L105)
 
 ```go
 func fileModes(ctx context.Context, out io.Writer, dir string) error {
@@ -104,7 +104,7 @@ func fileModes(ctx context.Context, out io.Writer, dir string) error {
 A bucket without per-object ACLs, and visibility as a property of the whole disk.
 
 <!-- ds:block id=bucketwide-2wfzq3qx -->
-**bucketWide** · [`examples/concepts-visibility/main.go:107`](main.go#L107-L107)
+**bucketWide** · [`examples/concepts-visibility/main.go:112`](main.go#L112-L112)
 
 ```go
 type bucketWide struct{ *memory.Driver }
@@ -112,7 +112,7 @@ type bucketWide struct{ *memory.Driver }
 <!-- /ds:block hash=a719b8 -->
 
 <!-- ds:block id=wholedisk-p2thdqbt -->
-**wholeDisk** · [`examples/concepts-visibility/main.go:120-133`](main.go#L120-L133)
+**wholeDisk** · [`examples/concepts-visibility/main.go:125-138`](main.go#L125-L138)
 
 ```go
 func wholeDisk(ctx context.Context, out io.Writer) error {

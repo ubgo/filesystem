@@ -101,7 +101,7 @@ The file in `target.File` is what the handler read before calling your rule, not
 
 ```go
 func authorizer() func(*http.Request, recordshttp.Action, recordshttp.Target) error {
-	return func(r *http.Request, action recordshttp.Action, t recordshttp.Target) error {
+	return func(r *http.Request, _ recordshttp.Action, t recordshttp.Target) error {
 		user := r.Header.Get(headerUser)
 		if user == "" {
 			return errNotYours
@@ -121,7 +121,7 @@ func authorizer() func(*http.Request, recordshttp.Action, recordshttp.Target) er
 	}
 }
 ```
-<!-- /ds:block hash=340a13 -->
+<!-- /ds:block hash=79c484 -->
 
 What the hook receives per route:
 

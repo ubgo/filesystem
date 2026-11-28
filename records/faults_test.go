@@ -32,13 +32,13 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 	post := records.Owner{Type: "post", ID: "p"}
 
 	e := newEnv(t, nil)
-	f := e.put(t, "t", "a.png")
+	e.put(t, "t", "a.png")
 	failOn(t, e.db, "INSERT", records.TableNameFiles)
 	_, err := e.store.CreateFile(ctx, records.NewFile{Disk: "media", Key: "a.png"})
 	injected(t, err)
 
 	e = newEnv(t, nil)
-	f = e.put(t, "t", "a.png")
+	f := e.put(t, "t", "a.png")
 	att, _ := e.store.Attach(ctx, "t", f.ID, post, "g")
 	failOn(t, e.db, "UPDATE", records.TableNameAttachments)
 	injected(t, e.store.Reorder(ctx, "t", post, "g", []string{att.ID}))

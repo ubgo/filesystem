@@ -105,7 +105,7 @@ func transferTree(ctx context.Context, c *cli, from, to string, move, dryRun boo
 		if dryRun {
 			out.Objects = append(out.Objects, pairOutput{From: key, To: target})
 			if !c.json {
-				fmt.Fprintf(c.stdout, "would %s %s -> %s\n", verb, key, target)
+				c.printf("would %s %s -> %s\n", verb, key, target)
 			}
 			continue
 		}
@@ -114,16 +114,16 @@ func transferTree(ctx context.Context, c *cli, from, to string, move, dryRun boo
 			out.Failed = append(out.Failed, failureOutput{From: key, To: target, Copied: copied, Error: err.Error(), Code: filesystem.CodeOf(err)})
 			if !c.json {
 				if copied {
-					fmt.Fprintf(c.stderr, "fs: %s -> %s: copied, but the source was not deleted: %v\n", key, target, err)
+					c.warnf("fs: %s -> %s: copied, but the source was not deleted: %v\n", key, target, err)
 				} else {
-					fmt.Fprintf(c.stderr, "fs: %s -> %s: %v\n", key, target, err)
+					c.warnf("fs: %s -> %s: %v\n", key, target, err)
 				}
 			}
 			continue
 		}
 		out.Objects = append(out.Objects, pairOutput{From: key, To: target})
 		if !c.json {
-			fmt.Fprintf(c.stdout, "%s -> %s\n", key, target)
+			c.printf("%s -> %s\n", key, target)
 		}
 	}
 	if c.json {

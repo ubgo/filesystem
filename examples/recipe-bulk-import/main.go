@@ -422,29 +422,36 @@ func writeJSON[T any](w http.ResponseWriter, status int, v T) {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	// Ctrl+C or SIGTERM stops the server and the scheduler cleanly, so
 	// the deferred clean-up below runs.
 	ctx, stop := serve.Context()
 	defer stop()
 	dir, err := os.MkdirTemp("", "recipe-bulk-import-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	app, err := New(ctx, dir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	done := runJobs(ctx, app)
 	fmt.Println("listening on", "http://"+listenAddr, "data in", dir)
 	srv := &http.Server{Addr: listenAddr, Handler: app.Handler, ReadHeaderTimeout: readHeaderTimeout}
 	if err := serve.UntilDone(ctx, srv); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	<-done
+	return nil
 }
 
 // runJobs runs the import job every few seconds in this process until ctx

@@ -102,7 +102,7 @@ Tickets and Uppy work the same way as in [integrations-nethttp](../../integratio
 `newRouter` is the whole chi integration. chi's `Mount` does not rewrite `r.URL.Path` for a handler that is not a chi router, so each catch-all route strips its prefix with `http.StripPrefix`, exactly as on `http.ServeMux`; tus expects its prefix stripped with the trailing slash.
 
 <!-- ds:block id=newrouter-2z3crjca -->
-**newRouter** · [`examples/frameworks/chi/main.go:70-80`](main.go#L70-L80)
+**newRouter** · [`examples/frameworks/chi/main.go:76-86`](main.go#L76-L86)
 
 ```go
 func newRouter(h app.Handlers) chi.Router {

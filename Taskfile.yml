@@ -61,13 +61,28 @@ tasks:
         cmd: cd {{.ITEM}} && testlock go test -tags nodynamic ./...
 
   vet:
-    desc: go vet every module, for the host and for Linux, Windows and FreeBSD (the local driver's platform claims)
+    desc: go vet every module, for the host and for Linux, Windows and the BSDs (the local driver's platform claims)
     deps: [work]
     cmds:
       - for: {var: MODULES, split: ' '}
         cmd: cd {{.ITEM}} && testlock go vet ./...
-      - for: [linux, windows, freebsd]
+      # The local driver reads the inode and change time from a different
+      # syscall.Stat_t field per platform; each one it builds for is here.
+      - for: [linux, windows, freebsd, netbsd, openbsd, dragonfly]
         cmd: GOOS={{.ITEM}} GOARCH=amd64 testlock go vet ./...
+
+  # One .golangci.yml at the root serves every module: golangci-lint finds
+  # it from any module directory and reports paths relative to it. Each
+  # module is linted on its own (a ./... stops at a module boundary),
+  # against the working tree of its siblings through go.work. A finding is
+  # fixed, never silenced; the few exclusions in .golangci.yml each say why.
+  lint:
+    desc: golangci-lint in every module, with the root .golangci.yml; needs golangci-lint v2 (https://golangci-lint.run/welcome/install/)
+    deps: [work]
+    cmds:
+      - 'command -v golangci-lint >/dev/null || { echo "lint needs golangci-lint v2: https://golangci-lint.run/welcome/install/"; exit 1; }'
+      - for: {var: MODULES, split: ' '}
+        cmd: cd {{.ITEM}} && testlock golangci-lint run ./...
 
   fmt:check:
     desc: Fail when any Go file is not gofmt-formatted
@@ -79,10 +94,11 @@ tasks:
     cmds: ['go run ./internal/mdwrap .']
 
   check:
-    desc: The gate - gofmt, vet (host and cross-OS), every module's tests, the Markdown wrap check, and docsync (every snippet in the guides matches its example)
+    desc: The gate - gofmt, vet (host and cross-OS), golangci-lint in every module, every module's tests, the Markdown wrap check, and docsync (every snippet in the guides matches its example)
     cmds:
       - task: fmt:check
       - task: vet
+      - task: lint
       - task: test
       - task: docs:wrap
       - task: docs:drift

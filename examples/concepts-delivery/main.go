@@ -120,7 +120,7 @@ func cloudflareLink(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "cloudflare URL: %s, valid %s\n", shape(req.URL), req.ExpiresAt.Sub(time.Now()).Round(time.Minute))
+	fmt.Fprintf(out, "cloudflare URL: %s, valid %s\n", shape(req.URL), time.Until(req.ExpiresAt).Round(time.Minute))
 	_, err = disk.SignedURL(ctx, "reports/q3.pdf", filesystem.PresignOptions{Method: filesystem.MethodGet, Expires: 4 * time.Hour})
 	fmt.Fprintf(out, "cloudflare link longer than the rule's TTL: %s\n", filesystem.CodeOf(err))
 	return nil

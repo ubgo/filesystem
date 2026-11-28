@@ -47,7 +47,7 @@ var policy = upload.Policy{
 The handlers are built at start-up, so a missing hook or an invalid policy fails there rather than on the first request. `Handlers` is the set every router mounts:
 
 <!-- ds:block id=handlers-85duqk3k -->
-**Handlers** · [`examples/integrations-nethttp/main.go:159-167`](../../examples/integrations-nethttp/main.go#L159-L167)
+**Handlers** · [`examples/integrations-nethttp/main.go:165-173`](../../examples/integrations-nethttp/main.go#L165-L173)
 
 ```go
 type Handlers struct {
@@ -63,7 +63,7 @@ type Handlers struct {
 <!-- /ds:block hash=b718bd -->
 
 <!-- ds:block id=newhandlers-y3r6cbah -->
-**newHandlers** · [`examples/integrations-nethttp/main.go:273-291`](../../examples/integrations-nethttp/main.go#L273-L291)
+**newHandlers** · [`examples/integrations-nethttp/main.go:279-297`](../../examples/integrations-nethttp/main.go#L279-L297)
 
 ```go
 func newHandlers(disks Disks, store *records.Store, signer *signedurl.Signer, tusDir string) (Handlers, error) {
@@ -91,7 +91,7 @@ func newHandlers(disks Disks, store *records.Store, signer *signedurl.Signer, tu
 The signed-link handler serves what the signer issues, so the signer's base URL must be the public URL of the mount point (`baseURL + "/files"` here). A memory or local disk has no signing of its own; `filesystem.WithURLSigner(signer)` gives it signed URLs that `fshttp.Signed` verifies. The public disk gets its URL base from the `public_url` DSN parameter, again pointing at its mount point:
 
 <!-- ds:block id=newsigner-hv3c3az5 -->
-**newSigner** · [`examples/integrations-nethttp/main.go:197-203`](../../examples/integrations-nethttp/main.go#L197-L203)
+**newSigner** · [`examples/integrations-nethttp/main.go:203-209`](../../examples/integrations-nethttp/main.go#L203-L209)
 
 ```go
 func newSigner(base string) (*signedurl.Signer, error) {
@@ -105,7 +105,7 @@ func newSigner(base string) (*signedurl.Signer, error) {
 <!-- /ds:block hash=7a5285 -->
 
 <!-- ds:block id=newdisks-2t595xpg -->
-**newDisks** · [`examples/integrations-nethttp/main.go:209-231`](../../examples/integrations-nethttp/main.go#L209-L231)
+**newDisks** · [`examples/integrations-nethttp/main.go:215-237`](../../examples/integrations-nethttp/main.go#L215-L237)
 
 ```go
 func newDisks(ctx context.Context, baseURL, s3URL string, signer *signedurl.Signer) (Disks, error) {
@@ -141,7 +141,7 @@ Check: `go test ./integrations-nethttp` passes, and `go run ./integrations-netht
 `recordshttp.Handler` refuses to build without `Scope` and `Authorize`: the library has no notion of users, and an endpoint set without authorization would be a data leak. `Scope` maps the request to its tenant (an error answers 401); `Authorize` decides each action on each target (an error answers 403). Neither hook's error message reaches the client.
 
 <!-- ds:block id=newrecordshandler-365kkwzk -->
-**newRecordsHandler** · [`examples/integrations-nethttp/main.go:297-312`](../../examples/integrations-nethttp/main.go#L297-L312)
+**newRecordsHandler** · [`examples/integrations-nethttp/main.go:303-318`](../../examples/integrations-nethttp/main.go#L303-L318)
 
 ```go
 func newRecordsHandler(store *records.Store) (http.Handler, error) {
@@ -166,7 +166,7 @@ func newRecordsHandler(store *records.Store) (http.Handler, error) {
 The example lets a user act on their own owner routes and on files they uploaded. A file route carries only a file ID, so the hook loads the file and compares `UploadedBy`, which the Store fills from the actor in the context:
 
 <!-- ds:block id=authorize-u2cj265k -->
-**authorize** · [`examples/integrations-nethttp/main.go:323-338`](../../examples/integrations-nethttp/main.go#L323-L338)
+**authorize** · [`examples/integrations-nethttp/main.go:329-344`](../../examples/integrations-nethttp/main.go#L329-L344)
 
 ```go
 func authorize(ctx context.Context, store *records.Store, user string, t recordshttp.Target) error {
@@ -189,7 +189,7 @@ func authorize(ctx context.Context, store *records.Store, user string, t records
 <!-- /ds:block hash=d443cc -->
 
 <!-- ds:block id=withuser-gs93hupd -->
-**withUser** · [`examples/integrations-nethttp/main.go:343-350`](../../examples/integrations-nethttp/main.go#L343-L350)
+**withUser** · [`examples/integrations-nethttp/main.go:349-356`](../../examples/integrations-nethttp/main.go#L349-L356)
 
 ```go
 func withUser(next http.Handler) http.Handler {
@@ -208,7 +208,7 @@ In a real app `withUser` is your authentication middleware: it already knows the
 ## Step 3 — Mount on http.ServeMux
 
 <!-- ds:block id=newservemux-usseuwm9 -->
-**newServeMux** · [`examples/integrations-nethttp/main.go:371-381`](../../examples/integrations-nethttp/main.go#L371-L381)
+**newServeMux** · [`examples/integrations-nethttp/main.go:377-387`](../../examples/integrations-nethttp/main.go#L377-L387)
 
 ```go
 func newServeMux(h Handlers) *http.ServeMux {
@@ -352,7 +352,7 @@ Etag: "f2b6df39099bb4eb5d30e7e7fa0e8ba6"
 `location` is empty because the bucket disk has no public URL; the client keeps the key. The upload ID and key in every request after create come from the client, so `UppyOptions.Authorize` runs on each of them; without it any user could complete or abort another's upload. The example's hook requires a user and a key under the upload area:
 
 <!-- ds:block id=allowuppy-peqz35h9 -->
-**allowUppy** · [`examples/integrations-nethttp/main.go:356-364`](../../examples/integrations-nethttp/main.go#L356-L364)
+**allowUppy** · [`examples/integrations-nethttp/main.go:362-370`](../../examples/integrations-nethttp/main.go#L362-L370)
 
 ```go
 func allowUppy(r *http.Request, key string) error {
@@ -416,7 +416,7 @@ tusd logs every request at Info. `tus.Config.Logger` takes the `*slog.Logger` it
 gorilla's `PathPrefix` plays the part of a trailing-slash pattern; everything else is the same, including `http.StripPrefix`:
 
 <!-- ds:block id=newgorilla-et5p2jev -->
-**newGorilla** · [`examples/integrations-nethttp/main.go:386-396`](../../examples/integrations-nethttp/main.go#L386-L396)
+**newGorilla** · [`examples/integrations-nethttp/main.go:392-402`](../../examples/integrations-nethttp/main.go#L392-L402)
 
 ```go
 func newGorilla(h Handlers) *mux.Router {
@@ -440,7 +440,7 @@ Check: `go run ./integrations-nethttp -gorilla` answers the transcripts above by
 chi takes `http.Handler` values as they are. Its `Mount` does not rewrite `r.URL.Path` for a handler that is not a chi router, so the prefix is stripped with `http.StripPrefix` exactly as on `http.ServeMux`:
 
 <!-- ds:block id=newrouter-2z3crjca -->
-**newRouter** · [`examples/frameworks/chi/main.go:70-80`](../../examples/frameworks/chi/main.go#L70-L80)
+**newRouter** · [`examples/frameworks/chi/main.go:76-86`](../../examples/frameworks/chi/main.go#L76-L86)
 
 ```go
 func newRouter(h app.Handlers) chi.Router {

@@ -19,7 +19,7 @@ go get github.com/ubgo/filesystem github.com/ubgo/filesystem/adapters/sftp
 The DSN form is `sftp://<user>@<host>[:<port>]/<absolute root>?<parameters>`. The path is the directory on the server that holds the disk, absolute, and created if missing. The port defaults to 22.
 
 <!-- ds:block id=sftpdsn-3chvpnn6 -->
-**sftpDSN** · [`examples/adapters-sftp/main.go:96-101`](../../examples/adapters-sftp/main.go#L96-L101)
+**sftpDSN** · [`examples/adapters-sftp/main.go:101-106`](../../examples/adapters-sftp/main.go#L101-L106)
 
 ```go
 func sftpDSN(addr, root string, creds credentials) string {
@@ -32,7 +32,7 @@ func sftpDSN(addr, root string, creds credentials) string {
 <!-- /ds:block hash=5751e7 -->
 
 <!-- ds:block id=openwithdsn-n7y5ygk9 -->
-**openWithDSN** · [`examples/adapters-sftp/main.go:106-112`](../../examples/adapters-sftp/main.go#L106-L112)
+**openWithDSN** · [`examples/adapters-sftp/main.go:111-117`](../../examples/adapters-sftp/main.go#L111-L117)
 
 ```go
 func openWithDSN(ctx context.Context, addr, root string, creds credentials) (*filesystem.Disk, error) {
@@ -87,7 +87,7 @@ ssh-keygen -lf known_hosts        # compare the fingerprint out of band
 For a non-standard port, the line's host is written `[host]:port`, which `ssh-keyscan -p` produces. The program writes the same line with `knownhosts.Line`:
 
 <!-- ds:block id=writeknownhosts-jg44gy3b -->
-**writeKnownHosts** · [`examples/adapters-sftp/main.go:216-219`](../../examples/adapters-sftp/main.go#L216-L219)
+**writeKnownHosts** · [`examples/adapters-sftp/main.go:221-224`](../../examples/adapters-sftp/main.go#L221-L224)
 
 ```go
 func writeKnownHosts(c credentials, addr string) error {
@@ -104,7 +104,7 @@ A server whose host key changed (or an attacker in the middle) fails the handsha
 Use `New` when you manage the SSH connection yourself: a jump host, an SSH agent, keep-alives, an encrypted key. Give it a connected `*sftp.Client`, the absolute root, and the SSH connection as `Closer` so `disk.Close()` closes both. To have the disk reconnect after a dropped connection, give it `Dial` as well: a function that opens a new connection the same way (see [connections](#8-connections-and-performance)).
 
 <!-- ds:block id=openwithconfig-k4zbz2j8 -->
-**openWithConfig** · [`examples/adapters-sftp/main.go:157-186`](../../examples/adapters-sftp/main.go#L157-L186)
+**openWithConfig** · [`examples/adapters-sftp/main.go:162-191`](../../examples/adapters-sftp/main.go#L162-L191)
 
 ```go
 func openWithConfig(ctx context.Context, out io.Writer, addr, root string, creds credentials) error {
@@ -168,7 +168,7 @@ SFTP cannot report whether the server's filesystem folds letter case, so `New` f
 The disk has real directories (`Capabilities().Dirs`): `disk.MakeDir(ctx, dir)` creates one with its parents (a file at `dir` is `exists`, a file on its path `invalid_argument`), and `disk.DirExists(ctx, dir)` asks the server, so an empty directory counts. As with local disk, deleting the last file under a directory removes it again, and `DeletePrefix` removes it with everything below. See [keys](../concepts/keys.md).
 
 <!-- ds:block id=dropandpickup-hrcthtrj -->
-**dropAndPickUp** · [`examples/adapters-sftp/main.go:118-140`](../../examples/adapters-sftp/main.go#L118-L140)
+**dropAndPickUp** · [`examples/adapters-sftp/main.go:123-145`](../../examples/adapters-sftp/main.go#L123-L145)
 
 ```go
 func dropAndPickUp(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -215,7 +215,7 @@ The capabilities line comes from the case probe `New` runs: it writes an empty s
 - **Metadata and headers** cannot be stored, so asking for them is `CodeUnsupported`:
 
 <!-- ds:block id=refusedoptions-kha3m599 -->
-**refusedOptions** · [`examples/adapters-sftp/main.go:145-151`](../../examples/adapters-sftp/main.go#L145-L151)
+**refusedOptions** · [`examples/adapters-sftp/main.go:150-156`](../../examples/adapters-sftp/main.go#L150-L156)
 
 ```go
 func refusedOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {

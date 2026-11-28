@@ -104,7 +104,7 @@ Tickets and Uppy work the same way as in [integrations-nethttp](../../integratio
 `newRouter` is the whole gin integration. `gin.WrapH` adapts each handler; the handlers route on the path below their mount point, so each catch-all route strips its prefix with `http.StripPrefix`. `Any` registers every method, which tus (`PATCH`, `HEAD`, `DELETE`, `OPTIONS`) and the signed-link handler (`GET`, `HEAD`, `PUT`) need.
 
 <!-- ds:block id=newrouter-h32462p2 -->
-**newRouter** · [`examples/frameworks/gin/main.go:75-86`](main.go#L75-L86)
+**newRouter** · [`examples/frameworks/gin/main.go:81-92`](main.go#L81-L92)
 
 ```go
 func newRouter(h app.Handlers) *gin.Engine {
@@ -125,7 +125,7 @@ func newRouter(h app.Handlers) *gin.Engine {
 `fileInfo` is a handler of the application's own, mounted at `GET /info/*` next to the library's routes: it calls `Disk.Stat` directly for a signed-in user, with the request's context, and answers errors with the status of their code and `fshttp.ClientMessage` (via `app.ProblemOf`), never `err.Error()`. gin hands the catch-all over already unescaped, with a leading slash the Disk drops; the Disk refuses `..` itself.
 
 <!-- ds:block id=fileinfo-zpspbcnp -->
-**fileInfo** · [`examples/frameworks/gin/main.go:97-110`](main.go#L97-L110)
+**fileInfo** · [`examples/frameworks/gin/main.go:103-116`](main.go#L103-L116)
 
 ```go
 func fileInfo(disk *filesystem.Disk) gin.HandlerFunc {

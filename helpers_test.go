@@ -46,7 +46,7 @@ func (f fullDriver) Presign(_ context.Context, key string, o filesystem.PresignO
 func (f fullDriver) PublicURL(_ context.Context, key string) (string, error) {
 	return "https://bucket.test/" + key, nil
 }
-func (f fullDriver) PresignPart(_ context.Context, key, id string, n int, exp time.Duration) (filesystem.SignedRequest, error) {
+func (f fullDriver) PresignPart(_ context.Context, key, _ string, _ int, exp time.Duration) (filesystem.SignedRequest, error) {
 	return filesystem.SignedRequest{Method: filesystem.MethodPut, URL: "https://backend.test/" + key + "?part", ExpiresAt: fixedNow.Add(exp)}, nil
 }
 func (f fullDriver) Native() *memory.Driver { return f.Driver }

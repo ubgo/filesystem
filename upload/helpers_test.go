@@ -53,7 +53,7 @@ func (presigning) Presign(_ context.Context, key string, o filesystem.PresignOpt
 	}
 	return filesystem.SignedRequest{Method: o.Method, URL: "https://bucket.test/" + key + "?sig", Header: h, ExpiresAt: time.Unix(0, 0).Add(o.Expires)}, nil
 }
-func (presigning) PresignPart(_ context.Context, key, id string, n int, _ time.Duration) (filesystem.SignedRequest, error) {
+func (presigning) PresignPart(_ context.Context, key, _ string, _ int, _ time.Duration) (filesystem.SignedRequest, error) {
 	return filesystem.SignedRequest{Method: filesystem.MethodPut, URL: "https://bucket.test/" + key + "?part"}, nil
 }
 func (presigning) PublicURL(_ context.Context, key string) (string, error) {

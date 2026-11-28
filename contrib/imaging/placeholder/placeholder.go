@@ -126,9 +126,6 @@ func resolve(r Request) (resolved, error) {
 	return out, nil
 }
 
-// maxInitials is how many letters Initials returns.
-const maxInitials = 2
-
 // Initials returns up to two upper-case initials of name: the first letter
 // or digit of its first word and of its last word ("Ada Lovelace" → "AL",
 // "Ада" → "А", "  jean-luc picard " → "JP"). Words are split on spaces and

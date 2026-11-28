@@ -21,7 +21,7 @@ import (
 const fakePath = "/test-bucket/"
 
 // withOpts is fss3.WithRequestOptions for a key the test knows is valid.
-func withOpts(t *testing.T, ctx context.Context, d *filesystem.Disk, key string, o fss3.RequestOptions) context.Context {
+func withOpts(ctx context.Context, t *testing.T, d *filesystem.Disk, key string, o fss3.RequestOptions) context.Context {
 	t.Helper()
 	ctx, err := fss3.WithRequestOptions(ctx, d, key, o)
 	if err != nil {
@@ -57,7 +57,7 @@ func TestTags(t *testing.T) {
 	_, err := d.Tags(ctx, "missing.txt")
 	wantCode(t, err, filesystem.CodeNotFound)
 
-	tagged := withOpts(t, ctx, d, "b.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "ops"}})
+	tagged := withOpts(ctx, t, d, "b.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "ops"}})
 	if _, err := d.WriteBytes(tagged, "b.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestTags(t *testing.T) {
 	if got, _ := d.Tags(ctx, "c.txt"); got["owner"] != "ops" {
 		t.Errorf("copy kept tags = %v", got)
 	}
-	if _, err := d.Copy(withOpts(t, ctx, d, "d.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "dev"}}), "b.txt", "d.txt"); err != nil {
+	if _, err := d.Copy(withOpts(ctx, t, d, "d.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "dev"}}), "b.txt", "d.txt"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := d.Tags(ctx, "d.txt"); !maps.Equal(got, map[string]string{"owner": "dev"}) {
@@ -78,7 +78,7 @@ func TestTags(t *testing.T) {
 	}
 
 	plain, _ := newDisk(t, fss3.Config{})
-	_, err = plain.WriteBytes(withOpts(t, ctx, plain, "e.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "ops"}}), "e.txt", []byte("x"), filesystem.WriteOptions{})
+	_, err = plain.WriteBytes(withOpts(ctx, t, plain, "e.txt", fss3.RequestOptions{Tags: map[string]string{"owner": "ops"}}), "e.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeUnsupported)
 	_, err = plain.Tags(ctx, "e.txt")
 	wantCode(t, err, filesystem.CodeUnsupported)
@@ -165,7 +165,7 @@ func TestObjectLock(t *testing.T) {
 	wantCode(t, ld.SetHold(ctx, "worm.txt", filesystem.Hold{}), filesystem.CodePermission)
 	wantCode(t, ld.Delete(ctx, "worm.txt"), filesystem.CodePermission)
 
-	if _, err := d.WriteBytes(withOpts(t, ctx, d, "case.txt", fss3.RequestOptions{LegalHold: true}), "case.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
+	if _, err := d.WriteBytes(withOpts(ctx, t, d, "case.txt", fss3.RequestOptions{LegalHold: true}), "case.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if h, _ := d.Hold(ctx, "case.txt"); !h.Legal {
@@ -173,7 +173,7 @@ func TestObjectLock(t *testing.T) {
 	}
 
 	plain, _ := newDisk(t, fss3.Config{})
-	_, err = plain.WriteBytes(withOpts(t, ctx, plain, "x.txt", fss3.RequestOptions{LegalHold: true}), "x.txt", []byte("x"), filesystem.WriteOptions{})
+	_, err = plain.WriteBytes(withOpts(ctx, t, plain, "x.txt", fss3.RequestOptions{LegalHold: true}), "x.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeUnsupported)
 	_, err = fss3.New(fss3.Config{Client: client, Bucket: bucket, ObjectLockDays: 1})
 	wantCode(t, err, filesystem.CodeInvalidArgument)
@@ -201,7 +201,7 @@ func TestStorageClass(t *testing.T) {
 	if e, _ := d.Stat(ctx, "a.txt"); e.StorageClass != "STANDARD_IA" {
 		t.Errorf("Stat class = %q", e.StorageClass)
 	}
-	if _, err := d.WriteBytes(withOpts(t, ctx, d, "b.txt", fss3.RequestOptions{StorageClass: types.StorageClassGlacierIr}), "b.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
+	if _, err := d.WriteBytes(withOpts(ctx, t, d, "b.txt", fss3.RequestOptions{StorageClass: types.StorageClassGlacierIr}), "b.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if e, _ := d.Stat(ctx, "b.txt"); e.StorageClass != "GLACIER_IR" {
@@ -269,7 +269,7 @@ func TestArchiveRestore(t *testing.T) {
 	if _, err := d.WriteBytes(ctx, "cold2.txt", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Restore(withOpts(t, ctx, d, "cold2.txt", fss3.RequestOptions{RestoreTier: types.TierExpedited}), "cold2.txt", filesystem.RestoreOptions{Days: 1}); err != nil {
+	if err := d.Restore(withOpts(ctx, t, d, "cold2.txt", fss3.RequestOptions{RestoreTier: types.TierExpedited}), "cold2.txt", filesystem.RestoreOptions{Days: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if p.tier(fakePath+"cold2.txt") != "Expedited" {
@@ -394,7 +394,7 @@ func TestHeldObjectIsNotOverwritten(t *testing.T) {
 func TestRequestOptionsBoundToKey(t *testing.T) {
 	ctx := t.Context()
 	d, _ := lockedDisk(t, fss3.Config{Tagging: true})
-	hold := withOpts(t, ctx, d, "contract.pdf", fss3.RequestOptions{LegalHold: true, Tags: map[string]string{"case": "1"}})
+	hold := withOpts(ctx, t, d, "contract.pdf", fss3.RequestOptions{LegalHold: true, Tags: map[string]string{"case": "1"}})
 	if _, err := d.WriteBytes(hold, ".staging/tmp1", []byte("x"), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func TestRequestOptionsBoundToKey(t *testing.T) {
 	}
 	// The caller names the key as the scoped disk knows it; the helper
 	// resolves the prefix.
-	scoped := withOpts(t, ctx, tenant, "contract.pdf", fss3.RequestOptions{LegalHold: true})
+	scoped := withOpts(ctx, t, tenant, "contract.pdf", fss3.RequestOptions{LegalHold: true})
 	_, err = fss3.WithRequestOptions(ctx, tenant, "../escape", fss3.RequestOptions{LegalHold: true})
 	wantCode(t, err, filesystem.CodeInvalidKey)
 	// The same name unscoped, and another name in the scope, written with
@@ -462,7 +462,7 @@ func TestMaxRetention(t *testing.T) {
 	if h, _ := d.Hold(ctx, "a.txt"); h.Legal || !h.RetainUntil.IsZero() {
 		t.Errorf("a refused SetHold changed the hold: %+v", h)
 	}
-	_, err := d.WriteBytes(withOpts(t, ctx, d, "b.txt", fss3.RequestOptions{RetainUntil: far}), "b.txt", []byte("x"), filesystem.WriteOptions{})
+	_, err := d.WriteBytes(withOpts(ctx, t, d, "b.txt", fss3.RequestOptions{RetainUntil: far}), "b.txt", []byte("x"), filesystem.WriteOptions{})
 	wantCode(t, err, filesystem.CodeInvalidArgument)
 	if err := d.SetHold(ctx, "a.txt", filesystem.Hold{RetainUntil: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatalf("retention within the cap: %v", err)

@@ -321,7 +321,7 @@ func TestRelocateKeepsOldDestination(t *testing.T) {
 	isSwap := func(p string) bool { return strings.Contains(p, strings.ToLower(dropbox.SwapPrefix)) }
 	cases := []struct {
 		name     string
-		op       func(*dropbox.Driver, context.Context) error
+		op       func(context.Context, *dropbox.Driver) error
 		endpoint string
 		fail     func(from, to string) bool
 	}{
@@ -340,7 +340,7 @@ func TestRelocateKeepsOldDestination(t *testing.T) {
 			seed(t, drv, "src", "new")
 			seed(t, drv, "dst", "old")
 			f.on(c.endpoint, f.failRelocationsWhen(c.endpoint, c.fail))
-			if err := c.op(drv, ctx); filesystem.CodeOf(err) != filesystem.CodeQuotaExceeded {
+			if err := c.op(ctx, drv); filesystem.CodeOf(err) != filesystem.CodeQuotaExceeded {
 				t.Fatalf("err = %v, want CodeQuotaExceeded", err)
 			}
 			if got := content(t, drv, "dst"); got != "old" {
@@ -388,12 +388,12 @@ func firstOnly(match func(from, to string) bool) func(from, to string) bool {
 	}
 }
 
-func copyOp(d *dropbox.Driver, ctx context.Context) error {
+func copyOp(ctx context.Context, d *dropbox.Driver) error {
 	_, err := d.Copy(ctx, "src", "dst")
 	return err
 }
 
-func moveOp(d *dropbox.Driver, ctx context.Context) error {
+func moveOp(ctx context.Context, d *dropbox.Driver) error {
 	_, err := d.Move(ctx, "src", "dst")
 	return err
 }
@@ -458,8 +458,8 @@ func TestRelocateDestinationPaths(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(f.meta(file))
 		})
-		for name, op := range map[string]func(*dropbox.Driver, context.Context) error{"copy": copyOp, "move": moveOp} {
-			if err := op(drv, ctx); filesystem.CodeOf(err) != filesystem.CodePermission {
+		for name, op := range map[string]func(context.Context, *dropbox.Driver) error{"copy": copyOp, "move": moveOp} {
+			if err := op(ctx, drv); filesystem.CodeOf(err) != filesystem.CodePermission {
 				t.Fatalf("%s with a failing stat of dst: %v, want CodePermission", name, err)
 			}
 		}

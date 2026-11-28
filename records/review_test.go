@@ -233,8 +233,7 @@ func TestViewOnceIgnoresClock(t *testing.T) {
 // purgeOther purges a file once a detach it hears of commits, so the
 // retention sweep meets a file that is gone by the time it gets to it.
 type purgeOther struct {
-	store *records.Store
-	id    string
+	id string
 }
 
 func (*purgeOther) Name() string { return "purge_other" }

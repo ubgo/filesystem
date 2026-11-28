@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/pdf
 Needs `pdfinfo` and `pdftoppm` on `PATH` (or configured paths), and `pdftotext` for text. The guide, with output from a run: [PDF](../../docs/plugins/pdf.md). The policy of [`examples/media/pdf`](../../examples/media/pdf/main.go):
 
 <!-- ds:block id=policy-c9vcfm4h -->
-**policy** · [`examples/media/pdf/main.go:44-49`](../../examples/media/pdf/main.go#L44-L49)
+**policy** · [`examples/media/pdf/main.go:45-50`](../../examples/media/pdf/main.go#L45-L50)
 
 ```go
 var policy = upload.Policy{

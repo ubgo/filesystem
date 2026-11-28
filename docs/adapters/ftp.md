@@ -33,7 +33,7 @@ The DSN form is `ftp://<user>@<host>[:<port>]/<absolute root>?password_env=<VAR>
 Plus the Mux's own `prefix`, `public_url`, `visibility` and `readonly` (see [configuration](../concepts/configuration.md)). The path is the root directory on the server, absolute, created if missing. Register the opener under both schemes:
 
 <!-- ds:block id=opendisk-k9z3v2xh -->
-**openDisk** · [`examples/adapters-ftp/main.go:104-113`](../../examples/adapters-ftp/main.go#L104-L113)
+**openDisk** · [`examples/adapters-ftp/main.go:109-118`](../../examples/adapters-ftp/main.go#L109-L118)
 
 ```go
 func openDisk(ctx context.Context, addr string) (*filesystem.Disk, error) {
@@ -73,7 +73,7 @@ From code, `ftp.New(ctx, ftp.Config{...})` takes the same settings plus `TLS` (a
 A write `STOR`s the body under a temporary name and renames it into place, so the partner never picks up half a file. `Move` is one `RNFR`/`RNTO` rename. FTP has no copy command, so `Copy` is done by the Disk: it reads the object and writes it back, which costs the object's size twice in bandwidth.
 
 <!-- ds:block id=uploadandarchive-qepk3c5b -->
-**uploadAndArchive** · [`examples/adapters-ftp/main.go:148-163`](../../examples/adapters-ftp/main.go#L148-L163)
+**uploadAndArchive** · [`examples/adapters-ftp/main.go:153-168`](../../examples/adapters-ftp/main.go#L153-L168)
 
 ```go
 func uploadAndArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -100,7 +100,7 @@ func uploadAndArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk)
 FTP runs one command at a time per control connection, so the driver keeps a pool. Calls take a connection, and wait for one no longer than their context allows. Here six uploads run at once over the three connections the DSN asked for:
 
 <!-- ds:block id=concurrentuploads-v6mkjfcz -->
-**concurrentUploads** · [`examples/adapters-ftp/main.go:168-182`](../../examples/adapters-ftp/main.go#L168-L182)
+**concurrentUploads** · [`examples/adapters-ftp/main.go:173-187`](../../examples/adapters-ftp/main.go#L173-L187)
 
 ```go
 func concurrentUploads(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -126,7 +126,7 @@ func concurrentUploads(ctx context.Context, out io.Writer, disk *filesystem.Disk
 The disk declares `Dirs`: `MakeDir` creates directories with `MKD`, level by level, and `DirExists` asks the server. FTP behaves like local disk here and unlike WebDAV: deleting the last file in a directory removes the directory, and its empty parents, up to the root.
 
 <!-- ds:block id=directories-7d7jwn8h -->
-**directories** · [`examples/adapters-ftp/main.go:204-224`](../../examples/adapters-ftp/main.go#L204-L224)
+**directories** · [`examples/adapters-ftp/main.go:209-229`](../../examples/adapters-ftp/main.go#L209-L229)
 
 ```go
 func directories(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -160,7 +160,7 @@ The program prints `made returns/2026: exists=true; after deleting its only file
 The disk declares `[move,delete-prefix,sweep-abandoned,find-abandoned,dirs]`, plus `case-insensitive` when the probe finds the server's filesystem folds case. Never `Copy` on the server (the Disk streams), `SetVisibility` (`SITE CHMOD` is not standard), `Metadata`, `ContentType` (guessed from the extension), `Headers`, `ConditionalWrite` (no FTP command creates a file only if absent) or URLs. Asking for one is refused before a request:
 
 <!-- ds:block id=refusedwrites-7qbzqw3p -->
-**refusedWrites** · [`examples/adapters-ftp/main.go:230-239`](../../examples/adapters-ftp/main.go#L230-L239)
+**refusedWrites** · [`examples/adapters-ftp/main.go:235-244`](../../examples/adapters-ftp/main.go#L235-L244)
 
 ```go
 func refusedWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -183,7 +183,7 @@ It prints `conditional write: unsupported`, `metadata: unsupported` and `reserve
 A process that dies, or a connection that breaks, between the `STOR` and the rename leaves a file in `.filesystem/tmp`. `FindAbandoned` lists such files older than a cutoff; `SweepAbandoned` removes the same set. Only files named the way `Write` names them are touched. The example plants one, a day old:
 
 <!-- ds:block id=sweepstaged-9ux5wq6y -->
-**sweepStaged** · [`examples/adapters-ftp/main.go:246-269`](../../examples/adapters-ftp/main.go#L246-L269)
+**sweepStaged** · [`examples/adapters-ftp/main.go:251-274`](../../examples/adapters-ftp/main.go#L251-L274)
 
 ```go
 func sweepStaged(ctx context.Context, out io.Writer, disk *filesystem.Disk, rootDir string) error {
@@ -220,7 +220,7 @@ Run the sweep from a [maintenance job](../concepts/maintenance-jobs.md) with a c
 The opener refuses a bad DSN before it dials:
 
 <!-- ds:block id=refuseddsns-j46sn7gr -->
-**refusedDSNs** · [`examples/adapters-ftp/main.go:274-286`](../../examples/adapters-ftp/main.go#L274-L286)
+**refusedDSNs** · [`examples/adapters-ftp/main.go:279-291`](../../examples/adapters-ftp/main.go#L279-L291)
 
 ```go
 func refusedDSNs(ctx context.Context, out io.Writer, addr string) {

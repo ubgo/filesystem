@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/gqlgen
 The guide, with output from a run: [GraphQL uploads](../../docs/integrations/graphql.md). The example is [`examples/gqlgen`](../../examples/gqlgen). Its server:
 
 <!-- ds:block id=newgraphql-du36vw6u -->
-**newGraphQL** · [`examples/gqlgen/main.go:110-116`](../../examples/gqlgen/main.go#L110-L116)
+**newGraphQL** · [`examples/gqlgen/main.go:119-125`](../../examples/gqlgen/main.go#L119-L125)
 
 ```go
 func newGraphQL(r *graph.Resolver) http.Handler {

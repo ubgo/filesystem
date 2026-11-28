@@ -266,7 +266,7 @@ func TestAttachHLS_RepeatInARolledBackTx(t *testing.T) {
 // moves between the encode and the attach) deletes what it wrote.
 func TestAttachHLS_LocationDisk(t *testing.T) {
 	calls := 0
-	onCDN := func(f records.File, name string) (string, string, error) {
+	onCDN := func(f records.File, _ string) (string, string, error) {
 		calls++
 		return "cdn", "hls/" + f.ID + "-", nil
 	}
@@ -289,7 +289,7 @@ func TestAttachHLS_LocationDisk(t *testing.T) {
 		t.Fatalf("the purge left %v on cdn", got)
 	}
 
-	moving := func(f records.File, name string) (string, string, error) {
+	moving := func(_ records.File, _ string) (string, string, error) {
 		calls++
 		return "cdn", "hls/" + strconv.Itoa(calls) + "/", nil
 	}

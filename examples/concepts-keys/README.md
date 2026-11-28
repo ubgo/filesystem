@@ -85,7 +85,7 @@ var rawKeys = []string{
 `CleanKey` over each input: separators and dots are normalised, everything ambiguous is refused with `CodeInvalidKey`.
 
 <!-- ds:block id=cleankeys-je994xw5 -->
-**cleanKeys** · [`examples/concepts-keys/main.go:81-94`](main.go#L81-L94)
+**cleanKeys** · [`examples/concepts-keys/main.go:86-99`](main.go#L86-L99)
 
 ```go
 func cleanKeys(out io.Writer) {
@@ -108,7 +108,7 @@ func cleanKeys(out io.Writer) {
 `CleanDir` for directory arguments, where the root is a valid answer.
 
 <!-- ds:block id=cleandirs-vhta3vw7 -->
-**cleanDirs** · [`examples/concepts-keys/main.go:99-104`](main.go#L99-L104)
+**cleanDirs** · [`examples/concepts-keys/main.go:104-109`](main.go#L104-L109)
 
 ```go
 func cleanDirs(out io.Writer) {
@@ -123,7 +123,7 @@ func cleanDirs(out io.Writer) {
 A `Disk` cleans before its driver: the same object behind a messy key, and a traversal attempt refused with a descriptive error.
 
 <!-- ds:block id=diskcleansfirst-khzhwncd -->
-**diskCleansFirst** · [`examples/concepts-keys/main.go:110-126`](main.go#L110-L126)
+**diskCleansFirst** · [`examples/concepts-keys/main.go:115-131`](main.go#L115-L131)
 
 ```go
 func diskCleansFirst(ctx context.Context, out io.Writer) error {
@@ -149,7 +149,7 @@ func diskCleansFirst(ctx context.Context, out io.Writer) error {
 The local driver's own rules, compared with the memory driver.
 
 <!-- ds:block id=locallimits-mf4jxpp8 -->
-**localLimits** · [`examples/concepts-keys/main.go:132-161`](main.go#L132-L161)
+**localLimits** · [`examples/concepts-keys/main.go:137-166`](main.go#L137-L166)
 
 ```go
 func localLimits(ctx context.Context, out io.Writer, dir string) error {
@@ -188,7 +188,7 @@ func localLimits(ctx context.Context, out io.Writer, dir string) error {
 Escaping a key with non-ASCII characters, a space and `#` for a URL.
 
 <!-- ds:block id=escapeforurl-aj8r565w -->
-**escapeForURL** · [`examples/concepts-keys/main.go:166-168`](main.go#L166-L168)
+**escapeForURL** · [`examples/concepts-keys/main.go:171-173`](main.go#L171-L173)
 
 ```go
 func escapeForURL(out io.Writer) {
@@ -200,7 +200,7 @@ func escapeForURL(out io.Writer) {
 Real directories on a disk that has them.
 
 <!-- ds:block id=directories-kvdjdjfk -->
-**directories** · [`examples/concepts-keys/main.go:174-207`](main.go#L174-L207)
+**directories** · [`examples/concepts-keys/main.go:179-212`](main.go#L179-L212)
 
 ```go
 func directories(ctx context.Context, out io.Writer, dir string) error {
@@ -243,7 +243,7 @@ func directories(ctx context.Context, out io.Writer, dir string) error {
 Names Windows reserves, refused by default on every system.
 
 <!-- ds:block id=reservednames-zu8ydtag -->
-**reservedNames** · [`examples/concepts-keys/main.go:213-241`](main.go#L213-L241)
+**reservedNames** · [`examples/concepts-keys/main.go:218-246`](main.go#L218-L246)
 
 ```go
 func reservedNames(ctx context.Context, out io.Writer, dir string) error {
@@ -281,7 +281,7 @@ func reservedNames(ctx context.Context, out io.Writer, dir string) error {
 Two Unicode spellings of one name, folded by a key normaliser.
 
 <!-- ds:block id=unicodespellings-bxzjhnys -->
-**unicodeSpellings** · [`examples/concepts-keys/main.go:255-276`](main.go#L255-L276)
+**unicodeSpellings** · [`examples/concepts-keys/main.go:260-281`](main.go#L260-L281)
 
 ```go
 func unicodeSpellings(ctx context.Context, out io.Writer) error {
@@ -312,7 +312,7 @@ func unicodeSpellings(ctx context.Context, out io.Writer) error {
 Escaping characters a backend cannot store.
 
 <!-- ds:block id=escapeunstorable-b2js8eq2 -->
-**escapeUnstorable** · [`examples/concepts-keys/main.go:283-295`](main.go#L283-L295)
+**escapeUnstorable** · [`examples/concepts-keys/main.go:288-300`](main.go#L288-L300)
 
 ```go
 func escapeUnstorable(out io.Writer) error {

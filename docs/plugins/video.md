@@ -18,7 +18,7 @@ A video is untrusted input to a large C program, so every call is bounded: at mo
 `Tool.Sanitize()` is a `Policy.Process` that remuxes MP4, QuickTime, WebM and Matroska files without re-encoding: container and stream tags (location, device, title), chapters and every stream but video and audio are dropped, so it is fast and lossless. `Tool.Inspect(limits)` is a `Policy.Inspect` that probes the stored file and refuses what ffprobe cannot read as a video or what is over the limits; other content types pass both untouched:
 
 <!-- ds:block id=policy-6uud9sgf -->
-**policy** · [`examples/media/video/main.go:47-53`](../../examples/media/video/main.go#L47-L53)
+**policy** · [`examples/media/video/main.go:48-54`](../../examples/media/video/main.go#L48-L54)
 
 ```go
 var policy = upload.Policy{
@@ -36,7 +36,7 @@ var policy = upload.Policy{
 `video.NewPlugin(tool, opts...)` describes every video file when it is recorded and when its content is replaced. It writes `duration_ms`, `width`, `height` (the same keys the [dimensions](dimensions.md) plugin uses for images, so one layout reads both), `video_codec` and `audio_codec` into the file's metadata. `WithPoster(at)` also stores the frame at `at` (the first frame of a shorter video) as a JPEG next to the video and records its key as `poster_key`. The poster follows the file: written before the row and deleted again if the transaction rolls back, deleted after a purge commits, and replaced with the content:
 
 <!-- ds:block id=newstore-q787sz3p -->
-**newStore** · [`examples/media/video/main.go:87-110`](../../examples/media/video/main.go#L87-L110)
+**newStore** · [`examples/media/video/main.go:94-117`](../../examples/media/video/main.go#L94-L117)
 
 ```go
 func newStore(ctx context.Context) (*records.Store, *filesystem.Disk, error) {

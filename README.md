@@ -367,7 +367,7 @@ A driver you write is checked with `filesystemtest.Run(t, newDisk)`. This is the
 
 | Command | What it does |
 |---|---|
-| `task check` | gofmt, vet (host plus Linux, Windows and FreeBSD), every module's tests, the Markdown wrap check |
+| `task check` | gofmt, vet (host plus Linux, Windows and the BSDs), golangci-lint in every module, every module's tests, the Markdown wrap check |
 | `task test:rustfs` | The S3 conformance suite against RustFS |
 | `task test:s3` | The S3 conformance suite against SeaweedFS (`prune_prefixes=true`) |
 | `task test:azure` | The Azure driver's tests against Azurite |

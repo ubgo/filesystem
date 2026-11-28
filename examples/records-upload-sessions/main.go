@@ -233,12 +233,18 @@ func keyOf(body string) string {
 }
 
 func main() {
+	if err := runMain(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
 	dir, err := os.MkdirTemp("", "records-upload-sessions")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := run(context.Background(), os.Stdout, dir); err != nil {
-		log.Fatal(err)
-	}
+	return run(context.Background(), os.Stdout, dir)
 }

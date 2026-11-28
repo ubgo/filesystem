@@ -137,7 +137,7 @@ func TestIfMatchRacePerRoute(t *testing.T) {
 		{"visibility", http.MethodPut, "/visibility", `{"visibility":"public"}`, false, func(f records.File) bool { return f.Visibility == filesystem.VisibilityPrivate }},
 		{"trash", http.MethodDelete, "", "", false, func(f records.File) bool { return f.DeletedAt == nil }},
 		{"restore", http.MethodPost, "/restore", "", true, func(f records.File) bool { return f.DeletedAt != nil }},
-		{"purge", http.MethodPost, "/purge", "", false, func(f records.File) bool { return true }},
+		{"purge", http.MethodPost, "/purge", "", false, func(_ records.File) bool { return true }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := t.Context()

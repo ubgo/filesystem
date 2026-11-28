@@ -29,7 +29,7 @@ go get github.com/ubgo/filesystem github.com/ubgo/filesystem/adapters/sqlblob
 The driver uses whatever pool it is given. On SQLite, open the file in WAL mode with a busy timeout: readers then stop waiting for the writer, and a second writer waits for the lock instead of failing at once with `database is locked`. With `modernc.org/sqlite` both are `_pragma` parameters of the DSN (`file:app.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)`); the program reads the journal mode back to show they applied.
 
 <!-- ds:block id=opendb-by52a2x6 -->
-**openDB** · [`examples/adapters-sqlblob/main.go:61-73`](../../examples/adapters-sqlblob/main.go#L61-L73)
+**openDB** · [`examples/adapters-sqlblob/main.go:66-78`](../../examples/adapters-sqlblob/main.go#L66-L78)
 
 ```go
 func openDB(ctx context.Context, out io.Writer, dir string) (*sql.DB, error) {
@@ -55,7 +55,7 @@ On Postgres and MySQL open the pool as usual; nothing in the driver changes but 
 Give the driver the pool, the pool's sqlb dialect, a table name and the size cap, create the table once with `Migrate`, and wrap the driver in a Disk. `New` runs no SQL; `Migrate` runs `CREATE TABLE IF NOT EXISTS`, so it is safe on every start (the program opens a second disk over the same table in Step 9 and runs it again).
 
 <!-- ds:block id=opendisk-zrrtfejx -->
-**openDisk** · [`examples/adapters-sqlblob/main.go:79-93`](../../examples/adapters-sqlblob/main.go#L79-L93)
+**openDisk** · [`examples/adapters-sqlblob/main.go:84-98`](../../examples/adapters-sqlblob/main.go#L84-L98)
 
 ```go
 func openDisk(ctx context.Context, db *sql.DB, opts ...filesystem.Option) (*filesystem.Disk, error) {
@@ -95,7 +95,7 @@ The column names are fixed: the driver relies on every column's type and on the 
 An application that applies its own migrations (goose, atlas, a SQL file in the repository) runs the statement `Schema()` returns instead of calling `Migrate`. Building a driver to read it is free, since `New` touches nothing.
 
 <!-- ds:block id=printschema-e57cnyep -->
-**printSchema** · [`examples/adapters-sqlblob/main.go:100-113`](../../examples/adapters-sqlblob/main.go#L100-L113)
+**printSchema** · [`examples/adapters-sqlblob/main.go:105-118`](../../examples/adapters-sqlblob/main.go#L105-L118)
 
 ```go
 func printSchema(out io.Writer, db *sql.DB) error {
@@ -133,7 +133,7 @@ The primary key is the only index. A key is at most 1024 bytes (`filesystem.MaxK
 A write reads the body in full, at most `MaxObjectSize` bytes (`DefaultMaxObjectSize`, 16 MiB, when zero), and stores it in one statement: each engine's own upsert. Readers see the old object or the new one. The Disk sniffs the content type from the bytes (`image/png` below), and metadata and the three stored headers live in the same row. A ranged read selects `substr(data, offset+1, length)`, so only the range leaves the database; a range past the end reads nothing.
 
 <!-- ds:block id=storeavatar-fcvty6sj -->
-**storeAvatar** · [`examples/adapters-sqlblob/main.go:118-140`](../../examples/adapters-sqlblob/main.go#L118-L140)
+**storeAvatar** · [`examples/adapters-sqlblob/main.go:123-145`](../../examples/adapters-sqlblob/main.go#L123-L145)
 
 ```go
 func storeAvatar(ctx context.Context, out io.Writer, disk *filesystem.Disk) (filesystem.Entry, error) {
@@ -169,7 +169,7 @@ The ETag is the SHA-256 of the bytes, so it is also `Entry.SHA256`, and a client
 `IfMatch` is a compare-and-swap, one `UPDATE ... WHERE key = ? AND sha256 = ?`: a stale ETag changes nothing and is `CodeConflict`, and so is an ETag for a key that does not exist. `IfNotExists` is a plain `INSERT`, and a key that is taken is `CodeExists` (the driver asks again after a failed insert rather than parsing each engine's duplicate-key error, so it imports no SQL driver). A body over the cap is `CodeTooLarge`, refused before any statement runs, and nothing is stored.
 
 <!-- ds:block id=conditionalwrites-7v2h6h4g -->
-**conditionalWrites** · [`examples/adapters-sqlblob/main.go:146-163`](../../examples/adapters-sqlblob/main.go#L146-L163)
+**conditionalWrites** · [`examples/adapters-sqlblob/main.go:151-168`](../../examples/adapters-sqlblob/main.go#L151-L168)
 
 ```go
 func conditionalWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk, e filesystem.Entry) error {
@@ -198,7 +198,7 @@ func conditionalWrites(ctx context.Context, out io.Writer, disk *filesystem.Disk
 `Copy` reads the source row and writes it under the new key in one transaction, with a new modification time. A recursive listing is paged by the database (`key > cursor ORDER BY key LIMIT n`), one indexed query per page, and comes back in byte order. A non-recursive listing reads the attributes (never the bytes) of every key under the directory and folds sub-directories, O(n) in the keys under it.
 
 <!-- ds:block id=copyandlist-3skkpass -->
-**copyAndList** · [`examples/adapters-sqlblob/main.go:168-179`](../../examples/adapters-sqlblob/main.go#L168-L179)
+**copyAndList** · [`examples/adapters-sqlblob/main.go:173-184`](../../examples/adapters-sqlblob/main.go#L173-L184)
 
 ```go
 func copyAndList(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -219,7 +219,7 @@ func copyAndList(ctx context.Context, out io.Writer, disk *filesystem.Disk) erro
 `filesystem.As[*sql.DB](disk)` returns the pool, for a question the driver does not answer, such as how many bytes a prefix holds. The range `[users/, users0)` is the one the driver itself uses for a directory (`0` is the byte after `/`), so it is served by the primary key's index and needs no `LIKE` escaping.
 
 <!-- ds:block id=usage-hgxnn7q9 -->
-**usage** · [`examples/adapters-sqlblob/main.go:186-204`](../../examples/adapters-sqlblob/main.go#L186-L204)
+**usage** · [`examples/adapters-sqlblob/main.go:191-209`](../../examples/adapters-sqlblob/main.go#L191-L209)
 
 ```go
 func usage(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -249,7 +249,7 @@ func usage(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
 `Move` deletes any row at the destination and renames the source row in one transaction, so no reader sees the object under both keys or under neither. Moving a key onto itself keeps the object.
 
 <!-- ds:block id=movetoarchive-4z3vjndu -->
-**moveToArchive** · [`examples/adapters-sqlblob/main.go:209-217`](../../examples/adapters-sqlblob/main.go#L209-L217)
+**moveToArchive** · [`examples/adapters-sqlblob/main.go:214-222`](../../examples/adapters-sqlblob/main.go#L214-L222)
 
 ```go
 func moveToArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -271,7 +271,7 @@ func moveToArchive(ctx context.Context, out io.Writer, disk *filesystem.Disk) er
 A table cannot sign a URL, so `SignedURL` on a plain sqlblob disk is `CodeUnsupported`, and the driver has no public URLs either. Give the disk a `URLSigner` (`signedurl.New`) and serve the links from the application with `fshttp.Signed`: the same pattern as local disk, described in [Serving files](../concepts/serving-files.md). The handler reads through the Disk, so a download with a `Range` header reads only that range from the table.
 
 <!-- ds:block id=signedlinks-cqmrte9w -->
-**signedLinks** · [`examples/adapters-sqlblob/main.go:223-248`](../../examples/adapters-sqlblob/main.go#L223-L248)
+**signedLinks** · [`examples/adapters-sqlblob/main.go:228-253`](../../examples/adapters-sqlblob/main.go#L228-L253)
 
 ```go
 func signedLinks(ctx context.Context, out io.Writer, db *sql.DB, plain *filesystem.Disk) error {

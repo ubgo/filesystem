@@ -66,7 +66,7 @@ token prints as: gcs.ScopedToken{AccessToken: [REDACTED], Bucket: "media", Prefi
 The driver built from a `*storage.Client` the application made, on a fine-grained bucket with a signing key, so `SetVisibility` and `Presign` are both declared.
 
 <!-- ds:block id=openwithconfig-pquvryxh -->
-**openWithConfig** · [`examples/adapters-gcs/main.go:127-138`](main.go#L127-L138)
+**openWithConfig** · [`examples/adapters-gcs/main.go:132-143`](main.go#L132-L143)
 
 ```go
 func openWithConfig(client *storage.Client, privateKey []byte) (*filesystem.Disk, error) {
@@ -87,7 +87,7 @@ func openWithConfig(client *storage.Client, privateKey []byte) (*filesystem.Disk
 The DSN form. Here it points at the fake with `endpoint` and `no_auth`; against real GCS it is `gs://media`.
 
 <!-- ds:block id=openwithdsn-tfh28zpd -->
-**openWithDSN** · [`examples/adapters-gcs/main.go:144-153`](main.go#L144-L153)
+**openWithDSN** · [`examples/adapters-gcs/main.go:149-158`](main.go#L149-L158)
 
 ```go
 func openWithDSN(ctx context.Context, fakeURL string) (*filesystem.Disk, error) {
@@ -106,7 +106,7 @@ func openWithDSN(ctx context.Context, fakeURL string) (*filesystem.Disk, error) 
 Public and private objects, visibility read back from the ACL, and a change of visibility.
 
 <!-- ds:block id=publicandprivate-jtfcpswk -->
-**publicAndPrivate** · [`examples/adapters-gcs/main.go:159-182`](main.go#L159-L182)
+**publicAndPrivate** · [`examples/adapters-gcs/main.go:164-187`](main.go#L164-L187)
 
 ```go
 func publicAndPrivate(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -139,7 +139,7 @@ func publicAndPrivate(ctx context.Context, out io.Writer, disk *filesystem.Disk)
 V4 signed links: a download forced to an attachment and an upload bound to one content type.
 
 <!-- ds:block id=signedlinks-9xy3dhdu -->
-**signedLinks** · [`examples/adapters-gcs/main.go:191-211`](main.go#L191-L211)
+**signedLinks** · [`examples/adapters-gcs/main.go:196-216`](main.go#L196-L216)
 
 ```go
 func signedLinks(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -169,7 +169,7 @@ func signedLinks(ctx context.Context, out io.Writer, disk *filesystem.Disk) erro
 A pre-compressed object read back exactly as stored, with its `Cache-Control` kept.
 
 <!-- ds:block id=gzipasstored-ywtqnjxk -->
-**gzipAsStored** · [`examples/adapters-gcs/main.go:217-243`](main.go#L217-L243)
+**gzipAsStored** · [`examples/adapters-gcs/main.go:222-248`](main.go#L222-L248)
 
 ```go
 func gzipAsStored(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -205,7 +205,7 @@ func gzipAsStored(ctx context.Context, out io.Writer, disk *filesystem.Disk) err
 What GCS does not offer through this driver, and the prefix delete that still works.
 
 <!-- ds:block id=nomultipart-mhyeku4p -->
-**noMultipart** · [`examples/adapters-gcs/main.go:249-261`](main.go#L249-L261)
+**noMultipart** · [`examples/adapters-gcs/main.go:254-266`](main.go#L254-L266)
 
 ```go
 func noMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -227,7 +227,7 @@ func noMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) erro
 The two layers of integrity checking: the Disk's SHA-256 check on the way in, and the CRC32C and MD5 GCS keeps with the object.
 
 <!-- ds:block id=checksums-yggargx8 -->
-**checksums** · [`examples/adapters-gcs/main.go:270-295`](main.go#L270-L295)
+**checksums** · [`examples/adapters-gcs/main.go:275-300`](main.go#L275-L300)
 
 ```go
 func checksums(ctx context.Context, out io.Writer, disk *filesystem.Disk, drv *gcs.Driver) error {

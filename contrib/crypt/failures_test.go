@@ -168,7 +168,7 @@ func TestImpossibleStoredSizes(t *testing.T) {
 	stored, _ := io.ReadAll(rc)
 	_ = rc.Close()
 	// The header intact, the body shorter than one tag.
-	if _, err := inner.Driver.Write(ctx, "k", bytes.NewReader(stored[:crypt.HeaderSize+3]), filesystem.WriteOptions{}); err != nil {
+	if _, err := inner.Write(ctx, "k", bytes.NewReader(stored[:crypt.HeaderSize+3]), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := drv.List(ctx, "", filesystem.ListOptions{}); !errors.Is(err, crypt.ErrTampered) {
@@ -291,7 +291,7 @@ func TestRotateFailures(t *testing.T) {
 		t.Errorf("failing read: %v", err)
 	}
 	inner.arm(nil)
-	if _, err := inner.Driver.Write(ctx, "plain", strings.NewReader(strings.Repeat("p", crypt.HeaderSize+40)), filesystem.WriteOptions{}); err != nil {
+	if _, err := inner.Write(ctx, "plain", strings.NewReader(strings.Repeat("p", crypt.HeaderSize+40)), filesystem.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := drv.Rotate(ctx, "plain"); !errors.Is(err, crypt.ErrTampered) {

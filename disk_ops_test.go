@@ -42,7 +42,7 @@ func (a *archive) SetHold(_ context.Context, key string, h filesystem.Hold) erro
 }
 
 func (a *archive) Versions(ctx context.Context, key string) ([]filesystem.Version, error) {
-	e, err := a.Driver.Stat(ctx, key)
+	e, err := a.Stat(ctx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -56,14 +56,14 @@ func (a *archive) Restore(_ context.Context, key string, o filesystem.RestoreOpt
 
 func (a *archive) ReadIf(ctx context.Context, key string, o filesystem.ReadOptions) (io.ReadCloser, filesystem.Entry, error) {
 	a.condRead++
-	e, err := a.Driver.Stat(ctx, key)
+	e, err := a.Stat(ctx, key)
 	if err != nil {
 		return nil, filesystem.Entry{}, err
 	}
 	if filesystem.NotModified(e, o) {
 		return nil, filesystem.Entry{}, filesystem.ErrNotModified
 	}
-	rc, err := a.Driver.Read(ctx, key, filesystem.ByteRange{})
+	rc, err := a.Read(ctx, key, filesystem.ByteRange{})
 	return rc, e, err
 }
 

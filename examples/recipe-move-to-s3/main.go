@@ -390,11 +390,17 @@ func start(ctx context.Context) error {
 }
 
 func main() {
-	// Ctrl+C or SIGTERM stops the fake S3 server cleanly.
-	ctx, stop := serve.Context()
-	defer stop()
-	if err := start(ctx); err != nil {
+	if err := runMain(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// runMain is main with its clean-up: it returns an error instead of
+// exiting, so every deferred clean-up runs before the process ends.
+func runMain() error {
+	// Ctrl+C or SIGTERM stops the fake S3 server cleanly.
+	ctx, stop := serve.Context()
+	defer stop()
+	return start(ctx)
 }

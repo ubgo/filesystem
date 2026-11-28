@@ -93,9 +93,14 @@ func wantTags(t *testing.T, got []string, err error, want string) {
 }
 
 func TestNormalize(t *testing.T) {
-	for in, want := range map[string]string{"Invoice": "invoice", "  Tax 2026 ": "tax 2026", "ÉTÉ": "été", strings.Repeat("A", tags.MaxTagChars): strings.Repeat("a", tags.MaxTagChars)} {
-		if got, err := tags.DefaultNormalize(in); err != nil || got != want {
-			t.Errorf("DefaultNormalize(%q) = %q, %v", in, got, err)
+	for _, c := range []struct{ in, want string }{
+		{"Invoice", "invoice"},
+		{"  Tax 2026 ", "tax 2026"}, // the surrounding spaces are the input under test
+		{"ÉTÉ", "été"},
+		{strings.Repeat("A", tags.MaxTagChars), strings.Repeat("a", tags.MaxTagChars)},
+	} {
+		if got, err := tags.DefaultNormalize(c.in); err != nil || got != c.want {
+			t.Errorf("DefaultNormalize(%q) = %q, %v", c.in, got, err)
 		}
 	}
 	for _, bad := range []string{"", "   ", "a\tb", "\xff", strings.Repeat("a", tags.MaxTagChars+1)} {

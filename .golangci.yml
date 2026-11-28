@@ -1,0 +1,40 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - revive
+    - misspell
+    - unconvert
+    - gocritic
+  exclusions:
+    rules:
+      # The example programs print their walkthrough to an io.Writer
+      # (standard output, or a buffer in their tests) with fmt.Fprint*, and
+      # the guides copy that code verbatim. A failed print to a demo's
+      # output changes nothing the example shows, and checking every line
+      # would bury the API each snippet is there to teach. Every other
+      # unchecked error in the examples is still reported.
+      - path: ^examples/
+        linters: [errcheck]
+        text: "Error return value of `fmt\\.Fprint(f|ln)?` is not checked"
+      # S3 still returns rules written with the legacy top-level Prefix
+      # (before the Filter element existed). Reading that deprecated field
+      # is how Lifecycle and Replication represent such a rule
+      # exactly, or refuse it, instead of silently dropping its prefix.
+      - path: ^adapters/s3/(lifecycle|replication)\.go$
+        linters: [staticcheck]
+        text: "SA1019: .*Rule\\)\\.Prefix is deprecated"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

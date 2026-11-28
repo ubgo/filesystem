@@ -9,7 +9,7 @@ go get github.com/ubgo/filesystem/contrib/video
 Needs `ffprobe` and `ffmpeg` on `PATH` (or configured paths). The guide, with output from a run: [video](../../docs/plugins/video.md). The policy of [`examples/media/video`](../../examples/media/video/main.go):
 
 <!-- ds:block id=policy-6uud9sgf -->
-**policy** · [`examples/media/video/main.go:47-53`](../../examples/media/video/main.go#L47-L53)
+**policy** · [`examples/media/video/main.go:48-54`](../../examples/media/video/main.go#L48-L54)
 
 ```go
 var policy = upload.Policy{

@@ -113,7 +113,7 @@ func (e failing) Read([]byte) (int, error) { return 0, e.err }
 func TestTokenOnlyToItsHosts(t *testing.T) {
 	ctx := context.Background()
 	var leaked []string
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		leaked = append(leaked, r.Header.Get("Authorization"))
 	}))
 	defer other.Close()
@@ -176,7 +176,7 @@ func TestStatusMapping(t *testing.T) {
 		{http.StatusBadRequest, "bad_request", filesystem.CodeInvalidArgument},
 	}
 	for _, c := range cases {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(c.status)
 			_, _ = fmt.Fprintf(w, `{"error":{"code":%q}}`, c.code)
 		}))

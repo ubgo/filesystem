@@ -9,7 +9,7 @@ The snippets come from `examples/concepts-configuration`. Run it with `go run ./
 A `filesystem.Mux` maps URL schemes to openers. Each driver package exports its `Scheme` and an `Opener`; the application registers the ones it uses:
 
 <!-- ds:block id=newmux-6gp3nw3a -->
-**newMux** · [`examples/concepts-configuration/main.go:68-77`](../../examples/concepts-configuration/main.go#L68-L77)
+**newMux** · [`examples/concepts-configuration/main.go:73-82`](../../examples/concepts-configuration/main.go#L73-L82)
 
 ```go
 func newMux() (*filesystem.Mux, error) {
@@ -52,7 +52,7 @@ Each adapter's own parameters are in its page under [Adapters](../adapters/READM
 Options passed to `Open` apply after the DSN's own settings, so code adds what a string cannot hold: interceptors, a URL signer.
 
 <!-- ds:block id=openwithparams-e2jtzbhn -->
-**openWithParams** · [`examples/concepts-configuration/main.go:83-101`](../../examples/concepts-configuration/main.go#L83-L101)
+**openWithParams** · [`examples/concepts-configuration/main.go:88-106`](../../examples/concepts-configuration/main.go#L88-L106)
 
 ```go
 func openWithParams(ctx context.Context, mux *filesystem.Mux, dir string, out io.Writer) error {
@@ -84,7 +84,7 @@ Check: `key logo.png, public, url https://cdn.example.com/tenant-a/logo.png, on 
 Every opener rejects a parameter it does not understand, so a typo fails when the disk opens instead of being ignored. An unregistered scheme fails the same way. Neither error contains the DSN, because DSNs often carry credentials; the second line below opened a DSN with a user and password in it:
 
 <!-- ds:block id=refusals-2dba5qe4 -->
-**refusals** · [`examples/concepts-configuration/main.go:107-119`](../../examples/concepts-configuration/main.go#L107-L119)
+**refusals** · [`examples/concepts-configuration/main.go:112-124`](../../examples/concepts-configuration/main.go#L112-L124)
 
 ```go
 func refusals(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
@@ -131,7 +131,7 @@ STORAGE_DEFAULT_DISK=media
 `lookup` is a `filesystem.LookupFunc`: pass `os.LookupEnv` in production and a map in tests. Taking it as an argument instead of reading the process environment keeps the function free of hidden state. `options` apply to every disk.
 
 <!-- ds:block id=fromenvironment-tvhw2dwd -->
-**fromEnvironment** · [`examples/concepts-configuration/main.go:125-144`](../../examples/concepts-configuration/main.go#L125-L144)
+**fromEnvironment** · [`examples/concepts-configuration/main.go:130-149`](../../examples/concepts-configuration/main.go#L130-L149)
 
 ```go
 func fromEnvironment(ctx context.Context, mux *filesystem.Mux, dir string, out io.Writer) (*filesystem.Manager, error) {
@@ -162,7 +162,7 @@ Check: `disks backups,media, default media` and `variable for media-cdn: STORAGE
 A missing or empty variable, two names that map to the same variable (`media-cdn` and `media.cdn`), or a default that is not listed is `CodeInvalidArgument` naming the variable, never its value, and the disks opened so far are closed. A disk that fails to open (an unknown scheme, a bad parameter) keeps its error's code, and the message names the variable and the disk: `STORAGE_MEDIA_DSN: disk media: unknown DSN parameter …`.
 
 <!-- ds:block id=missingvariable-fv6t3a7d -->
-**missingVariable** · [`examples/concepts-configuration/main.go:178-183`](../../examples/concepts-configuration/main.go#L178-L183)
+**missingVariable** · [`examples/concepts-configuration/main.go:183-188`](../../examples/concepts-configuration/main.go#L183-L188)
 
 ```go
 func missingVariable(ctx context.Context, mux *filesystem.Mux, out io.Writer) {
@@ -193,7 +193,7 @@ A `filesystem.Manager` holds named disks and a default. It is a value the applic
 `filesystem.CopyAcross(ctx, src, srcKey, dst, dstKey)` copies between two disks by streaming, keeping the content type, and the metadata, headers and visibility where the destination stores them; on the same disk it is `Disk.Copy`. `MoveAcross` is CopyAcross followed by deleting the source, not atomic: if the delete fails, the object exists on both.
 
 <!-- ds:block id=managerops-tze3ff3x -->
-**managerOps** · [`examples/concepts-configuration/main.go:149-173`](../../examples/concepts-configuration/main.go#L149-L173)
+**managerOps** · [`examples/concepts-configuration/main.go:154-178`](../../examples/concepts-configuration/main.go#L154-L178)
 
 ```go
 func managerOps(ctx context.Context, mgr *filesystem.Manager, out io.Writer) error {
@@ -252,7 +252,7 @@ The Manager is also what other parts of the library resolve disk names with: `fs
 It is strict and refuses (with `invalid_argument`) rather than guess: a fraction is allowed (`1.5GiB`) only when the result is a whole number of bytes (`1.5B` is refused), units are case-sensitive (`10mb` and `10M` are refused), and no space, sign, exponent or digit separator is accepted. The same units are constants (`filesystem.MB`, `filesystem.GiB`, …) for limits written in code.
 
 <!-- ds:block id=sizes-82ucppeh -->
-**sizes** · [`examples/concepts-configuration/main.go:189-204`](../../examples/concepts-configuration/main.go#L189-L204)
+**sizes** · [`examples/concepts-configuration/main.go:194-209`](../../examples/concepts-configuration/main.go#L194-L209)
 
 ```go
 func sizes(out io.Writer) error {

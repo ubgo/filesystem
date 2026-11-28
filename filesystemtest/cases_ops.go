@@ -349,7 +349,7 @@ func letterCase(ctx context.Context, d *filesystem.Disk) error {
 		return expect(ctx, d, "case/A.txt", "lower")
 	}
 	if err := expect(ctx, d, "case/A.txt", "upper"); err != nil {
-		return fmt.Errorf("A.txt and a.txt are not two objects, but the disk does not declare CaseInsensitive: %w", err)
+		return fmt.Errorf("the keys A.txt and a.txt are not two objects, but the disk does not declare CaseInsensitive: %w", err)
 	}
 	return expect(ctx, d, "case/a.txt", "lower")
 }

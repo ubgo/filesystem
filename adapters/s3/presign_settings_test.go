@@ -23,7 +23,7 @@ import (
 func TestPresignPinsWriteSettings(t *testing.T) {
 	ctx := t.Context()
 	d, _ := lockedDisk(t, fss3.Config{Tagging: true, ObjectLockDays: 30, StorageClass: types.StorageClassStandardIa})
-	rctx := withOpts(t, ctx, d, "up.bin", fss3.RequestOptions{LegalHold: true, Tags: map[string]string{"case": "7"}})
+	rctx := withOpts(ctx, t, d, "up.bin", fss3.RequestOptions{LegalHold: true, Tags: map[string]string{"case": "7"}})
 	day := time.Now().AddDate(0, 0, 30).UTC().Format("2006-01-02")
 	want := map[string]string{
 		"X-Amz-Storage-Class":                 "STANDARD_IA",
@@ -115,6 +115,6 @@ func TestPresignWithChecksumAlgorithm(t *testing.T) {
 		t.Errorf("presigned GET: %v", err)
 	}
 	plain, _ := newDisk(t, fss3.Config{})
-	_, err = plain.SignedURL(withOpts(t, ctx, plain, "a.bin", fss3.RequestOptions{ChecksumAlgorithm: types.ChecksumAlgorithmSha1}), "a.bin", filesystem.PresignOptions{Method: filesystem.MethodPut, Expires: time.Minute})
+	_, err = plain.SignedURL(withOpts(ctx, t, plain, "a.bin", fss3.RequestOptions{ChecksumAlgorithm: types.ChecksumAlgorithmSha1}), "a.bin", filesystem.PresignOptions{Method: filesystem.MethodPut, Expires: time.Minute})
 	wantCode(t, err, filesystem.CodeUnsupported)
 }

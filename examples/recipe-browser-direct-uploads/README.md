@@ -357,7 +357,7 @@ func runSweeper(ctx context.Context, disk *filesystem.Disk) {
 `writeError` shows the message only for codes that describe the client's own input; any other error is answered with the status text, so backend messages and key existence do not leak.
 
 <!-- ds:block id=writeerror-56yg78mg -->
-**writeError** · [`examples/recipe-browser-direct-uploads/main.go:386-389`](main.go#L386-L389)
+**writeError** · [`examples/recipe-browser-direct-uploads/main.go:376-379`](main.go#L376-L379)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {

@@ -71,7 +71,7 @@ func newTwoDisks(t *testing.T, coldOpts ...filesystem.Option) *twoDisks {
 
 var anyFile = upload.Policy{MaxSize: 1 << 20, Allowed: []string{"text/plain"}}
 
-func (e *twoDisks) put(t *testing.T, ctx context.Context, name, body string) records.File {
+func (e *twoDisks) put(ctx context.Context, t *testing.T, name, body string) records.File {
 	t.Helper()
 	f, err := e.store.Upload(ctx, "acme", "hot", strings.NewReader(body), name, anyFile)
 	if err != nil {
@@ -90,9 +90,9 @@ func (c *memCursor) Save(_ context.Context, v string) error { c.value = v; retur
 func TestScrub(t *testing.T) {
 	ctx := t.Context()
 	e := newTwoDisks(t)
-	good := e.put(t, ctx, "good.txt", "good")
-	gone := e.put(t, ctx, "gone.txt", "gone")
-	rotten := e.put(t, ctx, "rotten.txt", "rotten")
+	good := e.put(ctx, t, "good.txt", "good")
+	gone := e.put(ctx, t, "gone.txt", "gone")
+	rotten := e.put(ctx, t, "rotten.txt", "rotten")
 	if err := e.hot.Delete(ctx, gone.Key); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestScrub(t *testing.T) {
 	job := jobs.Scrub(e.store, jobs.ScrubOptions{
 		Disk: "hot", Cursor: cursor, Batch: 2,
 		OnMissing:  func(f records.File) { missing = append(missing, f.ID) },
-		OnMismatch: func(f records.File, size int64, sum string) { mismatched = append(mismatched, f.ID) },
+		OnMismatch: func(f records.File, _ int64, _ string) { mismatched = append(mismatched, f.ID) },
 	})
 	// Two files per run: the first run stops after two and saves its
 	// place, the second resumes there and ends the pass.
@@ -142,7 +142,7 @@ func TestScrubRateLimitAndResume(t *testing.T) {
 	ctx := t.Context()
 	e := newTwoDisks(t)
 	for _, n := range []string{"a", "b", "c"} {
-		e.put(t, ctx, n+".txt", n)
+		e.put(ctx, t, n+".txt", n)
 	}
 	cursor := &memCursor{}
 	interval := 20 * time.Millisecond
@@ -201,7 +201,7 @@ func TestMigrateDiskSurvivesACrash(t *testing.T) {
 	bodies := map[string]string{}
 	var files []records.File
 	for _, n := range []string{"a", "b", "c", "d", "e"} {
-		f := e.put(t, ctx, n+".txt", "content of "+n)
+		f := e.put(ctx, t, n+".txt", "content of "+n)
 		files = append(files, f)
 		bodies[f.ID] = "content of " + n
 	}
@@ -228,7 +228,7 @@ func TestMigrateDiskSurvivesACrash(t *testing.T) {
 	crashKey = files[2].Key
 	cursor := &memCursor{}
 	var failed []string
-	job := jobs.MigrateDisk(e.store, "hot", "cold", jobs.MigrateOptions{Cursor: cursor, Batch: 3, OnFailed: func(f records.File, err error) { failed = append(failed, f.ID) }})
+	job := jobs.MigrateDisk(e.store, "hot", "cold", jobs.MigrateOptions{Cursor: cursor, Batch: 3, OnFailed: func(f records.File, _ error) { failed = append(failed, f.ID) }})
 	res, err := job.Run(ctx, e.now)
 	if err != nil || res.Count != 2 || !slices.Equal(failed, []string{files[2].ID}) {
 		t.Fatalf("run 1: %+v, %v, failed %v", res, err, failed)
@@ -271,17 +271,17 @@ func TestMigrateDiskSurvivesACrash(t *testing.T) {
 func TestExportSubject(t *testing.T) {
 	ctx := records.WithActor(t.Context(), "user-1")
 	e := newTwoDisks(t)
-	mine := e.put(t, ctx, "passwd", "first")
+	mine := e.put(ctx, t, "passwd", "first")
 	// A row edited outside the Store may hold any name; the archive
 	// still gets a safe one.
 	if _, err := e.store.Exec(ctx, sqlb.NewUpdate(e.store.Dialect()).Table(records.TableFiles).Set(sqlb.Set(records.FileFilename, "../../etc/passwd")).Where(sqlb.Eq(records.FileID, mine.ID))); err != nil {
 		t.Fatal(err)
 	}
-	tiered := e.put(t, ctx, "notes.txt", "second")
+	tiered := e.put(ctx, t, "notes.txt", "second")
 	if _, err := e.store.MoveFile(ctx, "acme", tiered.ID, "cold"); err != nil {
 		t.Fatal(err)
 	}
-	other := e.put(t, records.WithActor(t.Context(), "user-2"), "other.txt", "not mine")
+	other := e.put(records.WithActor(t.Context(), "user-2"), t, "other.txt", "not mine")
 	if _, err := e.store.Attach(ctx, "acme", other.ID, records.Owner{Type: "post", ID: "p1"}, "gallery"); err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +447,7 @@ func TestScrubGoesOnPastAnUnreadableObject(t *testing.T) {
 func TestExportIsPrivateOnAPublicDisk(t *testing.T) {
 	ctx := records.WithActor(t.Context(), "user-1")
 	e := newTwoDisks(t)
-	e.put(t, ctx, "a.txt", "a")
+	e.put(ctx, t, "a.txt", "a")
 	public, err := filesystem.NewDisk("public", memory.New(), filesystem.WithDefaultVisibility(filesystem.VisibilityPublic), filesystem.WithURLSigner(e.signer))
 	if err != nil {
 		t.Fatal(err)

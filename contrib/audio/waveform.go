@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/ubgo/filesystem"
@@ -84,7 +85,7 @@ const fullScale = 32768
 func (w *peakWriter) Write(p []byte) (int, error) {
 	in := p
 	if len(w.carry) > 0 {
-		in = append(w.carry, p...)
+		in = slices.Concat(w.carry, p)
 		w.carry = nil
 	}
 	for len(in) >= bytesPerSample {

@@ -52,8 +52,8 @@ func TestSeams(t *testing.T) {
 		}
 		for _, e := range s.Events() {
 			for _, a := range e.Attributes {
-				if strings.Contains(a.Value.Emit(), "42") {
-					t.Errorf("%s: the raw key reached event %s: %s", s.Name(), e.Name, a.Value.Emit())
+				if strings.Contains(a.Value.String(), "42") {
+					t.Errorf("%s: the raw key reached event %s: %s", s.Name(), e.Name, a.Value.String())
 				}
 			}
 		}

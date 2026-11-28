@@ -222,7 +222,7 @@ func TestSecretRedacted(t *testing.T) {
 	// Format answers every verb, so fmt never reaches GoString; call it
 	// directly so a direct caller cannot see the secret either.
 	outputs = append(outputs, cfg.GoString(), s.GoString())
-	leaks := []string{string(cfg.Secret), fmt.Sprintf("%x", cfg.Secret), fmt.Sprint(cfg.Secret[:4]), base64.StdEncoding.EncodeToString(cfg.Secret)}
+	leaks := []string{string(cfg.Secret), fmt.Sprintf("%x", cfg.Secret), fmt.Sprintf("%d", cfg.Secret[:4]), base64.StdEncoding.EncodeToString(cfg.Secret)}
 	for _, out := range outputs {
 		for _, leak := range leaks {
 			if strings.Contains(out, leak) {

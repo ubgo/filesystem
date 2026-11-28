@@ -100,9 +100,9 @@ type Plugin struct {
 // Option configures a Plugin.
 type Option func(*Plugin)
 
-// WithMinScore keeps only labels scored at least min (0 to 1); the
+// WithMinScore keeps only labels scored at least score (0 to 1); the
 // default is DefaultMinScore.
-func WithMinScore(min float64) Option { return func(p *Plugin) { p.minScore = min } }
+func WithMinScore(score float64) Option { return func(p *Plugin) { p.minScore = score } }
 
 // WithMaxLabels keeps at most n labels per image, the best scored first;
 // the default is DefaultMaxLabels. A file holds at most tags.MaxPerFile

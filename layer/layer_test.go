@@ -335,10 +335,10 @@ func TestObserveAndGuard(t *testing.T) {
 	obs := layer.Observe(func(_ context.Context, e layer.Event) { events = append(events, e) })
 	deny := errors.New("tenant mismatch")
 	guard := layer.Guard(func(_ context.Context, op *filesystem.Op) error {
-		switch {
-		case op.Key == "forbidden":
+		switch op.Key {
+		case "forbidden":
 			return deny
-		case op.Key == "quota":
+		case "quota":
 			return filesystem.Errorf(filesystem.CodeTooLarge, "quota exceeded")
 		}
 		return nil

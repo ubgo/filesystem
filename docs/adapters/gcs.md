@@ -19,7 +19,7 @@ go get github.com/ubgo/filesystem github.com/ubgo/filesystem/adapters/gcs
 Build the `*storage.Client` yourself (`storage.NewClient(ctx)` uses Application Default Credentials) and pass it in. This example uses a fine-grained bucket and a signing key, so both `SetVisibility` and `Presign` are declared:
 
 <!-- ds:block id=openwithconfig-pquvryxh -->
-**openWithConfig** · [`examples/adapters-gcs/main.go:127-138`](../../examples/adapters-gcs/main.go#L127-L138)
+**openWithConfig** · [`examples/adapters-gcs/main.go:132-143`](../../examples/adapters-gcs/main.go#L132-L143)
 
 ```go
 func openWithConfig(client *storage.Client, privateKey []byte) (*filesystem.Disk, error) {
@@ -81,7 +81,7 @@ Plus the Mux's own `prefix`, `public_url`, `visibility` and `readonly` (see [con
 The program opens the same bucket on the fake with `endpoint` and `no_auth`:
 
 <!-- ds:block id=openwithdsn-tfh28zpd -->
-**openWithDSN** · [`examples/adapters-gcs/main.go:144-153`](../../examples/adapters-gcs/main.go#L144-L153)
+**openWithDSN** · [`examples/adapters-gcs/main.go:149-158`](../../examples/adapters-gcs/main.go#L149-L158)
 
 ```go
 func openWithDSN(ctx context.Context, fakeURL string) (*filesystem.Disk, error) {
@@ -245,7 +245,7 @@ drv, err := gcs.New(gcs.Config{
 **Visibility on direct uploads.** A presigned PUT or form sends no ACL unless asked (or unless `Config.PrivateACL` is set, which it then pins), so it gets the bucket's default object ACL. In ACL mode with a signing account the disk declares `PresignVisibility`: `PresignOptions.Visibility` is signed as `x-goog-acl` (`public-read`, or `private` / `Config.PrivateACL`'s XML name such as `bucket-owner-full-control`), which the client sends from `SignedRequest.Header` and cannot change, and `PostPolicy.Visibility` pins an `acl` form field. Under uniform access a visibility is `unsupported` rather than an upload GCS rejects. For browser tickets, `upload.Policy.AllowPublic` decides whether a client may ask for public ([Uploads](../concepts/uploads.md#public-direct-uploads)).
 
 <!-- ds:block id=publicandprivate-jtfcpswk -->
-**publicAndPrivate** · [`examples/adapters-gcs/main.go:159-182`](../../examples/adapters-gcs/main.go#L159-L182)
+**publicAndPrivate** · [`examples/adapters-gcs/main.go:164-187`](../../examples/adapters-gcs/main.go#L164-L187)
 
 ```go
 func publicAndPrivate(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -282,7 +282,7 @@ Check: `avatars/u1.png: image/png, public`, `invoices/42.pdf: application/pdf, p
 `SignedURL` issues V4 signed URLs (`X-Goog-Algorithm=GOOG4-RSA-SHA256`), computed locally when `Signing.PrivateKey` is set. The lifetime is required and at most 7 days.
 
 <!-- ds:block id=signedlinks-9xy3dhdu -->
-**signedLinks** · [`examples/adapters-gcs/main.go:191-211`](../../examples/adapters-gcs/main.go#L191-L211)
+**signedLinks** · [`examples/adapters-gcs/main.go:196-216`](../../examples/adapters-gcs/main.go#L196-L216)
 
 ```go
 func signedLinks(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -372,7 +372,7 @@ There is no multipart API: GCS's resumable uploads are driven by the SDK inside 
 Stored headers and gzip. GCS stores `Cache-Control`, `Content-Disposition` and `Content-Encoding` with the object. For an object stored with `Content-Encoding: gzip`, GCS normally decompresses it on the way out ("decompressive transcoding"), which would change its bytes and size. The driver detects that and reopens the read with `ReadCompressed`, so you get the bytes exactly as stored; only such objects pay the second request.
 
 <!-- ds:block id=gzipasstored-ywtqnjxk -->
-**gzipAsStored** · [`examples/adapters-gcs/main.go:217-243`](../../examples/adapters-gcs/main.go#L217-L243)
+**gzipAsStored** · [`examples/adapters-gcs/main.go:222-248`](../../examples/adapters-gcs/main.go#L222-L248)
 
 ```go
 func gzipAsStored(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -424,7 +424,7 @@ GCS does not verify SHA-256 on its side, so the driver does not declare `Checksu
 The program [examples/adapters-gcs](../../examples/adapters-gcs) shows all three: a write with the right digest, one with a wrong digest, and `ObjectInfo` compared against digests computed locally.
 
 <!-- ds:block id=checksums-yggargx8 -->
-**checksums** · [`examples/adapters-gcs/main.go:270-295`](../../examples/adapters-gcs/main.go#L270-L295)
+**checksums** · [`examples/adapters-gcs/main.go:275-300`](../../examples/adapters-gcs/main.go#L275-L300)
 
 ```go
 func checksums(ctx context.Context, out io.Writer, disk *filesystem.Disk, drv *gcs.Driver) error {
@@ -625,7 +625,7 @@ GCS has no object tags (use metadata) and no restore step (every class, Archive 
 - No bulk delete: `DeletePrefix` and `DeleteKeys` are Disk fallbacks, one `Delete` per key.
 
 <!-- ds:block id=nomultipart-mhyeku4p -->
-**noMultipart** · [`examples/adapters-gcs/main.go:249-261`](../../examples/adapters-gcs/main.go#L249-L261)
+**noMultipart** · [`examples/adapters-gcs/main.go:254-266`](../../examples/adapters-gcs/main.go#L254-L266)
 
 ```go
 func noMultipart(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {

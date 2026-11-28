@@ -58,7 +58,7 @@ unsigned download, problem: 403 application/problem+json {"code":"permission","s
 Branch on the code, never on a vendor error type.
 
 <!-- ds:block id=avatarordefault-e4fy6urs -->
-**avatarOrDefault** · [`examples/concepts-errors/main.go:64-76`](main.go#L64-L76)
+**avatarOrDefault** · [`examples/concepts-errors/main.go:69-81`](main.go#L69-L81)
 
 ```go
 func avatarOrDefault(ctx context.Context, disk *filesystem.Disk, key string) string {
@@ -80,7 +80,7 @@ func avatarOrDefault(ctx context.Context, disk *filesystem.Disk, key string) str
 The fields stamped on every error.
 
 <!-- ds:block id=describe-meqmwbzm -->
-**describe** · [`examples/concepts-errors/main.go:81-88`](main.go#L81-L88)
+**describe** · [`examples/concepts-errors/main.go:86-93`](main.go#L86-L93)
 
 ```go
 func describe(out io.Writer, err error) {
@@ -97,7 +97,7 @@ func describe(out io.Writer, err error) {
 The escape hatch for vendor-specific handling; portable code stops at the code.
 
 <!-- ds:block id=nativecause-z956hs3j -->
-**nativeCause** · [`examples/concepts-errors/main.go:95-110`](main.go#L95-L110)
+**nativeCause** · [`examples/concepts-errors/main.go:100-115`](main.go#L100-L115)
 
 ```go
 func nativeCause(ctx context.Context, out io.Writer, dir string) error {
@@ -122,7 +122,7 @@ func nativeCause(ctx context.Context, out io.Writer, dir string) error {
 Per-key failures of a batch.
 
 <!-- ds:block id=batch-qkwf94nk -->
-**batch** · [`examples/concepts-errors/main.go:116-130`](main.go#L116-L130)
+**batch** · [`examples/concepts-errors/main.go:121-135`](main.go#L121-L135)
 
 ```go
 func batch(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -144,7 +144,7 @@ func batch(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
 <!-- /ds:block hash=6042d1 -->
 
 <!-- ds:block id=statuses-hn9je66t -->
-**statuses** · [`examples/concepts-errors/main.go:135-140`](main.go#L135-L140)
+**statuses** · [`examples/concepts-errors/main.go:140-145`](main.go#L140-L145)
 
 ```go
 func statuses(out io.Writer) {

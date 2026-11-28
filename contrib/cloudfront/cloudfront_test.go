@@ -198,7 +198,10 @@ func TestActiveTypeNeverInline(t *testing.T) {
 	}
 	// The override is part of the signed resource, so it cannot be
 	// stripped. The SDK signs the query exactly as the URL carries it.
-	signedResource := req.URL[:strings.Index(req.URL, "&Expires=")]
+	signedResource, _, ok := strings.Cut(req.URL, "&Expires=")
+	if !ok {
+		t.Fatalf("signed URL has no Expires: %s", req.URL)
+	}
 	exp, _ := strconv.ParseInt(q.Get("Expires"), 10, 64)
 	verify(t, cannedPolicy(signedResource, exp), cfDecode(t, q.Get("Signature")), "")
 }

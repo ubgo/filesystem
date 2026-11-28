@@ -20,7 +20,7 @@ STORAGE_MEDIA_DSN=file:uploads?visibility=public&public_url=http://localhost:808
 The reserved directory and the file-or-directory limit, from the keys guide:
 
 <!-- ds:block id=locallimits-mf4jxpp8 -->
-**localLimits** · [`examples/concepts-keys/main.go:132-161`](../examples/concepts-keys/main.go#L132-L161)
+**localLimits** · [`examples/concepts-keys/main.go:137-166`](../examples/concepts-keys/main.go#L137-L166)
 
 ```go
 func localLimits(ctx context.Context, out io.Writer, dir string) error {

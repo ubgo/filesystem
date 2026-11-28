@@ -113,7 +113,7 @@ func eagerServers(t *testing.T, seen *int) (*countingDriver, map[string]eagerSer
 	public := fshttp.Public(d, fshttp.PublicOptions{Errors: ew})
 	signed := http.StripPrefix("/files", fshttp.Signed(m, signer, fshttp.SignedOptions{Errors: ew}))
 	return drv, map[string]eagerServer{
-		"Public": func(t *testing.T, method string, header http.Header) *httptest.ResponseRecorder {
+		"Public": func(_ *testing.T, method string, header http.Header) *httptest.ResponseRecorder {
 			return run(public, "/k", method, header)
 		},
 		"Signed": func(t *testing.T, method string, header http.Header) *httptest.ResponseRecorder {

@@ -246,7 +246,7 @@ func (a *App) importOne(ctx context.Context, f records.File) error {
 ## Step 5: Run the job
 
 <!-- ds:block id=runjobs-sptdz9dw -->
-**runJobs** · [`examples/recipe-bulk-import/main.go:454-468`](../../examples/recipe-bulk-import/main.go#L454-L468)
+**runJobs** · [`examples/recipe-bulk-import/main.go:461-475`](../../examples/recipe-bulk-import/main.go#L461-L475)
 
 ```go
 func runJobs(ctx context.Context, app *App) <-chan struct{} {

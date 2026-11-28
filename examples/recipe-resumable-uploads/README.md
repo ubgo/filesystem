@@ -226,7 +226,7 @@ func (a *App) newTus(disk *filesystem.Disk) (http.Handler, error) {
 **App.record** · [`examples/recipe-resumable-uploads/main.go:153-169`](main.go#L153-L169)
 
 ```go
-func (a *App) record(ctx context.Context, res upload.Result, meta map[string]string) error {
+func (a *App) record(ctx context.Context, res upload.Result, _ map[string]string) error {
 	user, err := userFrom(ctx)
 	if err != nil {
 		return err
@@ -244,7 +244,7 @@ func (a *App) record(ctx context.Context, res upload.Result, meta map[string]str
 	})
 }
 ```
-<!-- /ds:block hash=a22cf5 -->
+<!-- /ds:block hash=56d70f -->
 
 `New` mounts the handler under `/uploads/` (tus builds upload URLs from that path, so they must match) next to `GET /files`.
 

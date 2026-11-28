@@ -38,7 +38,7 @@ The port, date and signature change on every run; the printout shortens the poli
 1. The server signs the form. Every condition is in the policy S3 checks and is also a field the browser sends back unchanged:
 
 <!-- ds:block id=signavatarform-trkzpzgm -->
-**signAvatarForm** · [`examples/adapters-s3-post/main.go:124-133`](main.go#L124-L133)
+**signAvatarForm** · [`examples/adapters-s3-post/main.go:129-138`](main.go#L129-L138)
 
 ```go
 func signAvatarForm(ctx context.Context, disk *filesystem.Disk, dir string) (filesystem.PresignedPost, error) {
@@ -57,7 +57,7 @@ func signAvatarForm(ctx context.Context, disk *filesystem.Disk, dir string) (fil
 2. The page serves the form: one hidden input per field, then the file input, which must be last. The key field ends in `${filename}`, which S3 replaces with the chosen file's name; a script may instead set any key under `users/42/`.
 
 <!-- ds:block id=renderform-63j5hz9w -->
-**renderForm** · [`examples/adapters-s3-post/main.go:151-166`](main.go#L151-L166)
+**renderForm** · [`examples/adapters-s3-post/main.go:156-171`](main.go#L156-L171)
 
 ```go
 func renderForm(out io.Writer, post filesystem.PresignedPost) error {
@@ -82,7 +82,7 @@ func renderForm(out io.Writer, post filesystem.PresignedPost) error {
 3. The browser posts the fields and the file. This program does the same with `mime/multipart`, choosing the key `users/42/avatar.png`:
 
 <!-- ds:block id=submit-we8jrp97 -->
-**submit** · [`examples/adapters-s3-post/main.go:171-203`](main.go#L171-L203)
+**submit** · [`examples/adapters-s3-post/main.go:176-208`](main.go#L176-L208)
 
 ```go
 func submit(ctx context.Context, post filesystem.PresignedPost, key, filename string, file []byte) (int, error) {

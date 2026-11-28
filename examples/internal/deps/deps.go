@@ -10,6 +10,7 @@ import (
 	_ "github.com/johannesboyne/gofakes3/backend/s3mem"
 	_ "github.com/pkg/sftp"
 
+	// The modules the examples import today.
 	_ "github.com/ubgo/filesystem/adapters/azure"
 	_ "github.com/ubgo/filesystem/adapters/gcs"
 	_ "github.com/ubgo/filesystem/adapters/s3"

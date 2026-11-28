@@ -245,7 +245,7 @@ func readsWhatTheStoreWrote(t *testing.T, e *env) {
 		t.Fatalf("GORM %d attachments, Store %d", len(attached), len(store))
 	}
 	for i, a := range attached {
-		if a.ID != store[i].Attachment.ID || a.File == nil || a.File.ID != store[i].File.ID || a.Position != int64(store[i].Attachment.Position) {
+		if a.ID != store[i].Attachment.ID || a.File == nil || a.File.ID != store[i].File.ID || a.Position != store[i].Attachment.Position {
 			t.Errorf("attachment %d: GORM %+v, Store %+v", i, a, store[i])
 		}
 	}

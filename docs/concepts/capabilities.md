@@ -65,7 +65,7 @@ The two URL capabilities have configured alternatives on the Disk, which is why 
 The local driver has no `Copy` (a local copy would stream bytes exactly as the fallback does, so it does not claim one) and no `DeleteKeys`. Both calls work, and the copied object keeps its visibility:
 
 <!-- ds:block id=fallbacks-njuba3a9 -->
-**fallbacks** · [`examples/concepts-capabilities/main.go:68-82`](../../examples/concepts-capabilities/main.go#L68-L82)
+**fallbacks** · [`examples/concepts-capabilities/main.go:73-87`](../../examples/concepts-capabilities/main.go#L73-L87)
 
 ```go
 func fallbacks(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {
@@ -95,7 +95,7 @@ A fallback runs as the operations it is made of, so interceptors see a streamed 
 Asking local disk to store metadata or HTTP headers, or to sign a URL without a signer, or to build a public URL without a base, fails before anything is written:
 
 <!-- ds:block id=unsupported-kra8uej8 -->
-**unsupported** · [`examples/concepts-capabilities/main.go:88-103`](../../examples/concepts-capabilities/main.go#L88-L103)
+**unsupported** · [`examples/concepts-capabilities/main.go:93-108`](../../examples/concepts-capabilities/main.go#L93-L108)
 
 ```go
 func unsupported(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {
@@ -124,7 +124,7 @@ Check: four lines ending in `unsupported`, then `m.txt stored anyway: false`.
 `disk.Capabilities()` lets code offer a feature only where the backend has it, or choose another path:
 
 <!-- ds:block id=checkfirst-u4pgcann -->
-**checkFirst** · [`examples/concepts-capabilities/main.go:110-117`](../../examples/concepts-capabilities/main.go#L110-L117)
+**checkFirst** · [`examples/concepts-capabilities/main.go:115-122`](../../examples/concepts-capabilities/main.go#L115-L122)
 
 ```go
 func checkFirst(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -145,7 +145,7 @@ Typical uses: show the "upload directly from the browser" option only when `Capa
 `NewDisk` compares the declaration with the interfaces the driver implements. A driver that declares a capability without implementing its interface is refused with `CodeInvalidArgument` at start-up, so the first `Copy` in production can never be the first time anyone notices. `PresignPart` without `Multipart` is refused the same way.
 
 <!-- ds:block id=liardriver-gzywh4kk -->
-**liarDriver** · [`examples/concepts-capabilities/main.go:122`](../../examples/concepts-capabilities/main.go#L122-L122)
+**liarDriver** · [`examples/concepts-capabilities/main.go:127`](../../examples/concepts-capabilities/main.go#L127-L127)
 
 ```go
 type liarDriver struct{ inner *memory.Driver }
@@ -153,7 +153,7 @@ type liarDriver struct{ inner *memory.Driver }
 <!-- /ds:block hash=44519c -->
 
 <!-- ds:block id=refuseliar-wra6kbkq -->
-**refuseLiar** · [`examples/concepts-capabilities/main.go:150-153`](../../examples/concepts-capabilities/main.go#L150-L153)
+**refuseLiar** · [`examples/concepts-capabilities/main.go:155-158`](../../examples/concepts-capabilities/main.go#L155-L158)
 
 ```go
 func refuseLiar(out io.Writer) {

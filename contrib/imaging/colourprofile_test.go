@@ -25,11 +25,11 @@ var fakeProfile = bytes.Repeat([]byte("ICCDATA."), 9000)
 // order, so reassembly must follow the sequence numbers.
 func withICCJPEG(t *testing.T, jpg, profile []byte) []byte {
 	t.Helper()
-	const max = 65519
+	const maxSegment = 65519
 	var segs [][]byte
-	count := (len(profile) + max - 1) / max
+	count := (len(profile) + maxSegment - 1) / maxSegment
 	for i := range count {
-		part := profile[i*max : min((i+1)*max, len(profile))]
+		part := profile[i*maxSegment : min((i+1)*maxSegment, len(profile))]
 		s := []byte{0xFF, 0xE2}
 		s = binary.BigEndian.AppendUint16(s, uint16(2+14+len(part)))
 		s = append(append(append(s, "ICC_PROFILE\x00"...), byte(i+1), byte(count)), part...)

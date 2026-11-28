@@ -97,7 +97,7 @@ type faultyDisks struct {
 }
 
 func (f *faultyDisks) interceptor() filesystem.Interceptor {
-	return func(ctx context.Context, op *filesystem.Op, call filesystem.Call) error {
+	return func(ctx context.Context, _ *filesystem.Op, call filesystem.Call) error {
 		f.seen++
 		if f.seen == f.n {
 			return filesystem.Errorf(filesystem.CodeUnavailable, "injected disk fault")

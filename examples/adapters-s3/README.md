@@ -79,7 +79,7 @@ kms alias instead of a key: invalid_argument
 The client is the application's: region, endpoint, credentials and path-style addressing are its business, not the driver's.
 
 <!-- ds:block id=newclient-gwqpka5e -->
-**newClient** · [`examples/adapters-s3/main.go:112-119`](main.go#L112-L119)
+**newClient** · [`examples/adapters-s3/main.go:118-125`](main.go#L118-L125)
 
 ```go
 func newClient(endpoint string) *s3.Client {
@@ -96,7 +96,7 @@ func newClient(endpoint string) *s3.Client {
 The driver from a Config, with a 5 MiB part size; visibility, conditional writes and prefix pruning stay at their defaults.
 
 <!-- ds:block id=openwithconfig-3yavfaxb -->
-**openWithConfig** · [`examples/adapters-s3/main.go:132-142`](main.go#L132-L142)
+**openWithConfig** · [`examples/adapters-s3/main.go:138-148`](main.go#L138-L148)
 
 ```go
 func openWithConfig(client *s3.Client) (*filesystem.Disk, error) {
@@ -116,7 +116,7 @@ func openWithConfig(client *s3.Client) (*filesystem.Disk, error) {
 The DSN of the same bucket. Nothing secret is in it: credentials come from the AWS default chain.
 
 <!-- ds:block id=mediadsn-6tm5jvuy -->
-**mediaDSN** · [`examples/adapters-s3/main.go:147-154`](main.go#L147-L154)
+**mediaDSN** · [`examples/adapters-s3/main.go:153-160`](main.go#L153-L160)
 
 ```go
 func mediaDSN(endpoint string) string {
@@ -131,7 +131,7 @@ func mediaDSN(endpoint string) string {
 <!-- /ds:block hash=37f3bf -->
 
 <!-- ds:block id=openwithdsn-wrexy9vp -->
-**openWithDSN** · [`examples/adapters-s3/main.go:159-165`](main.go#L159-L165)
+**openWithDSN** · [`examples/adapters-s3/main.go:165-171`](main.go#L165-L171)
 
 ```go
 func openWithDSN(ctx context.Context, endpoint string) (*filesystem.Disk, error) {
@@ -147,7 +147,7 @@ func openWithDSN(ctx context.Context, endpoint string) (*filesystem.Disk, error)
 Content type, metadata and a header stored with the object and read back.
 
 <!-- ds:block id=writewithmetadata-83sa5aek -->
-**writeWithMetadata** · [`examples/adapters-s3/main.go:170-185`](main.go#L170-L185)
+**writeWithMetadata** · [`examples/adapters-s3/main.go:176-191`](main.go#L176-L191)
 
 ```go
 func writeWithMetadata(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -172,7 +172,7 @@ func writeWithMetadata(ctx context.Context, out io.Writer, disk *filesystem.Disk
 A SigV4 GET link that forces a download.
 
 <!-- ds:block id=signeddownload-tqzmbcpn -->
-**signedDownload** · [`examples/adapters-s3/main.go:190-205`](main.go#L190-L205)
+**signedDownload** · [`examples/adapters-s3/main.go:196-211`](main.go#L196-L211)
 
 ```go
 func signedDownload(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -197,7 +197,7 @@ func signedDownload(ctx context.Context, out io.Writer, disk *filesystem.Disk) e
 A SigV4 PUT link: the content type is part of the signature, so the client must send exactly the headers it was given.
 
 <!-- ds:block id=signedupload-k55hrh6n -->
-**signedUpload** · [`examples/adapters-s3/main.go:210-229`](main.go#L210-L229)
+**signedUpload** · [`examples/adapters-s3/main.go:216-235`](main.go#L216-L235)
 
 ```go
 func signedUpload(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -226,7 +226,7 @@ func signedUpload(ctx context.Context, out io.Writer, disk *filesystem.Disk) err
 A multipart upload with a presigned part, the shape a browser uploader such as Uppy uses for large files.
 
 <!-- ds:block id=presignedparts-6m8rgtgq -->
-**presignedParts** · [`examples/adapters-s3/main.go:235-258`](main.go#L235-L258)
+**presignedParts** · [`examples/adapters-s3/main.go:241-264`](main.go#L241-L264)
 
 ```go
 func presignedParts(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -259,7 +259,7 @@ func presignedParts(ctx context.Context, out io.Writer, disk *filesystem.Disk) e
 Batch deletes: `DeleteKeys` sends up to 1,000 keys per request, and `DeletePrefix` removes everything under a prefix.
 
 <!-- ds:block id=deletemany-9kakcjsx -->
-**deleteMany** · [`examples/adapters-s3/main.go:263-282`](main.go#L263-L282)
+**deleteMany** · [`examples/adapters-s3/main.go:269-288`](main.go#L269-L288)
 
 ```go
 func deleteMany(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
@@ -288,7 +288,7 @@ func deleteMany(ctx context.Context, out io.Writer, disk *filesystem.Disk) error
 What the default configuration refuses, as error codes.
 
 <!-- ds:block id=refusedoptions-5dwdvy3h -->
-**refusedOptions** · [`examples/adapters-s3/main.go:289-295`](main.go#L289-L295)
+**refusedOptions** · [`examples/adapters-s3/main.go:295-301`](main.go#L295-L301)
 
 ```go
 func refusedOptions(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {

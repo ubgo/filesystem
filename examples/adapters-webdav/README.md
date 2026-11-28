@@ -37,7 +37,7 @@ log line: level=INFO msg=opening webdav.endpoint=http://SERVER/remote.php/dav/fi
 ## The code
 
 <!-- ds:block id=opendisk-nf626p2g -->
-**openDisk** · [`examples/adapters-webdav/main.go:71-80`](main.go#L71-L80)
+**openDisk** · [`examples/adapters-webdav/main.go:76-85`](main.go#L76-L85)
 
 ```go
 func openDisk(ctx context.Context, host string) (*filesystem.Disk, error) {
@@ -56,7 +56,7 @@ func openDisk(ctx context.Context, host string) (*filesystem.Disk, error) {
 The write, copy, move and listing:
 
 <!-- ds:block id=storereport-mmrnx7vt -->
-**storeReport** · [`examples/adapters-webdav/main.go:116-135`](main.go#L116-L135)
+**storeReport** · [`examples/adapters-webdav/main.go:121-140`](main.go#L121-L140)
 
 ```go
 func storeReport(ctx context.Context, out io.Writer, disk *filesystem.Disk) error {
