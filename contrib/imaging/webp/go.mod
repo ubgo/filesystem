@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/gen2brain/webp v0.6.4
-	github.com/ubgo/filesystem/contrib/imaging v0.1.0
+	github.com/ubgo/filesystem/contrib/imaging v0.1.1
 	golang.org/x/image v0.46.0
 )
 
