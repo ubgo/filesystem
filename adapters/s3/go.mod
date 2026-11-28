@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.51.1
 	github.com/aws/smithy-go v1.28.2
 	github.com/johannesboyne/gofakes3 v1.2.0
-	github.com/ubgo/filesystem v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem v0.1.0
 )
 
 require (
@@ -31,5 +31,3 @@ require (
 	go.shabbyrobe.org/gocovmerge v0.0.0-20230507111327-fa4f82cfbf4d // indirect
 	golang.org/x/tools v0.8.0 // indirect
 )
-
-replace github.com/ubgo/filesystem => ../..

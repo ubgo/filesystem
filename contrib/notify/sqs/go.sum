@@ -10,3 +10,5 @@ github.com/aws/aws-sdk-go-v2/service/sqs v1.52.2 h1:6ZXe/lG2mbGhw10y/aiKbe/poytL
 github.com/aws/aws-sdk-go-v2/service/sqs v1.52.2/go.mod h1:+TDqZ1h8CLkW9ewfQkSPWHYRjm7/wDThKeDlR46qyvE=
 github.com/aws/smithy-go v1.28.1 h1:R/nXH00c8qcfCzQVELtRw+eLQWtzv+VAIEFJ1/xxXlQ=
 github.com/aws/smithy-go v1.28.1/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
+github.com/ubgo/filesystem/contrib/notify v0.1.0 h1:s0cVriwlxlI5nc/lxKmgcRBOG4en3sQugESOw0i1RYw=
+github.com/ubgo/filesystem/contrib/notify v0.1.0/go.mod h1:1+z7wFiopQBzAhyIxLtT+9/p6+1wI45PwK9IJmfPkzM=
