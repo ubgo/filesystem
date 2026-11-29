@@ -89,6 +89,8 @@ type Driver struct {
 	// contentType derives an entry's Content-Type from its key
 	// (WithContentType); nil means hostContentType.
 	contentType func(key string) string
+	// mustExist makes New refuse a missing directory (MustExist).
+	mustExist bool
 }
 
 // Option configures a Driver.
@@ -128,7 +130,20 @@ func (d *Driver) typeOf(key string) string {
 // table by the key's extension.
 func hostContentType(key string) string { return mime.TypeByExtension(path.Ext(key)) }
 
-// New opens (creating it if needed) the directory dir as a local disk.
+// MustExist makes New refuse a directory that does not exist instead of
+// creating it (with its parents, the default). It is for a directory that
+// someone else creates and owns, such as a mounted volume or a folder an
+// operator configured, where a mistyped or unmounted path must fail at once
+// rather than open an empty disk in a new folder that the application then
+// writes to. A missing dir gives an error with CodeNotFound; a dir that is
+// not a directory, CodeInvalidArgument. New still creates its own staging
+// folder inside an existing dir.
+func MustExist() Option {
+	return func(d *Driver) { d.mustExist = true }
+}
+
+// New opens the directory dir as a local disk, creating it (with its
+// parents) if needed, unless MustExist is given.
 func New(dir string, opts ...Option) (*Driver, error) {
 	d := &Driver{filePublic: DefaultFilePublic, filePrivate: DefaultFilePrivate, dirMode: DefaultDirMode}
 	for _, o := range opts {
@@ -140,7 +155,7 @@ func New(dir string, opts ...Option) (*Driver, error) {
 	if err := d.checkDurability(); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dir, d.dirMode); err != nil {
+	if err := d.prepareDir(dir); err != nil {
 		return nil, err
 	}
 	root, err := os.OpenRoot(dir)
@@ -149,6 +164,24 @@ func New(dir string, opts ...Option) (*Driver, error) {
 	}
 	d.native = root
 	return d.init(osRoot{root})
+}
+
+// prepareDir makes sure dir exists before it is opened: created with its
+// parents by default, only checked with MustExist.
+func (d *Driver) prepareDir(dir string) error {
+	if !d.mustExist {
+		return os.MkdirAll(dir, d.dirMode)
+	}
+	fi, err := os.Stat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return filesystem.Errorf(filesystem.CodeNotFound, "local: directory %q does not exist (MustExist)", dir)
+	case err != nil:
+		return err
+	case !fi.IsDir():
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "local: %q is not a directory", dir)
+	}
+	return nil
 }
 
 // AllowReservedNames lets keys use names Windows reserves (CON, PRN, AUX,

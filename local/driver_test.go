@@ -56,6 +56,44 @@ func TestNewValidation(t *testing.T) {
 	}
 }
 
+// TestMustExist: with MustExist, New refuses a missing directory (and
+// creates nothing) and a path that is a file, and opens an existing
+// directory; without it, New creates the missing directory with its
+// parents.
+func TestMustExist(t *testing.T) {
+	base := t.TempDir()
+	missing := filepath.Join(base, "mnt", "volume")
+	_, err := local.New(missing, local.MustExist())
+	wantCode(t, err, filesystem.CodeNotFound)
+	if !errors.Is(err, filesystem.ErrNotFound) {
+		t.Errorf("errors.Is(err, ErrNotFound) = false: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(base, "mnt")); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a refused New created %s: %v", filepath.Join(base, "mnt"), statErr)
+	}
+
+	file := filepath.Join(base, "file")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = local.New(file, local.MustExist())
+	wantCode(t, err, filesystem.CodeInvalidArgument)
+
+	existing := filepath.Join(base, "existing")
+	if err := os.Mkdir(existing, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, d := open(t, existing, local.MustExist())
+	if _, err := d.WriteBytes(context.Background(), "a.txt", []byte("hello"), filesystem.WriteOptions{}); err != nil {
+		t.Fatalf("an existing directory must open and take writes: %v", err)
+	}
+
+	_, _ = open(t, missing)
+	if fi, err := os.Stat(missing); err != nil || !fi.IsDir() {
+		t.Fatalf("without MustExist the directory is created: %v", err)
+	}
+}
+
 func TestPermissionsAndVisibility(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes do not carry visibility on Windows")
