@@ -26,7 +26,7 @@ The directory is created (with its parents) if missing. The local opener takes n
 
 ## 3. Open a disk in code
 
-`local.New` opens the directory with options; this is the only way to change the file modes, the durability level or the reserved-name rule:
+`local.New` opens the directory with options; this is the only way to change the file modes, the durability level, the reserved-name rule or whether a missing directory is created:
 
 <!-- ds:block id=openwithnew-nqjh7jsb -->
 **openWithNew** · [`examples/adapters-local/main.go:102-108`](../../examples/adapters-local/main.go#L102-L108)
@@ -47,6 +47,7 @@ func openWithNew(dir string) (*filesystem.Disk, error) {
 | `local.WithPermissions(filePublic, filePrivate, dir)` | `0644`, `0600`, `0755` | The public mode must have the world-read bit (`0o004`) and the private mode must not, because `Stat` reads visibility back from that bit; `New` refuses modes that break this with `CodeInvalidArgument`. |
 | `local.WithDurability(level)` | `local.DurabilityFull` | How many fsyncs a write waits for: `DurabilityFull`, `DurabilityFile` or `DurabilityNone` (step 5); any other value is `CodeInvalidArgument`. |
 | `local.AllowReservedNames()` | off | Lets keys use names Windows reserves, such as `con.txt` (step 8); no effect on Windows. |
+| `local.MustExist()` | off: `New` creates the directory with its parents | `New` refuses a directory that does not exist (`CodeNotFound`, and creates nothing) or a path that is not a directory (`CodeInvalidArgument`), for a folder someone else creates and owns, such as a mounted volume or a path an operator configured: a mistyped or unmounted path then fails at start-up instead of opening an empty disk in a new folder. |
 | `local.WithContentType(fn)` | the host's MIME table (`mime.TypeByExtension`) | How `Stat` and `List` derive a file's `Content-Type` from its key, since a local file stores none. The host's table differs between a Mac, CI and production; pass `sniff.TypeByExtension` for a fixed table, or your own map. `fn` returns `""` when it does not know. |
 
 The disk holds an open directory handle: close it with `disk.Close()` (or the Manager's `Close`) when the application stops.

@@ -60,7 +60,8 @@ func localLimits(ctx context.Context, out io.Writer, dir string) error {
 
 | Name | What it is |
 |---|---|
-| `New(dir, options...)` | opens the directory as a local disk, creating it if needed; must be closed with `Close` (or the Disk's `Close`) |
+| `New(dir, options...)` | opens the directory as a local disk, creating it (with its parents) if needed unless `MustExist` is given; must be closed with `Close` (or the Disk's `Close`) |
+| `MustExist()` | `New` refuses a missing directory (`CodeNotFound`, nothing created) or a path that is not a directory (`CodeInvalidArgument`) instead of creating it: for a mounted volume or an operator's folder, where a wrong path must fail at once; `New` still creates its staging folder inside |
 | `Driver` | the backend; safe for concurrent use |
 | `Option` | configures a `Driver` |
 | `AllowReservedNames()` | lifts the default refusal (`CodeInvalidKey`, on every system) of segments Windows reserves: `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`9`, `LPT1`–`9` before the first dot, in any case, and names ending in a dot or space; no effect on Windows |
