@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## core v0.1.2 (2026-11-29)
+
 `local.MustExist()` (core module), an opt-in option of the `local` driver: `New` refuses a directory that does not exist (`CodeNotFound`, creating nothing) or a path that is not a directory (`CodeInvalidArgument`) instead of creating it with its parents. Use case: an application stores its files in a folder someone else creates and owns, such as a mounted volume or a path an operator types into a settings screen. With the default a mistyped or unmounted path silently became a new, empty folder that the application then wrote to, and the mistake surfaced only when files went missing; with `MustExist` it fails when the disk is opened. Without the option nothing changes: `New` still creates the directory. Guide: [the local adapter, step 3](docs/adapters/local.md).
 
 ## core v0.1.1, adapters/s3 v0.1.1, records v0.1.5, contrib/audio v0.1.2, contrib/imaging v0.1.2, contrib/tus v0.1.1, contrib/video v0.1.2, contrib/vision v0.1.2, jobs/diskjobs v0.1.1, cmd/fs v0.1.2 (2026-11-28)
