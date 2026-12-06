@@ -95,3 +95,15 @@ at	actor	actor_kind	delegated_by	id	repo	doc	line	env	block_hash	sentence_hash	n
 2026-11-28T17:59:33Z	khanakia	human		quickstart-main-q476eb9b	filesystem	examples/quickstart/README.md	203		5241604187950205aeb52e262aecf3ad540ed28d47f53c958a410f12e062a2fc		main closes the app before log.Fatal instead of a defer that never ran	5	
 2026-11-28T17:59:33Z	khanakia	human		new-pd9xke6p	filesystem	examples/drive/README.md	132		9cec6259bbd3774ea92d20205d9d1402d4ca6d6eb171fc3f25801733a636de98		Scope takes identify directly; same function	5	
 2026-11-28T17:59:33Z	khanakia	human		new-pd9xke6p	filesystem	examples/drive/README.md	181		9cec6259bbd3774ea92d20205d9d1402d4ca6d6eb171fc3f25801733a636de98		Scope takes identify directly; same function	5	
+2026-12-06T18:23:16Z	khanakia	human		newstore-ubxccq5d	filesystem	docs/extending/write-a-records-plugin.md	205		011be5a97c1eab1a2b7b113541aff66f69dd3e5b696de7551beb947451f8aa86			6	
+2026-12-06T18:23:16Z	khanakia	human		newstore-ubxccq5d	filesystem	examples/extending-records-plugin/README.md	175		011be5a97c1eab1a2b7b113541aff66f69dd3e5b696de7551beb947451f8aa86			6	
+2026-12-06T18:23:16Z	khanakia	human		everykind-nd3v32m9	filesystem	docs/records/events-and-hooks.md	119		22e10c36d6c0b04aabb403291d24e602897abee4219bb3738d207b2ef9225076			6	
+2026-12-06T18:23:16Z	khanakia	human		everykind-nd3v32m9	filesystem	examples/records-events/README.md	160		22e10c36d6c0b04aabb403291d24e602897abee4219bb3738d207b2ef9225076			6	
+2026-12-06T18:23:16Z	khanakia	human		newstore-8hms7sx8	filesystem	docs/records/lifecycle.md	32		da9939b9ebb4c4debdc6e5ae0b40d53cdf1168350552d3cc2a313b7237bf3e37			6	
+2026-12-06T18:23:16Z	khanakia	human		newstore-8hms7sx8	filesystem	examples/records-lifecycle/README.md	75		da9939b9ebb4c4debdc6e5ae0b40d53cdf1168350552d3cc2a313b7237bf3e37			6	
+2026-12-06T18:23:16Z	khanakia	human		migrateonstart-cjhttfvq	filesystem	docs/records/migrations.md	32		913c2c4c995264684ff1330905d52eef8cd8a403aaf8e54ce9048c1f7c6d8a89			6	
+2026-12-06T18:23:16Z	khanakia	human		migrateonstart-cjhttfvq	filesystem	examples/records-migrations/README.md	97		913c2c4c995264684ff1330905d52eef8cd8a403aaf8e54ce9048c1f7c6d8a89			6	
+2026-12-06T18:23:16Z	khanakia	human		prod-migrate-bqqfw33y	filesystem	docs/start/production.md	229		f3a3b56586731c7eff301e81ba9b26522790a517762fb1f517f4bac92f6bb3fe			6	
+2026-12-06T18:23:16Z	khanakia	human		prod-migrate-bqqfw33y	filesystem	examples/start-production/README.md	322		f3a3b56586731c7eff301e81ba9b26522790a517762fb1f517f4bac92f6bb3fe			6	
+2026-12-06T18:23:16Z	khanakia	human		plugin-migrations-e4sm8uz8	filesystem	docs/extending/write-a-records-plugin.md	47		5c230d0609dee8a0715728fa272c3a21d0880262f69f6fcf3de152f75291b714			6	
+2026-12-06T18:23:16Z	khanakia	human		plugin-migrations-e4sm8uz8	filesystem	examples/extending-records-plugin/README.md	46		5c230d0609dee8a0715728fa272c3a21d0880262f69f6fcf3de152f75291b714			6	

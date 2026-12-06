@@ -1,0 +1,4 @@
+func migrateOnStart(ctx context.Context, s *records.Store) ([]string, error) {
+	res, err := s.Migrate(ctx)
+	return applied(res), err
+}

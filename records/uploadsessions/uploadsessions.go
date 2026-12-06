@@ -24,10 +24,10 @@ import (
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/upload"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "uploadsessions"
 
 // TableNameSessions is the table the plugin owns: one row per session.
@@ -72,20 +72,29 @@ func New() *Plugin { return &Plugin{} }
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/uploadsessions"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_upload_sessions in the
+// shape migration 0001 left it.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(ID, t.Key), records.Column(SecretHash, t.Short), records.Column(Key, t.Long), records.Column(Prefix, t.Long),
 			records.Column(MaxSize, t.Int), records.Column(Allowed, t.Doc), records.Column(CreatedAt, t.Timestamp), records.Column(ExpiresAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
+		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		// Sweep deletes by expiry.
 		Indexes: []records.Index{{Name: "fs_upload_sessions_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}}},
-	}).Statements()
-	return []records.Migration{{Owner: PluginName, Name: "0001_upload_sessions", Statements: st}}, err
+	})
 }
 
 // Store returns the upload.SessionStore over s's database. The plugin

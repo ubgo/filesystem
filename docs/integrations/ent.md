@@ -60,7 +60,7 @@ func Example() {
 
 `File` reads `fs_files` and `Attachment` reads `fs_attachments`; the edge names are `fsent.EdgeAttachments` and `fsent.EdgeFile`, so the generated client has `QueryAttachments`, `QueryFile`, `WithAttachments` and `WithFile`. The ID of each is the Store's string ID. The schemas may have other names, and your own schemas may add edges to them (a `Post` with an edge to `Attachment` through `owner_id`, for example).
 
-A Store built with `records.WithTablePrefix` or `records.WithTableNames` (see [Migrations: Step 6 — Other table names](../records/migrations.md#step-6--other-table-names)) keeps its tables and indexes under other names. Give both mixins the same mapping in `Names`, a `records.TableNamer`, and they name the tables and indexes the Store created; the zero value keeps the default `fs_` names:
+A Store built with `records.WithTablePrefix` or `records.WithTableNames` (see [Migrations: Step 7 — Other table names](../records/migrations.md#step-7--other-table-names)) keeps its tables and indexes under other names. Give both mixins the same mapping in `Names`, a `records.TableNamer`, and they name the tables and indexes the Store created; the zero value keeps the default `fs_` names:
 
 ```go
 // names is the mapping the Store was built with: WithTablePrefix("app_") prefixes every name.
@@ -138,7 +138,7 @@ The delete fails with `fsent.ErrReadOnly` before any statement runs, so all thre
 
 ## How it is kept true
 
-- `TestFieldsMatchTables` compares every mixin field and index with the columns and indexes `Store.Migrate` creates, on SQLite and, with `task test:engines`, on Postgres and MySQL. A column or index a records migration adds fails it until the mixin has it. `TestNamesFollowTheStore` checks mixins given `Names` against a Store built with `records.WithTablePrefix` the same way.
+- `TestFieldsMatchTables` compares every mixin field and index with the columns and indexes `Store.Migrate` creates, on SQLite and, with `task test:engines`, on Postgres and MySQL. A column or index a records release declares fails it until the mixin has it. `TestNamesFollowTheStore` checks mixins given `Names` against a Store built with `records.WithTablePrefix` the same way.
 - `TestGenerateBuildAndRead` is the build-is-the-test proof: it copies the schemas and the program above to a temporary module, runs ent's code generator on them (`go tool ent generate`, the version pinned in the module's `go.mod`), builds and runs the program against a SQLite database the Store wrote, and compares its output with `Store.Files` and `Store.Attachments`. It also checks that the delete is refused. A field, edge or annotation ent rejects fails here; it caught an edge declared immutable over a mutable field while the module was written. It never skips for want of an installed tool; it skips only when go cannot download the generator, and says so.
 
 ## What can go wrong
@@ -148,7 +148,7 @@ The delete fails with `fsent.ErrReadOnly` before any statement runs, so all thre
 - `no such table: fs_files` (or `relation "fs_files" does not exist`) — the Store was built with a table prefix or mapping and the mixins were not; give them the same mapping in `Names` and regenerate.
 - ent's migration wants to change `fs_` tables — `client.Schema.Create` was run on the Store's database; let `Store.Migrate` own them.
 - **`WithFile()` loads trashed files.** Eager loading ignores trash; filter the attachment query with `HasFileWith(file.DeletedAtIsNil())` (Step 3), or drop attachments whose `Edges.File.DeletedAt` is set.
-- **The generated client is a snapshot.** When a records migration adds a column, upgrade `contrib/ent` (its mixin gains the field) and regenerate; a client generated from an older mixin simply does not see the new column.
+- **The generated client is a snapshot.** When a records release declares a new column, upgrade `contrib/ent` (its mixin gains the field) and regenerate; a client generated from an older mixin simply does not see the new column.
 - Plugin tables (`fs_audit`, `fs_file_versions`, `fs_quota_usage`, …) have no mixin; read them through their plugins' Go API.
 
 ## Next

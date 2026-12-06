@@ -612,8 +612,14 @@ func TestOptionsAndHooks(t *testing.T) {
 	if p.Name() != videoplatform.PluginName || p.BeforeCreate(t.Context(), nil, nil) != nil || p.AfterCreate(t.Context(), nil, records.File{}) != nil {
 		t.Fatal("hooks")
 	}
-	if ms, err := p.Migrations(records.EngineMySQL); err != nil || len(ms) != 2 || ms[0].Owner != videoplatform.PluginName || ms[1].Owner != videoplatform.PluginName {
-		t.Fatalf("Migrations = %v, %v", ms, err)
+	db, d := recordstest.Open(t)
+	mgr, _ := filesystem.NewManager()
+	s, err := records.New(db, d, mgr, records.WithPlugins(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := p.Contribution(s); err != nil || c.Owner != videoplatform.MigrationOwner || len(c.Tables) != 1 || len(c.Numbered) != 2 {
+		t.Fatalf("Contribution = %+v, %v", c, err)
 	}
 }
 

@@ -18,7 +18,7 @@
 // SchemaWith, QueriesWith and MapNames do the same for one file.
 //
 // Read only. Never create the tables from schema.sql (Store.Migrate does,
-// and records its migration ledger), and never write fs_ rows through
+// and records them in the migration ledger), and never write fs_ rows through
 // sqlc: the Store runs plugin hooks, emits events and keeps stored
 // objects consistent with their rows, and a row written behind its back
 // skips all of that. The package's tests fail when the Store's tables and

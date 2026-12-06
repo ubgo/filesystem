@@ -15,11 +15,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger and the prefix
-// of its event kinds.
+// PluginName is the plugin's name and the prefix of its event kinds, and
+// the owner its numbered migrations were recorded under before auto mode.
 const PluginName = "videoplatform"
 
 // TableNameAssets is the table the plugin owns: one row per published
@@ -147,27 +146,29 @@ func New(platform Platform, opts ...Option) *Plugin {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger, after its
+// module path.
+const MigrationOwner = "ubgo/filesystem/contrib/videoplatform"
+
+// Generation is the generation of the plugin's declared table: 1 for the
+// shape its numbered migrations left. Raise it with every change to it;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_video_assets in the shape
+// migrations 0001 and 0002 left it.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(AssetPlatform, t.Short), records.Column(AssetID, t.Key),
 			records.Column(AssetStatus, t.Short), records.Column(PlaybackID, t.Text), records.Column(HLS, t.Long), records.Column(Thumbnail, t.Long),
-			records.Column(DurationMS, t.Int), records.Column(Detail, t.Text),
+			records.Column(DurationMS, t.Int), records.Column(Detail, t.Text), records.Column(StateAt, t.Int).Default(0),
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope, FileID},
+		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
 		Indexes:    []records.Index{{Name: "fs_video_assets_asset", Unique: true, Columns: []records.IndexColumn{records.Key(AssetPlatform), records.Key(AssetID)}}},
-	}).Statements()
-	if err != nil {
-		return nil, err
-	}
-	stateAt, err := records.NewDDL(engine).AddColumn(Table, records.Column(StateAt, t.Int).Default(0)).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_video_assets", Statements: st},
-		{Owner: PluginName, Name: "0002_video_assets_state_at", Statements: stateAt},
-	}, err
+	})
 }
 
 // Published is a file's asset as recorded.

@@ -48,13 +48,17 @@ The driver creates its staging directory under `Root` when it opens, and a drop 
 
 `azure.Opener` needs a shared-key connection string. For Azure AD or SAS-only credentials, build the `*azblob.Client` yourself and call `azure.New(azure.Config{Client, Container})`; without `SharedKey` the disk has no signed URLs.
 
-**`records: migrate: a migration changed after it was applied: legalhold/0001_legal_holds`**
+**`records: migrate: refused, nothing changed for <owner>`** (`invalid_argument`)
 
-A migration's statements were edited after it ran. Restore the original statements and add a new migration for the change (`records.NewDDL(engine).AddColumn` for a column).
+The database differs from the tables the release declares in a way sqlb's auto mode does not change in place (another type, another primary key, a `NOT NULL` column with no default on a table with rows); the error names each object. Fix the database or the declaration and start again ([Migrations](../records/migrations.md#what-can-go-wrong)).
+
+**`records: migrate: a migration changed after it was applied: records/0003_files_status (in fs_migrations)`** (`invalid_argument`)
+
+A row of a numbered release's ledger does not match the frozen migration it names: the ledger was edited, or other code wrote it. Nothing was adopted.
 
 **`records: another process holds the migration lock`** (`unavailable`)
 
-On MySQL or SQLite, another instance was migrating for longer than `WithMigrationLockWait` (60 s by default), or one crashed while holding the lock (on SQLite a row in `fs_sqlb_migrations_lock`, taken over after 15 minutes or deleted by hand). Run migrations as one deploy step, or raise the wait.
+On MySQL or SQLite, another instance was migrating for longer than `WithMigrationLockWait` (60 s by default), or one crashed while holding the lock (on SQLite a row in `sqlb_migrations_lock`, taken over after 15 minutes or deleted by hand). Run migrations as one deploy step, or raise the wait.
 
 **`check disk media: write: …`** at start-up
 

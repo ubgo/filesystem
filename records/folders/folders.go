@@ -41,13 +41,13 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 	"github.com/ubgo/sqlb/mysql"
 	"github.com/ubgo/sqlb/pg"
 	"github.com/ubgo/sqlb/sqlite"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "folders"
 
 // Tables the plugin owns.
@@ -271,46 +271,56 @@ func (p *Plugin) clock(s *records.Store) time.Time {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	tables, err1 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Folders,
-		Columns: []ddl.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(ParentID, t.Key),
-			records.Column(Name, t.Text), records.Column(CreatedAt, t.Timestamp),
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/folders"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_folders,
+// fs_folder_files, fs_folder_locks, fs_folder_shortcuts and
+// fs_folder_folder_shortcuts in the shape migrations 0001 to 0004 left
+// them. The shortcut tables exist whether or not the options that use them
+// are on, so turning one on later needs no change.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Folders,
+			Columns: []records.ColumnSpec{
+				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(ParentID, t.Key),
+				records.Column(Name, t.Text), records.Column(CreatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(ID)},
+			Indexes: []records.Index{{Name: "fs_folders_sibling", Unique: true, Columns: []records.IndexColumn{
+				records.Key(Scope), records.Key(ParentID), records.Key(Name),
+			}}},
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
-		Indexes: []records.Index{{Name: "fs_folders_sibling", Unique: true, Columns: []records.IndexColumn{
-			records.Key(Scope), records.Key(ParentID), records.Key(Name),
-		}}},
-	}).CreateTable(records.Table{
-		Table:      Places,
-		Columns:    []ddl.ColumnSpec{records.Column(PlaceFileID, t.Key), records.Column(PlaceScope, t.Key), records.Column(PlaceFolderID, t.Key)},
-		PrimaryKey: []ddl.ColumnRef{PlaceFileID},
-		Indexes:    []records.Index{{Name: "fs_folder_files_folder", Columns: []records.IndexColumn{records.Key(PlaceScope), records.Key(PlaceFolderID)}}},
-	}).Statements()
-	locks, err2 := records.NewDDL(engine).CreateTable(records.Table{
-		Table:      Locks,
-		Columns:    []ddl.ColumnSpec{records.Column(LockScope, t.Key), records.Column(LockVersion, t.Int)},
-		PrimaryKey: []ddl.ColumnRef{LockScope},
-	}).Statements()
-	shortcuts, err3 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Shortcuts,
-		Columns: []ddl.ColumnSpec{
-			records.Column(ShortcutScope, t.Key), records.Column(ShortcutFolderID, t.Key), records.Column(ShortcutFileID, t.Key),
-			records.Column(ShortcutCreatedAt, t.Timestamp),
+		records.Table{
+			Table:      Places,
+			Columns:    []records.ColumnSpec{records.Column(PlaceFileID, t.Key), records.Column(PlaceScope, t.Key), records.Column(PlaceFolderID, t.Key)},
+			PrimaryKey: []records.IndexColumn{records.Key(PlaceFileID)},
+			Indexes:    []records.Index{{Name: "fs_folder_files_folder", Columns: []records.IndexColumn{records.Key(PlaceScope), records.Key(PlaceFolderID)}}},
 		},
-		PrimaryKey: []ddl.ColumnRef{ShortcutScope, ShortcutFolderID, ShortcutFileID},
-		Indexes:    []records.Index{{Name: "fs_folder_shortcuts_file", Columns: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFileID)}}},
-	}).Statements()
-	folderShortcuts, err4 := folderShortcutsDDL(engine).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_folders", Statements: tables},
-		{Owner: PluginName, Name: "0002_folder_locks", Statements: locks},
-		{Owner: PluginName, Name: "0003_folder_shortcuts", Statements: shortcuts},
-		{Owner: PluginName, Name: "0004_folder_folder_shortcuts", Statements: folderShortcuts},
-	}, errors.Join(err1, err2, err3, err4)
+		records.Table{
+			Table:      Locks,
+			Columns:    []records.ColumnSpec{records.Column(LockScope, t.Key), records.Column(LockVersion, t.Int)},
+			PrimaryKey: []records.IndexColumn{records.Key(LockScope)},
+		},
+		records.Table{
+			Table: Shortcuts,
+			Columns: []records.ColumnSpec{
+				records.Column(ShortcutScope, t.Key), records.Column(ShortcutFolderID, t.Key), records.Column(ShortcutFileID, t.Key),
+				records.Column(ShortcutCreatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFolderID), records.Key(ShortcutFileID)},
+			Indexes:    []records.Index{{Name: "fs_folder_shortcuts_file", Columns: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFileID)}}},
+		},
+		folderShortcutsTable(t),
+	)
 }
 
 // lockScope takes the scope's row in fs_folder_locks for the rest of the

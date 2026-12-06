@@ -1,6 +1,6 @@
 # Your own plugins: events and hooks
 
-How an application takes part in what the records Store does, by installing its own plugins. One plugin is told of every change (`EventHooks`), keeps a changelog table of its own (`Migrator`) and queues a notification that waits for the commit (`AfterCommit`); one stamps a classification on every new file and refuses to purge a file under legal hold (`FileHooks`); one refuses a replacement that changes a file's type (`ReplaceHooks`). This is how an app adds search indexing, webhooks, compliance rules or cache invalidation without forking the library. It uses `github.com/ubgo/filesystem/records` on SQLite over an in-memory disk, with `github.com/ubgo/sqlb` for the changelog table. The guide [Events and hooks](../../docs/records/events-and-hooks.md) explains each step.
+How an application takes part in what the records Store does, by installing its own plugins. One plugin is told of every change (`EventHooks`), keeps a changelog table of its own (`Contributor`) and queues a notification that waits for the commit (`AfterCommit`); one stamps a classification on every new file and refuses to purge a file under legal hold (`FileHooks`); one refuses a replacement that changes a file's type (`ReplaceHooks`). This is how an app adds search indexing, webhooks, compliance rules or cache invalidation without forking the library. It uses `github.com/ubgo/filesystem/records` on SQLite over an in-memory disk, with `github.com/ubgo/sqlb` for the changelog table. The guide [Events and hooks](../../docs/records/events-and-hooks.md) explains each step.
 
 ## Run it
 
@@ -36,7 +36,7 @@ replace text with PNG: rejected
 The changelog plugin: a table of its own, created by `Migrate` with the core tables, and a row per event that joins the change's transaction:
 
 <!-- ds:block id=changelog-95pvcy28 -->
-**Changelog** · [`examples/records-events/main.go:79-82`](main.go#L79-L82)
+**Changelog** · [`examples/records-events/main.go:78-81`](main.go#L78-L81)
 
 ```go
 type Changelog struct {
@@ -46,26 +46,25 @@ type Changelog struct {
 ```
 <!-- /ds:block hash=0e4a82 -->
 
-<!-- ds:block id=changelog-migrations-b8j9my5y -->
-**Changelog.Migrations** · [`examples/records-events/main.go:91-101`](main.go#L91-L101)
+<!-- ds:block id=changelog-contribution-6oktsmxc -->
+**Changelog.Contribution** · [`examples/records-events/main.go:90-99`](main.go#L90-L99)
 
 ```go
-func (c *Changelog) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+func (c *Changelog) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute("acme/changelog", 1, nil, records.Table{
 		Table: changes,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(changeScope, t.Key), records.Column(changeKind, t.Short),
 			records.Column(changeFileID, t.Key), records.Column(changeAt, t.Timestamp),
 		},
-	}).Statements()
-	return []records.Migration{{Owner: c.Name(), Name: "0001_changes", Statements: st}}, err
+	})
 }
 ```
-<!-- /ds:block hash=d0d169 -->
+<!-- /ds:block hash=7a5fee -->
 
 <!-- ds:block id=changelog-onevent-smrprhjr -->
-**Changelog.OnEvent** · [`examples/records-events/main.go:107-116`](main.go#L107-L116)
+**Changelog.OnEvent** · [`examples/records-events/main.go:105-114`](main.go#L105-L114)
 
 ```go
 func (c *Changelog) OnEvent(ctx context.Context, s *records.Store, e records.Event) error {
@@ -84,7 +83,7 @@ func (c *Changelog) OnEvent(ctx context.Context, s *records.Store, e records.Eve
 File hooks: `BeforeCreate` may change metadata and visibility (never the ID, disk or key), and an error from `BeforePurge` aborts the purge:
 
 <!-- ds:block id=guard-beforecreate-abrznwmq -->
-**Guard.BeforeCreate** · [`examples/records-events/main.go:138-147`](main.go#L138-L147)
+**Guard.BeforeCreate** · [`examples/records-events/main.go:136-145`](main.go#L136-L145)
 
 ```go
 func (Guard) BeforeCreate(_ context.Context, _ *records.Store, f *records.File) error {
@@ -101,7 +100,7 @@ func (Guard) BeforeCreate(_ context.Context, _ *records.Store, f *records.File) 
 <!-- /ds:block hash=f01504 -->
 
 <!-- ds:block id=guard-beforepurge-nq6eteax -->
-**Guard.BeforePurge** · [`examples/records-events/main.go:154-159`](main.go#L154-L159)
+**Guard.BeforePurge** · [`examples/records-events/main.go:152-157`](main.go#L152-L157)
 
 ```go
 func (Guard) BeforePurge(_ context.Context, _ *records.Store, f records.File) error {
@@ -116,7 +115,7 @@ func (Guard) BeforePurge(_ context.Context, _ *records.Store, f records.File) er
 A replace hook that vets new content:
 
 <!-- ds:block id=typelock-beforereplace-947bgqwy -->
-**TypeLock.BeforeReplace** · [`examples/records-events/main.go:170-175`](main.go#L170-L175)
+**TypeLock.BeforeReplace** · [`examples/records-events/main.go:168-173`](main.go#L168-L173)
 
 ```go
 func (TypeLock) BeforeReplace(_ context.Context, _ *records.Store, cur records.File, next *records.File) error {
@@ -131,7 +130,7 @@ func (TypeLock) BeforeReplace(_ context.Context, _ *records.Store, cur records.F
 Installing the three plugins, one change of each kind, and the rollback:
 
 <!-- ds:block id=newstore-9yrcnb6u -->
-**newStore** · [`examples/records-events/main.go:191-211`](main.go#L191-L211)
+**newStore** · [`examples/records-events/main.go:189-209`](main.go#L189-L209)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, log *Changelog) (*records.Store, error) {
@@ -159,7 +158,7 @@ func newStore(ctx context.Context, db *sql.DB, log *Changelog) (*records.Store, 
 <!-- /ds:block hash=e67b61 -->
 
 <!-- ds:block id=everykind-nd3v32m9 -->
-**everyKind** · [`examples/records-events/main.go:215-250`](main.go#L215-L250)
+**everyKind** · [`examples/records-events/main.go:213-248`](main.go#L213-L248)
 
 ```go
 func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
@@ -202,7 +201,7 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 <!-- /ds:block hash=22e10c -->
 
 <!-- ds:block id=rolledback-94kuxr9u -->
-**rolledBack** · [`examples/records-events/main.go:255-262`](main.go#L255-L262)
+**rolledBack** · [`examples/records-events/main.go:253-260`](main.go#L253-L260)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {

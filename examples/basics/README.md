@@ -42,7 +42,7 @@ The whole program is one function, `run`, shown here in four parts in the order 
 Step 1 opens the disks from DSNs through a `Mux` and gives the local disk a signer, with an `httptest` server standing in for the app that serves its links.
 
 <!-- ds:block id=run-sk7bhtyn lines=1-35 -->
-**run** · [`examples/basics/main.go:48-140`](main.go#L48-L140)
+**run** · [`examples/basics/main.go:48-82`](main.go#L48-L82)
 
 ```go
 func run(ctx context.Context, out io.Writer, dir string) error {
@@ -86,7 +86,7 @@ func run(ctx context.Context, out io.Writer, dir string) error {
 Steps 2 and 3 write and read a file, then show keys being cleaned and a traversal refused.
 
 <!-- ds:block id=run-sk7bhtyn lines=36-54 -->
-**run** · [`examples/basics/main.go:48-140`](main.go#L48-L140)
+**run** · [`examples/basics/main.go:83-101`](main.go#L83-L101)
 
 ```go
 	// 2. Write and read. The Disk detects the content type and hashes the
@@ -114,7 +114,7 @@ Steps 2 and 3 write and read a file, then show keys being cleaned and a traversa
 Steps 4 and 5 scope a disk to one tenant and copy across disks.
 
 <!-- ds:block id=run-sk7bhtyn lines=55-75 -->
-**run** · [`examples/basics/main.go:48-140`](main.go#L48-L140)
+**run** · [`examples/basics/main.go:102-122`](main.go#L102-L122)
 
 ```go
 	// 4. A scoped disk sees only one tenant's keys.
@@ -144,7 +144,7 @@ Steps 4 and 5 scope a disk to one tenant and copy across disks.
 Step 6 signs a link to a private file and fetches it through `fshttp.Signed`.
 
 <!-- ds:block id=run-sk7bhtyn lines=76-93 -->
-**run** · [`examples/basics/main.go:48-140`](main.go#L48-L140)
+**run** · [`examples/basics/main.go:123-140`](main.go#L123-L140)
 
 ```go
 	// 6. A signed link to a private file, served by fshttp.

@@ -5,19 +5,13 @@ import (
 )
 
 // Plugin extends a Store. The only required method is Name; every
-// capability is an optional interface the Store detects: Migrator for the
-// plugin's own tables, FileHooks for the file lifecycle.
+// capability is an optional interface the Store detects: Contributor for
+// the plugin's own tables, FileHooks for the file lifecycle.
 type Plugin interface {
-	// Name identifies the plugin in the migration ledger and errors. It
-	// must be unique and match [a-z][a-z0-9_.]*.
+	// Name identifies the plugin in errors and events, and is the owner
+	// the numbered releases recorded its migrations under. It must be
+	// unique and match [a-z][a-z0-9_.]*.
 	Name() string
-}
-
-// Migrator is a plugin with tables of its own. Migrations must be written
-// for engine (EnginePostgres, EngineMySQL, EngineSQLite) and owned by the
-// plugin's name.
-type Migrator interface {
-	Migrations(engine string) ([]Migration, error)
 }
 
 // FileHooks lets a plugin take part in the file lifecycle. Each hook runs

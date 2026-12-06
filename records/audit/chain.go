@@ -14,7 +14,6 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
 // Column names fs_audit gains for the chain (migration 0003_audit_chain).
@@ -204,24 +203,18 @@ func (p *Plugin) mac(ctx context.Context, id string, msg []byte) (string, error)
 	return hex.EncodeToString(tag), nil
 }
 
-// chainDDL is migration 0003: the chain columns, their index and the
-// chain table. Columns get literal defaults (no TEXT column, so MySQL
-// takes them), and every statement can run again after a crash.
-func chainDDL(engine string, t records.SQLTypes) *records.DDL {
-	return records.NewDDL(engine).
-		AddColumn(Table, records.Column(Seq, t.Int).Default(0)).
-		AddColumn(Table, records.Column(PrevHash, t.Key).Default("")).
-		AddColumn(Table, records.Column(Hash, t.Key).Default("")).
-		CreateIndex(Table, records.Index{Name: "fs_audit_seq", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Seq)}}).
-		CreateTable(records.Table{
-			Table: ChainTable,
-			Columns: []ddl.ColumnSpec{
-				records.Column(ChainScope, t.Key), records.Column(ChainSeq, t.Int), records.Column(ChainHead, t.Key),
-				records.Column(ChainAnchorSeq, t.Int), records.Column(ChainAnchorHash, t.Key), records.Column(ChainSince, t.Timestamp),
-				records.Column(ChainAnchorAt, t.Timestamp), records.Column(ChainMAC, t.Key),
-			},
-			PrimaryKey: []ddl.ColumnRef{ChainScope},
-		})
+// chainTable is fs_audit_chain as migrations 0003 and 0004 left it: one
+// row per scope, its chain's head and prune anchor under a MAC.
+func chainTable(t records.SQLTypes) records.Table {
+	return records.Table{
+		Table: ChainTable,
+		Columns: []records.ColumnSpec{
+			records.Column(ChainScope, t.Key), records.Column(ChainSeq, t.Int), records.Column(ChainHead, t.Key),
+			records.Column(ChainAnchorSeq, t.Int), records.Column(ChainAnchorHash, t.Key), records.Column(ChainSince, t.Timestamp),
+			records.Column(ChainAnchorAt, t.Timestamp), records.Column(ChainMAC, t.Key), records.Column(ChainKeyID, t.Short).Default(""),
+		},
+		PrimaryKey: []records.IndexColumn{records.Key(ChainScope)},
+	}
 }
 
 // WithHashChain numbers every entry of a scope in commit order (Entry.Seq)

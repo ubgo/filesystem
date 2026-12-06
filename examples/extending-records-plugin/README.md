@@ -1,6 +1,6 @@
 # Extending: a records plugin for legal holds
 
-A records plugin written from scratch: legal holds. A held file cannot be trashed or purged until the hold is released. The plugin owns a table and its migration, takes part in the file lifecycle through `FileHooks`, vetoes changes through `EventHooks`, joins the caller's transaction for its own writes, and sends a notification only after the transaction commits. Compliance holds, retention locks, per-file approvals and moderation flags are all this shape. It uses `github.com/ubgo/filesystem/records`, `upload`, the `memory` driver, `github.com/ubgo/sqlb` and SQLite (`modernc.org/sqlite`). The guide is [Write a records plugin](../../docs/extending/write-a-records-plugin.md).
+A records plugin written from scratch: legal holds. A held file cannot be trashed or purged until the hold is released. The plugin declares a table of its own, takes part in the file lifecycle through `FileHooks`, vetoes changes through `EventHooks`, joins the caller's transaction for its own writes, and sends a notification only after the transaction commits. Compliance holds, retention locks, per-file approvals and moderation flags are all this shape. It uses `github.com/ubgo/filesystem/records`, `upload`, the `memory` driver, `github.com/ubgo/sqlb` and SQLite (`modernc.org/sqlite`). The guide is [Write a records plugin](../../docs/extending/write-a-records-plugin.md).
 
 ## Run it
 
@@ -14,13 +14,13 @@ It opens SQLite in memory (`:memory:`) and stores bytes on the memory driver, so
 
 ## What it does
 
-1. Migrates the store: the core's migrations first, then the plugin's.
+1. Migrates the store: sqlb's auto mode creates the core's tables and the plugin's.
 2. Uploads `minutes.txt` as `counsel@acme.test` and places it under hold. The notification runs after the hold commits.
 3. Tries to trash and to purge the file: both are refused with the plugin's error and nothing changes.
 4. Releases the hold, trashes the file and sweeps the trash, which now purges it.
 
 ```text
-migrations: records/0001_files_and_attachments, records/0002_files_uploaded_by, records/0003_files_status, records/0004_files_object, records/0005_files_source, records/0006_files_expiry, records/0007_files_checksums, legalhold/0001_legal_holds
+migrations: acme/legalhold: table "fs_legal_holds", ubgo/filesystem/records: table "fs_attachments", ubgo/filesystem/records: table "fs_files"
 notified: counsel@acme.test held fil_jj6snbrfaeswdlyf56ceqz3en3 (litigation 2026-17)
 trash: filesystem: permission: the file is under legal hold
 purge: filesystem: permission: the file is under legal hold
@@ -31,41 +31,40 @@ The file id changes on every run.
 
 ## The code
 
-`Name` is the one required method of `records.Plugin`; it names the plugin in the migration ledger and in errors.
+`Name` is the one required method of `records.Plugin`; it names the plugin in errors and events.
 
 <!-- ds:block id=plugin-name-2xqe7aq8 -->
-**Plugin.Name** · [`examples/extending-records-plugin/main.go:97`](main.go#L97-L97)
+**Plugin.Name** · [`examples/extending-records-plugin/main.go:96`](main.go#L96-L96)
 
 ```go
 func (p *Plugin) Name() string { return PluginName }
 ```
 <!-- /ds:block hash=9fd92c -->
 
-`Migrations` builds the plugin's table with `records.DDL` from the same typed columns its queries use, spelled for the engine by `records.TypesFor`, so one definition serves SQLite, Postgres and MySQL. A migration's name is permanent: a schema change is a new migration.
+`Contribution` declares the plugin's table from the same typed columns its queries use, spelled for the Store's engine by `records.TypesFor`, so one declaration serves SQLite, Postgres and MySQL. A schema change is a change of the declaration and a higher `Generation`.
 
 <!-- ds:block id=plugin-migrations-e4sm8uz8 -->
-**Plugin.Migrations** · [`examples/extending-records-plugin/main.go:108-119`](main.go#L108-L119)
+**Plugin.Contribution** · [`examples/extending-records-plugin/main.go:117-127`](main.go#L117-L127)
 
 ```go
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, nil, records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Reason, t.Text),
 			records.Column(HeldBy, t.Key), records.Column(HeldAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope, FileID},
-	}).Statements()
-	return []records.Migration{{Owner: PluginName, Name: "0001_legal_holds", Statements: st}}, err
+		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
+	})
 }
 ```
-<!-- /ds:block hash=35af86 -->
+<!-- /ds:block hash=5c230d -->
 
 `isHeld` runs on the store's connection, so inside a hook it reads within the operation's transaction.
 
 <!-- ds:block id=plugin-isheld-cews2uet -->
-**Plugin.isHeld** · [`examples/extending-records-plugin/main.go:127-136`](main.go#L127-L136)
+**Plugin.isHeld** · [`examples/extending-records-plugin/main.go:135-144`](main.go#L135-L144)
 
 ```go
 func (p *Plugin) isHeld(ctx context.Context, s *records.Store, scope, fileID string) (bool, error) {
@@ -84,7 +83,7 @@ func (p *Plugin) isHeld(ctx context.Context, s *records.Store, scope, fileID str
 `Hold` writes the row inside `Store.Tx` with the Store's actor (`s.Actor`, which honours `WithActorFunc`), refuses a trashed file or a duplicate hold, and queues the notification with `AfterCommit` so a rolled-back hold tells nobody. `Release` deletes the row and answers `CodeNotFound` when there was none.
 
 <!-- ds:block id=plugin-hold-mg4j96bw -->
-**Plugin.Hold** · [`examples/extending-records-plugin/main.go:144-165`](main.go#L144-L165)
+**Plugin.Hold** · [`examples/extending-records-plugin/main.go:152-173`](main.go#L152-L173)
 
 ```go
 func (p *Plugin) Hold(ctx context.Context, s *records.Store, scope, fileID, reason string) error {
@@ -113,7 +112,7 @@ func (p *Plugin) Hold(ctx context.Context, s *records.Store, scope, fileID, reas
 <!-- /ds:block hash=fad90e -->
 
 <!-- ds:block id=plugin-release-ce86gtzx -->
-**Plugin.Release** · [`examples/extending-records-plugin/main.go:169-179`](main.go#L169-L179)
+**Plugin.Release** · [`examples/extending-records-plugin/main.go:177-187`](main.go#L177-L187)
 
 ```go
 func (p *Plugin) Release(ctx context.Context, s *records.Store, scope, fileID string) error {
@@ -133,7 +132,7 @@ func (p *Plugin) Release(ctx context.Context, s *records.Store, scope, fileID st
 `BeforePurge` refuses to purge a held file, whether through `Purge`, `PurgeOwner` or `SweepTrash`; the error rolls the purge back before any row or object is deleted.
 
 <!-- ds:block id=plugin-beforepurge-az88amcp -->
-**Plugin.BeforePurge** · [`examples/extending-records-plugin/main.go:191-200`](main.go#L191-L200)
+**Plugin.BeforePurge** · [`examples/extending-records-plugin/main.go:199-208`](main.go#L199-L208)
 
 ```go
 func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.File) error {
@@ -152,7 +151,7 @@ func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.Fi
 There is no file hook before a trash, but every change emits an event inside its own transaction and an error from `OnEvent` rolls it back. That is how the plugin vetoes trashing a held file.
 
 <!-- ds:block id=plugin-onevent-7x79zumk -->
-**Plugin.OnEvent** · [`examples/extending-records-plugin/main.go:206-218`](main.go#L206-L218)
+**Plugin.OnEvent** · [`examples/extending-records-plugin/main.go:214-226`](main.go#L214-L226)
 
 ```go
 func (p *Plugin) OnEvent(ctx context.Context, s *records.Store, e records.Event) error {
@@ -171,10 +170,10 @@ func (p *Plugin) OnEvent(ctx context.Context, s *records.Store, e records.Event)
 ```
 <!-- /ds:block hash=c1cd32 -->
 
-`newStore` installs the plugin with `records.WithPlugins` and migrates; `Migrate` applies the core's migrations and then the plugin's.
+`newStore` installs the plugin with `records.WithPlugins` and migrates; `Migrate` creates the core's tables and the plugin's, owner by owner.
 
 <!-- ds:block id=newstore-ubxccq5d -->
-**newStore** · [`examples/extending-records-plugin/main.go:233-253`](main.go#L233-L253)
+**newStore** · [`examples/extending-records-plugin/main.go:242-266`](main.go#L242-L266)
 
 ```go
 func newStore(ctx context.Context, p *Plugin) (*records.Store, []string, error) {
@@ -195,21 +194,25 @@ func newStore(ctx context.Context, p *Plugin) (*records.Store, []string, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	applied, err := store.Migrate(ctx)
+	res, err := store.Migrate(ctx)
+	applied := make([]string, len(res.Applied))
+	for i, c := range res.Applied {
+		applied[i] = c.Owner + ": " + c.Object
+	}
 	return store, applied, err
 }
 ```
-<!-- /ds:block hash=5c0301 -->
+<!-- /ds:block hash=011be5 -->
 
 ## Files
 
 | File | What it holds |
 |---|---|
-| `main.go` | The `legalhold` plugin (table, migration, `Hold`, `Release`, hooks), `newStore` and the demo `run` |
+| `main.go` | The `legalhold` plugin (table, `Contribution`, `Hold`, `Release`, hooks), `newStore` and the demo `run` |
 | `main_test.go` | The demo output, a rolled-back hold that notifies nobody, and a trashed held file that fails every sweep |
 
 ## Next
 
 - [Write a records plugin](../../docs/extending/write-a-records-plugin.md): the guide for this program.
-- [Events and hooks](../../docs/records/events-and-hooks.md) and [Migrations](../../docs/records/migrations.md): the exact moment each hook runs, and the migration ledger.
+- [Events and hooks](../../docs/records/events-and-hooks.md) and [Migrations](../../docs/records/migrations.md): the exact moment each hook runs, and how the tables are migrated.
 - Built-in plugins written the same way: [records-quota](../records-quota), [records-share](../records-share), [records-variants](../records-variants).

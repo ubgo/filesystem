@@ -23,10 +23,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "versions"
 
 // TableNameVersions is the table the plugin owns.
@@ -229,27 +229,33 @@ func (p *Plugin) clock(s *records.Store) time.Time {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	table, err1 := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/versions"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_file_versions in the
+// shape migrations 0001 and 0002 left it.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Number, t.Int),
 			records.Column(Disk, t.Short), records.Column(Key, t.Long), records.Column(Filename, t.Text), records.Column(ContentType, t.Text),
 			records.Column(Size, t.Int), records.Column(SHA256, t.Short), records.Column(ReplacedAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
-		Indexes: []records.Index{{Name: "fs_file_versions_number", Unique: true, Columns: []records.IndexColumn{
-			records.Key(FileID), records.Key(Number),
-		}}},
-	}).Statements()
-	// HeldBytes totals a scope's versions.
-	byScope, err2 := records.NewDDL(engine).CreateIndex(Table, records.Index{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}}).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_file_versions", Statements: table},
-		{Owner: PluginName, Name: "0002_file_versions_scope", Statements: byScope},
-	}, errors.Join(err1, err2)
+		PrimaryKey: []records.IndexColumn{records.Key(ID)},
+		Indexes: []records.Index{
+			{Name: "fs_file_versions_number", Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Number)}},
+			// HeldBytes totals a scope's versions.
+			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
+		},
+	})
 }
 
 // indexByScope is the index HeldBytes reads by.

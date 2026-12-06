@@ -109,7 +109,7 @@ Every change emits a `records.Event` through `Store.Emit` inside its transaction
 | [`(*Plugin).Counts(ctx, store, scope)`](ds:block?id=cloud-85yyz6vr) | Every tag of the scope with its number of live files, most used first, then by tag | |
 | `(*Plugin).Rename(ctx, store, scope, from, to)` | Renames a tag on every file of the scope; a file with both keeps one | `invalid_argument` |
 | `(*Plugin).Delete(ctx, store, scope, tag)` | Removes a tag from every file of the scope; a tag no file carries does nothing | `invalid_argument` |
-| `BeforeCreate`, `AfterCreate`, `BeforePurge`, `Migrations`, `Name` | The `records.FileHooks`, `records.Migrator` and `records.Plugin` implementations the Store calls | |
+| `BeforeCreate`, `AfterCreate`, `BeforePurge`, `Contribution`, `Name` | The `records.FileHooks`, `records.Contributor` and `records.Plugin` implementations the Store calls | |
 
 | Type | Meaning |
 |---|---|

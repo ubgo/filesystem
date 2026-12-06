@@ -56,7 +56,7 @@ Postgres and MySQL DSNs are in the [engines table](README.md#engines).
 
 ## Step 3 — Create the Store and its tables
 
-`records.New(db, dialect, disks, options...)` checks its arguments and returns the Store; `Migrate` creates `fs_files`, `fs_attachments` and the ledger `fs_sqlb_migrations`. Call `Migrate` on every start: it applies only what is new, under a lock on every engine, so several instances starting together are safe (see [Migrations](migrations.md#step-3--several-instances-at-once)).
+`records.New(db, dialect, disks, options...)` checks its arguments and returns the Store; `Migrate` creates `fs_files`, `fs_attachments` and sqlb's ledger `sqlb_migrations`. Call `Migrate` on every start: it applies only what this release declared and the database lacks, under a lock on every engine, so several instances starting together are safe (see [Migrations](migrations.md#step-4--several-instances-at-once)).
 
 <!-- ds:block id=newstore-c3s67q5f -->
 **newStore** · [`examples/records-files/main.go:90-99`](../../examples/records-files/main.go#L90-L99)

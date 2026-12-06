@@ -138,7 +138,7 @@ Backends, named disks, configuration, and disks built from other disks.
 | Vercel Blob and Cloudinary adapters | `filesystem/adapters/vercelblob`, `cloudinary` | [Vercel Blob](../adapters/vercelblob.md) | [adapters-hosted](../../examples/adapters-hosted) |
 | Per-call KMS key, storage class, tags and hold on GCS and Azure | `filesystem/adapters/gcs`, `azure` | [Google Cloud Storage: A key or class per call](../adapters/gcs.md#a-key-or-class-per-call) | [adapters-gcs](../../examples/adapters-gcs) |
 | Azure behind a custom domain, Front Door or a private endpoint | `filesystem/adapters/azure` | [Azure Blob Storage: Behind a custom domain or Front Door](../adapters/azure.md#behind-a-custom-domain-or-front-door) | [adapters-azure](../../examples/adapters-azure) |
-| Your own table names or a table prefix for records | `filesystem/records`, `filesystem/contrib/ent`, `gorm`, `sqlc` | [Migrations: Step 6 — Other table names](../records/migrations.md#step-6--other-table-names) | [integrations-orm](../../examples/integrations-orm) |
+| Your own table names or a table prefix for records | `filesystem/records`, `filesystem/contrib/ent`, `gorm`, `sqlc` | [Migrations: Step 7 — Other table names](../records/migrations.md#step-7--other-table-names) | [integrations-orm](../../examples/integrations-orm) |
 
 ## Visibility and access control
 
@@ -520,7 +520,7 @@ The driver interface, configuration, the CLI and helpers.
 | MIME helpers | `filesystem/sniff` | [Security: MIME helpers](../concepts/security.md#mime-helpers) | [concepts-security](../../examples/concepts-security) |
 | Human-readable size values | `filesystem` | [Configuration: Sizes in configuration](../concepts/configuration.md#sizes-in-configuration) | [concepts-configuration](../../examples/concepts-configuration) |
 | Runnable examples per app archetype | `examples` | [Recipes](../recipes/README.md) | [drive](../../examples/drive) |
-| Record migrations on three engines | `filesystem/records` | [Migrations](../records/migrations.md) | [records-migrations](../../examples/records-migrations) |
+| Records tables declared once, migrated by sqlb's auto mode on three engines | `filesystem/records` | [Migrations](../records/migrations.md) | [records-migrations](../../examples/records-migrations) |
 | Sync one disk to another | `filesystem`, `filesystem/cmd/fs` | [Maintenance: dry runs, scrubbing, migration, sync, exports and bucket events: Syncing two disks](../maintenance/README.md#syncing-two-disks) | [maintenance](../../examples/maintenance) |
 | Local temp copy of a stored file | `filesystem` | [Disks and drivers: Step 10 — A local file for tools that need a path](../concepts/disks-and-drivers.md#step-10--a-local-file-for-tools-that-need-a-path) | [concepts-disks](../../examples/concepts-disks) |
 | Concurrent batch helper | `filesystem` | [Composing disks: Step 5 — Batch per-key work](../concepts/composing-disks.md#step-5--batch-per-key-work) | [concepts-composing](../../examples/concepts-composing) |

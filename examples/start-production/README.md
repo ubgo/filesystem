@@ -36,7 +36,7 @@ With the values above, it creates `data/media`, `data/backups` and `app.db` (plu
 
 ## Walkthrough
 
-Migrations, applied once and then up to date:
+The schema, created once by sqlb's auto mode and then up to date:
 
 ```sh
 go run ./start-production migrate
@@ -44,21 +44,14 @@ go run ./start-production migrate
 ```
 
 ```text
-applied records/0001_files_and_attachments
-applied records/0002_files_uploaded_by
-applied records/0003_files_status
-applied records/0004_files_object
-applied records/0005_files_source
-applied records/0006_files_expiry
-applied records/0007_files_checksums
-applied quota/0001_usage
-applied quota/0002_uploader_usage
-applied quota/0003_reservations
-applied quota/0004_dimension_usage
-applied audit/0001_audit
-applied audit/0002_audit_subject_detail
-applied audit/0003_audit_chain
-applied audit/0004_audit_keys_source
+applied ubgo/filesystem/records: table "fs_attachments"
+applied ubgo/filesystem/records: table "fs_files"
+applied ubgo/filesystem/records/audit: table "fs_audit"
+applied ubgo/filesystem/records/audit: table "fs_audit_chain"
+applied ubgo/filesystem/records/quota: table "fs_quota_dimension_usage"
+applied ubgo/filesystem/records/quota: table "fs_quota_reservations"
+applied ubgo/filesystem/records/quota: table "fs_quota_uploader_usage"
+applied ubgo/filesystem/records/quota: table "fs_quota_usage"
 schema is up to date
 ```
 
@@ -69,8 +62,7 @@ go run ./start-production migrate-sql
 ```
 
 ```text
--- fs_sqlb_migrations (the ledger Migrate reads)
-CREATE TABLE IF NOT EXISTS "fs_sqlb_migrations" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TEXT NOT NULL, PRIMARY KEY ("owner", "name"));
+CREATE TABLE IF NOT EXISTS "fs_attachments" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "file_id" TEXT NOT NULL, "owner_type" TEXT NOT NULL, "owner_id" TEXT NOT NULL, "role" TEXT NOT NULL, "position" INTEGER NOT NULL, "created_at" TIMESTAMP NOT NULL, PRIMARY KEY ("id"));
 ```
 
 The scheduled clean-up, for cron or a Kubernetes CronJob:
@@ -332,23 +324,23 @@ The deploy and scheduled commands:
 
 ```go
 func migrate(ctx context.Context, store *records.Store, out io.Writer) error {
-	applied, err := store.Migrate(ctx)
+	res, err := store.Migrate(ctx)
 	if err != nil {
 		return err
 	}
-	if len(applied) == 0 {
+	if len(res.Applied) == 0 {
 		_, err = fmt.Fprintln(out, "schema is up to date")
 		return err
 	}
-	for _, m := range applied {
-		if _, err := fmt.Fprintln(out, "applied", m); err != nil {
+	for _, c := range res.Applied {
+		if _, err := fmt.Fprintln(out, "applied", c.Owner+":", c.Object); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 ```
-<!-- /ds:block hash=503474 -->
+<!-- /ds:block hash=f3a3b5 -->
 
 <!-- ds:block id=prod-migrationsql-udawhkdu -->
 **migrationSQL** · [`examples/start-production/main.go:328-335`](main.go#L328-L335)

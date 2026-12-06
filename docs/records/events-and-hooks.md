@@ -13,8 +13,8 @@ Read this page when you need to react to file changes, or before writing a plugi
 
 | Interface | Methods | Called |
 |---|---|---|
-| `records.Plugin` | `Name() string` | Required. Unique per Store, matches `^[a-z][a-z0-9_.]{0,63}$`; `records` is reserved. Owns the plugin's migrations. |
-| `records.Migrator` | `Migrations(engine string) ([]records.Migration, error)` | By `Migrate`, `Migrations` and `MigrationSQL`. See [Migrations](migrations.md). |
+| `records.Plugin` | `Name() string` | Required. Unique per Store, matches `^[a-z][a-z0-9_.]{0,63}$`; `records` is reserved. The owner a numbered release recorded the plugin's migrations under. |
+| `records.Contributor` | `Contribution(s *records.Store) (records.Contribution, error)` | By `Migrate`, `Contributions`, `LegacyLedgers`, `MigrateConfig` and `MigrationSQL`: the plugin's tables, declared, under its owner and generation. See [Migrations](migrations.md#step-6--tables-for-your-own-plugin). |
 | `records.FileHooks` | `BeforeCreate(ctx, s, *File)`, `AfterCreate(ctx, s, File)`, `BeforePurge(ctx, s, File)` | Around `CreateFile` (and so `Upload`) and `Purge` (and so `PurgeOwner`, `SweepTrash`, `SetAttachment` with `PreviousPurge`). A Go interface: implement all three, with no-ops for the ones you do not need. |
 | `records.ReplaceHooks` | `BeforeReplace(ctx, s, current File, next *File)` | By `Replace` and `ReplaceObject`, before the row changes. |
 | `records.ReleaseHooks` | `BeforeRelease(ctx, s, f *File)` | By `PassScan` (and `Scan`) when a quarantined file is released, before the row changes; may set `f.Metadata` only. Where a describer reads the bytes it skipped while the file was quarantined. |
@@ -34,7 +34,7 @@ Every hook runs inside the operation's transaction, with a `ctx` that carries it
 `Changelog` is an `EventHooks` plugin with a table of its own. Its `OnEvent` writes one row per event in the change's transaction, and queues a notification (standing in for a webhook) with `AfterCommit`, so a change that rolls back is never announced.
 
 <!-- ds:block id=changelog-95pvcy28 -->
-**Changelog** · [`examples/records-events/main.go:79-82`](../../examples/records-events/main.go#L79-L82)
+**Changelog** · [`examples/records-events/main.go:78-81`](../../examples/records-events/main.go#L78-L81)
 
 ```go
 type Changelog struct {
@@ -45,7 +45,7 @@ type Changelog struct {
 <!-- /ds:block hash=0e4a82 -->
 
 <!-- ds:block id=changelog-onevent-smrprhjr -->
-**Changelog.OnEvent** · [`examples/records-events/main.go:107-116`](../../examples/records-events/main.go#L107-L116)
+**Changelog.OnEvent** · [`examples/records-events/main.go:105-114`](../../examples/records-events/main.go#L105-L114)
 
 ```go
 func (c *Changelog) OnEvent(ctx context.Context, s *records.Store, e records.Event) error {
@@ -61,30 +61,29 @@ func (c *Changelog) OnEvent(ctx context.Context, s *records.Store, e records.Eve
 ```
 <!-- /ds:block hash=c38355 -->
 
-Its table comes from `Migrations`, built with `records.DDL` from the same typed columns `OnEvent` writes, spelled for the engine by `records.TypesFor(engine)`, so the same plugin runs on SQLite, Postgres and MySQL ([Migrations](migrations.md#build-them-from-the-typed-columns-recordsddl)):
+Its table comes from `Contribution`, declared from the same typed columns `OnEvent` writes and spelled for the Store's engine by `records.TypesFor`, so the same plugin runs on SQLite, Postgres and MySQL ([Migrations](migrations.md#step-6--tables-for-your-own-plugin)):
 
-<!-- ds:block id=changelog-migrations-b8j9my5y -->
-**Changelog.Migrations** · [`examples/records-events/main.go:91-101`](../../examples/records-events/main.go#L91-L101)
+<!-- ds:block id=changelog-contribution-6oktsmxc -->
+**Changelog.Contribution** · [`examples/records-events/main.go:90-99`](../../examples/records-events/main.go#L90-L99)
 
 ```go
-func (c *Changelog) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+func (c *Changelog) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute("acme/changelog", 1, nil, records.Table{
 		Table: changes,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(changeScope, t.Key), records.Column(changeKind, t.Short),
 			records.Column(changeFileID, t.Key), records.Column(changeAt, t.Timestamp),
 		},
-	}).Statements()
-	return []records.Migration{{Owner: c.Name(), Name: "0001_changes", Statements: st}}, err
+	})
 }
 ```
-<!-- /ds:block hash=d0d169 -->
+<!-- /ds:block hash=7a5fee -->
 
 The demo installs it with the other two plugins:
 
 <!-- ds:block id=newstore-9yrcnb6u -->
-**newStore** · [`examples/records-events/main.go:191-211`](../../examples/records-events/main.go#L191-L211)
+**newStore** · [`examples/records-events/main.go:189-209`](../../examples/records-events/main.go#L189-L209)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, log *Changelog) (*records.Store, error) {
@@ -111,14 +110,14 @@ func newStore(ctx context.Context, db *sql.DB, log *Changelog) (*records.Store, 
 ```
 <!-- /ds:block hash=e67b61 -->
 
-Check: `Migrate` applies `changelog/0001_changes` after the core migrations.
+Check: `Migrate` creates the changelog's table, owner `acme/changelog`, beside the core's.
 
 ## Step 2 — See every event kind
 
 One run that uploads, attaches, reorders, trashes, restores, replaces, quarantines the file for a rescan and releases it (`PassScan`), publishes, moves it to another disk, detaches and purges:
 
 <!-- ds:block id=everykind-nd3v32m9 -->
-**everyKind** · [`examples/records-events/main.go:215-250`](../../examples/records-events/main.go#L215-L250)
+**everyKind** · [`examples/records-events/main.go:213-248`](../../examples/records-events/main.go#L213-L248)
 
 ```go
 func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
@@ -214,7 +213,7 @@ The event carries IDs, not the file: a hook that needs the row reads it with `s.
 An `OnEvent` error rolls the change back, so do not call slow or external services there: a webhook that times out would undo the user's upload, and one that succeeded would announce a change a later step rolled back. Queue that work with `s.AfterCommit(ctx, fn)`, which runs `fn` after the commit and never after a rollback.
 
 <!-- ds:block id=rolledback-94kuxr9u -->
-**rolledBack** · [`examples/records-events/main.go:255-262`](../../examples/records-events/main.go#L255-L262)
+**rolledBack** · [`examples/records-events/main.go:253-260`](../../examples/records-events/main.go#L253-L260)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {
@@ -235,7 +234,7 @@ Check: the upload inside a failing transaction leaves `rolled back: handler fail
 `Guard` implements `FileHooks`. `BeforeCreate` runs before the row is inserted and may change the file's metadata and visibility (not its ID, disk or key); here it adds a default classification. `BeforePurge` refuses to purge a file under legal hold.
 
 <!-- ds:block id=guard-beforecreate-abrznwmq -->
-**Guard.BeforeCreate** · [`examples/records-events/main.go:138-147`](../../examples/records-events/main.go#L138-L147)
+**Guard.BeforeCreate** · [`examples/records-events/main.go:136-145`](../../examples/records-events/main.go#L136-L145)
 
 ```go
 func (Guard) BeforeCreate(_ context.Context, _ *records.Store, f *records.File) error {
@@ -252,7 +251,7 @@ func (Guard) BeforeCreate(_ context.Context, _ *records.Store, f *records.File) 
 <!-- /ds:block hash=f01504 -->
 
 <!-- ds:block id=guard-beforepurge-nq6eteax -->
-**Guard.BeforePurge** · [`examples/records-events/main.go:154-159`](../../examples/records-events/main.go#L154-L159)
+**Guard.BeforePurge** · [`examples/records-events/main.go:152-157`](../../examples/records-events/main.go#L152-L157)
 
 ```go
 func (Guard) BeforePurge(_ context.Context, _ *records.Store, f records.File) error {
@@ -273,7 +272,7 @@ Check: `purge under hold: permission; metadata map[classification:internal legal
 `TypeLock` implements `ReplaceHooks`: new content must keep the file's content type.
 
 <!-- ds:block id=typelock-beforereplace-947bgqwy -->
-**TypeLock.BeforeReplace** · [`examples/records-events/main.go:170-175`](../../examples/records-events/main.go#L170-L175)
+**TypeLock.BeforeReplace** · [`examples/records-events/main.go:168-173`](../../examples/records-events/main.go#L168-L173)
 
 ```go
 func (TypeLock) BeforeReplace(_ context.Context, _ *records.Store, cur records.File, next *records.File) error {
@@ -313,7 +312,7 @@ Every `Event` also carries an `ID`: `evt_` and random from the Store, or a deter
 | `Disks()` | The disk manager, for plugins that work on bytes (variants, versions). |
 | `Tx(ctx, fn)` | A transaction of the plugin's own, or join the caller's. |
 | `AfterCommit`, `OnRollback`, `DeleteObjectAfterCommit` | Work at the end of the transaction; see [Lifecycle](lifecycle.md). |
-| `records.TypesFor`, `records.NewDDL` | Engine-portable, re-runnable DDL built from typed columns; see [Migrations](migrations.md). |
+| `records.TypesFor`, `records.Table`, `Store.Contribute` | A plugin's tables declared from typed columns, spelled for every engine; see [Migrations](migrations.md#step-6--tables-for-your-own-plugin). |
 | `records.IsUniqueViolation(err)` | Recognise a unique-constraint failure on every engine. |
 | `records.EncodeCursor`, `records.DecodeCursor` | Keyset pagination like `Files`. |
 | `Actor(ctx)` | Who the request acts for: `records.WithActorFunc`'s lookup, else the actor set with `records.WithActor` (`records.ActorFrom`). Read it here rather than with `ActorFrom`, so an application's own lookup rules your plugin too. |
@@ -328,7 +327,7 @@ Every `Event` also carries an `ID`: `evt_` and random from the Store, or a deter
 - A change fails with your plugin's error: every hook error aborts and rolls back the operation. Return errors only to refuse; log anything else.
 - A webhook fires for a change that does not exist: it was called from `OnEvent` instead of `AfterCommit`.
 - `invalid_argument: records: invalid plugin name` or `exists: records: plugin "…" installed twice` from `records.New`.
-- `invalid_argument: records: plugin "x" ships a migration owned by "y"`: every `Migration.Owner` must be the plugin's `Name()`.
+- `invalid_argument: records: plugin "x" contributes no owner`: a `Contributor` must name its owner (`Contribution.Owner`).
 - `invalid_argument: records: plugin "x" cannot emit …` or `records: Emit must run inside the change's transaction`: a plugin's `Emit` used a kind outside its own name, or ran outside `Store.Tx`.
 - A hook sees a stale row: it read through the database instead of the transaction. Use `s.Conn(ctx)` or the `Exec`/`One`/`Each` helpers with the `ctx` you were given.
 

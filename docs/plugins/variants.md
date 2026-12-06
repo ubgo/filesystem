@@ -69,7 +69,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, p *var
 ```
 <!-- /ds:block hash=86cc0d -->
 
-Check: `Migrate` returns `variants/0001_variants` among the migrations it applied.
+Check: `Migrate` reports `table "fs_variants"` among the changes it applied for `ubgo/filesystem/contrib/imaging/variants`.
 
 ### Variants on another disk
 

@@ -61,7 +61,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*reco
 ```
 <!-- /ds:block hash=9bad72 -->
 
-Check: `Migrate` returns `quota/0001_usage` among the migrations it applied.
+Check: `Migrate` reports `table "fs_quota_usage"` among the changes it applied for `ubgo/filesystem/records/quota`.
 
 ## Step 3 — Upload; past the limit is refused
 
@@ -290,7 +290,7 @@ Rules worth knowing:
 - **Files only.** Held objects (`WithHeldObjects`: kept versions, variants) count toward the scope, never toward an uploader, because a held object names no uploader.
 - **Recount.** `Recount(ctx, s, scope)` rebuilds every uploader row of the scope from `fs_files` along with the scope's; `RecountUploader(ctx, s, scope, uploader)` rebuilds one. Turning the option on for a Store that already has files needs a `Recount` of every scope, since until then the existing files are in no uploader row.
 - **Offboarding.** `Store.PurgeScope` removes the scope's uploader rows with its total.
-- **Off by default.** Without the option no uploader row is kept and `UploaderUsage` reads zero. The table exists either way (migration `quota/0002_uploader_usage`), so turning it on later needs no migration.
+- **Off by default.** Without the option no uploader row is kept and `UploaderUsage` reads zero. The table exists either way (declared with the plugin's others; first made by migration `quota/0002_uploader_usage`), so turning it on later changes no schema.
 
 ## Other counters: organisations, owner types, content classes
 

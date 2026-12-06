@@ -59,7 +59,7 @@ Every event kind is recorded: the Store's (`file.created`, `file.trashed`, `file
 
 ## Table
 
-`fs_audit` (migrations `audit/0001_audit` and `audit/0002_audit_subject_detail`; the second adds `subject` and `detail` with `records.DDL`'s `AddColumn`, so it can rerun after a crash, and on MySQL adds `detail` nullable, back-fills `""` and then makes it `NOT NULL`, since MySQL gives a TEXT column no literal default):
+`fs_audit` (migrations `audit/0001_audit` and `audit/0002_audit_subject_detail`; the second added `subject` and `detail`, and on MySQL added `detail` nullable, back-filled `""` and made it `NOT NULL`, since MySQL gives a TEXT column no literal default; the plugin declares it that way, with no default on MySQL):
 
 | Column | Notes |
 |---|---|
@@ -91,7 +91,7 @@ Indexes: `fs_audit_scope (scope, at, id)`, `fs_audit_file (scope, file_id, at, i
 | `(*Plugin).Verify(ctx, store, scope)` | Checks the scope's chain from its anchor to its head and returns how many entries it checked; an edited, deleted, reordered or inserted entry, a rewritten chain row (MAC), or with `WithRetentionFloor` a prune inside the floor, is `conflict` wrapping `audit.ErrChainBroken` |
 | `(*Plugin).Changes(ctx, store, ChangeQuery{Scope, Cursor, Limit})` | The change feed: entries after `Cursor` in commit order, reads left out; `ChangePage.NextCursor` is stable across restarts; a cursor before the pruned anchor is `not_found`; needs `WithHashChain` |
 | `(*Plugin).OnServed` | The `records.ServeHooks` implementation behind `WithAccessLog` |
-| `(*Plugin).OnEvent`, `Migrations`, `Name` | The `records.EventHooks`, `records.Migrator` and `records.Plugin` implementations the Store calls |
+| `(*Plugin).OnEvent`, `Contribution`, `Name` | The `records.EventHooks`, `records.Contributor` and `records.Plugin` implementations the Store calls |
 
 | Type | Fields |
 |---|---|

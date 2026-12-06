@@ -18,10 +18,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "tags"
 
 // TableNameTags is the table the plugin owns: one row per tag of a file.
@@ -129,16 +129,25 @@ func New(opts ...Option) *Plugin {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/tags"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_file_tags in the shape
+// migration 0001 left it.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table:      Table,
-		Columns:    []ddl.ColumnSpec{records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Tag, t.Short)},
-		PrimaryKey: []ddl.ColumnRef{FileID, Tag},
+		Columns:    []records.ColumnSpec{records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Tag, t.Short)},
+		PrimaryKey: []records.IndexColumn{records.Key(FileID), records.Key(Tag)},
 		Indexes:    []records.Index{{Name: "fs_file_tags_tag", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Tag), records.Key(FileID)}}},
-	}).Statements()
-	return []records.Migration{{Owner: PluginName, Name: "0001_file_tags", Statements: st}}, err
+	})
 }
 
 // BeforeCreate implements records.FileHooks.

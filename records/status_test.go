@@ -142,25 +142,6 @@ func TestEventsCarryTheFile(t *testing.T) {
 	}
 }
 
-// TestStatusMigrationReruns replays 0003_files_status after it applied,
-// as a crash between its DDL and its ledger row would make Migrate do on
-// MySQL, whose DDL commits at once.
-func TestStatusMigrationReruns(t *testing.T) {
-	if engine() == records.EngineSQLite {
-		t.Skip("SQLite applies a migration and its ledger row in one transaction")
-	}
-	e := newEnv(t, nil)
-	exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0003_files_status'")
-	done, err := e.store.Migrate(t.Context())
-	if err != nil || strings.Join(done, ",") != "records/0003_files_status" {
-		t.Fatalf("rerun = %v, %v", done, err)
-	}
-	f := e.put(t, "t", "a.png")
-	if _, err := e.store.SetStatus(t.Context(), "t", f.ID, records.StatusFailed, "x"); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestStatusIndex: migration 0003 creates the (scope, status) index on
 // every engine.
 func TestStatusIndex(t *testing.T) {

@@ -27,6 +27,7 @@ import (
 	"github.com/ubgo/filesystem/records/versions"
 	"github.com/ubgo/filesystem/records/webhooks"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // testPrefix is the prefix the prefixed Stores of these tests use.
@@ -157,7 +158,7 @@ func catalogue(t *testing.T, db *sql.DB) []string {
 
 // TestTableNamesFunction: WithTableNames maps every name through the
 // application's function, Store.TableName answers it for hand-written SQL,
-// and the ledger follows.
+// and the ledger records the owners under the mapped name of fs_files.
 func TestTableNamesFunction(t *testing.T) {
 	db := openDB(t)
 	mgr, _ := filesystem.NewManager()
@@ -170,8 +171,8 @@ func TestTableNamesFunction(t *testing.T) {
 		t.Fatalf("TableName of an application table = %q, want it unchanged", got)
 	}
 	var n int
-	if err := db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+s.TableName(records.TableNameLedger)).Scan(&n); err != nil || n == 0 {
-		t.Fatalf("the ledger under its mapped name: %d, %v", n, err)
+	if err := db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+migrate.DefaultLedgerTable+" WHERE owner = 'ubgo/filesystem/records@storage_files'").Scan(&n); err != nil || n == 0 {
+		t.Fatalf("the ledger rows under the mapped owner: %d, %v", n, err)
 	}
 	plain, err := records.New(db, testDialect(), mgr)
 	must(t, err)
@@ -223,18 +224,17 @@ var objectName = regexp.MustCompile(`\b` + records.ObjectPrefix + `[A-Za-z0-9_]*
 var createdName = regexp.MustCompile("(?:CREATE (?:UNIQUE )?(?:TABLE|INDEX) (?:IF NOT EXISTS )?|, INDEX |, CONSTRAINT )[\"`](" + records.ObjectPrefix + "[A-Za-z0-9_]*)[\"`]")
 
 // TestObjectPrefixInvariant pins what WithTableNames relies on: in the
-// default migrations of every engine, every word starting with
-// ObjectPrefix names a table or an index the migrations create (or the
-// MySQL guards' prepared statement), so a mapping renames objects and
-// nothing else.
+// default install script of every engine, every word starting with
+// ObjectPrefix names a table or an index it creates, so a mapping renames
+// objects and nothing else.
 func TestObjectPrefixInvariant(t *testing.T) {
 	for _, engine := range []string{records.EngineSQLite, records.EnginePostgres, records.EngineMySQL} {
-		body, err := os.ReadFile(filepath.Join("testdata", "migrations_"+engine+".sql"))
+		body, err := os.ReadFile(filepath.Join("testdata", "install_"+engine+".sql"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		script := string(body)
-		created := map[string]bool{records.ObjectPrefix + "ddl": true}
+		created := map[string]bool{}
 		for _, m := range createdName.FindAllStringSubmatch(script, -1) {
 			created[m[1]] = true
 		}
@@ -249,18 +249,18 @@ func TestObjectPrefixInvariant(t *testing.T) {
 	}
 }
 
-// TestTablePrefixGolden renders every migration under WithTablePrefix on
-// every engine and compares it with its golden file, as
-// TestMigrationSQLGolden does for the default names.
+// TestTablePrefixGolden renders every table under WithTablePrefix on every
+// engine and compares the install script with its golden file, as
+// TestInstallScriptGolden does for the default names.
 func TestTablePrefixGolden(t *testing.T) {
 	for _, d := range []sqlb.Dialect{sqlb.SQLiteDialect{}, sqlb.PostgresDialect{}, sqlb.MySQLDialect{}} {
 		engine := sqlb.DialectName(d)
 		t.Run(engine, func(t *testing.T) {
-			got := renderMigrations(t, d, records.WithTablePrefix(testPrefix))
+			got := renderInstall(t, d, records.WithTablePrefix(testPrefix))
 			if strings.Contains(strings.ReplaceAll(got, testPrefix+records.ObjectPrefix, ""), "\""+records.ObjectPrefix) {
 				t.Fatal("a quoted default name is left in the prefixed migrations")
 			}
-			compareGolden(t, filepath.Join("testdata", "migrations_"+engine+"_prefixed.sql"), got)
+			compareGolden(t, filepath.Join("testdata", "install_"+engine+"_prefixed.sql"), got)
 		})
 	}
 }

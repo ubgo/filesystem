@@ -124,4 +124,4 @@ Handler options:
 | `IDPrefix` | `"shr_"` |
 | `PluginName` | `"share"` |
 
-The plugin implements `records.Plugin`, `records.Migrator`, `records.FileHooks` and `records.ScopePurger`. Creating, using and revoking a link emit `share.created`, `share.downloaded` and `share.revoked` (see `EventKindValues`).
+The plugin implements `records.Plugin`, `records.Contributor`, `records.FileHooks` and `records.ScopePurger`. Creating, using and revoking a link emit `share.created`, `share.downloaded` and `share.revoked` (see `EventKindValues`).

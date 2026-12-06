@@ -1,10 +1,12 @@
 // Command records-migrations shows how the records schema is created and
-// evolved: Migrate (applies what is new, once, under a lock), MigrationSQL
-// (the same changes as one script, for review or an external tool), a
-// plugin shipping its own migrations built with records.DDL from typed
-// columns (a table, then a column added later), the per-engine type names
-// (TypesFor), and the refusal of a migration whose statements changed
-// after it ran.
+// evolved with github.com/ubgo/sqlb's auto mode: Migrate (brings the
+// database to the tables this release declares, once, under a lock), a
+// plugin declaring its own table and adding a column in its next release
+// (records.Contributor, with a raised generation), an older release on the
+// newer database (it starts and changes nothing), the application's one
+// migrate.Auto call over every module's contributions, MigrationSQL (the
+// tables as one script, for review or an external tool), and the
+// per-engine type names (TypesFor).
 //
 //	go run ./records-migrations        prints the demo
 //	go run ./records-migrations sql    prints the SQLite script only
@@ -13,13 +15,11 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -28,7 +28,9 @@ import (
 	"github.com/ubgo/filesystem/memory"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/ddl"
+	"github.com/ubgo/sqlb/sqlite"
 )
 
 // Decisions of this demo app, not of the library.
@@ -36,63 +38,56 @@ const (
 	// diskName is the one disk of the demo.
 	diskName = "media"
 	// lockWait bounds how long Migrate waits for another instance's lock
-	// on MySQL; Postgres waits without a bound, SQLite needs no lock.
+	// on MySQL and SQLite; Postgres waits without a bound.
 	lockWait = 2 * time.Minute
 	// TableNameNotes is the demo plugin's own table.
 	TableNameNotes = "app_file_notes"
-	// ColNoteAuthor is the column the plugin's second migration adds.
+	// ColNoteAuthor is the column the plugin's second release adds.
 	ColNoteAuthor = "author"
+	// NotesOwner is the plugin's owner in the migration ledger, after its
+	// module path.
+	NotesOwner = "acme/notes"
 )
 
 // The plugin's table and typed columns: the same values its queries use
-// build its migrations, so a column cannot be created under one name and
-// read under another.
+// declare its table, so a column cannot be created under one name and read
+// under another.
 var (
 	notes      = sqlb.Table{Name: TableNameNotes}
 	noteFileID = sqlb.Col[string](notes, "file_id")
 	noteBody   = sqlb.Col[string](notes, "body")
 	noteAuthor = sqlb.Col[string](notes, ColNoteAuthor)
-	// noteText is what an edit of the first migration renames body to.
-	noteText = sqlb.Col[string](notes, "text")
 )
 
-// Notes is a plugin with a table of its own and two migrations: the
-// table, then a column added in a later release. Migration names are
-// permanent; a change ships as a new migration, never as an edit.
+// Notes is a plugin with a table of its own, in two releases: the first
+// declares the table, the second adds a column and raises the generation.
 type Notes struct {
-	// Edited simulates the mistake of editing a migration that already ran.
-	Edited bool
+	// Release is the plugin release the app runs: 1 or 2.
+	Release int
 }
 
-// Name implements records.Plugin. It is the owner of the migrations.
+// Name implements records.Plugin.
 func (n Notes) Name() string { return "notes" }
 
-// Migrations implements records.Migrator for the engine Migrate runs on.
-// ds:def id=notes-migrations-sk59n7yu
-func (n Notes) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	body := records.Column(noteBody, t.Doc)
-	if n.Edited {
-		body = records.Column(noteText, t.Doc)
+// Contribution implements records.Contributor: the table in the shape this
+// release needs, declared from the typed columns and spelled for the
+// Store's engine by TypesFor. Release 2 adds author, NOT NULL with a
+// default for the rows already there, and raises the generation, so an
+// older release that meets the newer database knows it is older.
+// ds:def id=notes-contribution-p67p2143
+func (n Notes) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	cols := []records.ColumnSpec{records.Column(noteFileID, t.Key), records.Column(noteBody, t.Doc)}
+	generation := 1
+	if n.Release >= 2 {
+		cols = append(cols, records.Column(noteAuthor, t.Key).Default(""))
+		generation = 2
 	}
-	table, err1 := records.NewDDL(engine).CreateTable(records.Table{
+	return s.Contribute(NotesOwner, generation, nil, records.Table{
 		Table:      notes,
-		Columns:    []ddl.ColumnSpec{records.Column(noteFileID, t.Key), body},
-		PrimaryKey: []ddl.ColumnRef{noteFileID},
-	}).Statements()
-	author, err2 := addAuthor(engine)
-	return []records.Migration{
-		{Owner: n.Name(), Name: "0001_notes", Statements: table},
-		{Owner: n.Name(), Name: "0002_notes_author", Statements: author},
-	}, errors.Join(err1, err2)
-}
-
-// addAuthor is the second migration: a column added in a later release,
-// NOT NULL with a default for the rows already there, re-runnable on
-// every engine.
-// ds:def id=addauthor-xz8sjzh6
-func addAuthor(engine string) ([]string, error) {
-	return records.NewDDL(engine).AddColumn(notes, records.Column(noteAuthor, records.TypesFor(engine).Key).Default("")).Statements()
+		Columns:    cols,
+		PrimaryKey: []records.IndexColumn{records.Key(noteFileID)},
+	})
 }
 
 // openSQLite opens a SQLite database file with one connection (SQLite has
@@ -120,12 +115,49 @@ func newStore(db *sql.DB, dialect sqlb.Dialect, notes Notes) (*records.Store, er
 	return records.New(db, dialect, disks, records.WithPlugins(notes), records.WithMigrationLockWait(lockWait))
 }
 
-// migrateOnStart is what an app runs at every start: it applies the
-// migrations not yet in the ledger (fs_sqlb_migrations) and returns them as
-// "owner/name"; an up-to-date database returns none.
+// migrateOnStart is what an app that uses records alone runs at every
+// start: migrate.Auto over the core's and every plugin's tables. It returns
+// what it changed, as "owner: object"; an up-to-date database returns none.
 // ds:def id=migrateonstart-cjhttfvq
 func migrateOnStart(ctx context.Context, s *records.Store) ([]string, error) {
-	return s.Migrate(ctx)
+	res, err := s.Migrate(ctx)
+	return applied(res), err
+}
+
+// applied names every change of res as "owner: object".
+func applied(res migrate.Result) []string {
+	out := []string{}
+	for _, c := range res.Applied {
+		out = append(out, c.Owner+": "+c.Object)
+	}
+	return out
+}
+
+// appTable is a table of the application itself, which it declares beside
+// the modules it uses.
+var appTable = sqlb.Table{Name: "app_posts"}
+
+// appStart is what an app that migrates its own tables with auto mode runs
+// at every start instead: one migrate.Auto call over its own contribution
+// and every module's, with the Store's legacy ledgers in Config.Legacy, so
+// the whole database is on one ledger.
+// ds:def id=appstart-rveiwcfo
+func appStart(ctx context.Context, db *sql.DB, s *records.Store) ([]string, error) {
+	modules, err := s.Contributions()
+	if err != nil {
+		return nil, err
+	}
+	legacy, err := s.LegacyLedgers()
+	if err != nil {
+		return nil, err
+	}
+	id := sqlb.Col[string](appTable, "id")
+	app := migrate.Contribution{Owner: "acme/app", Generation: 1, Tables: []migrate.Table{
+		sqlite.CreateTable(appTable).Columns([]ddl.ColumnSpec{ddl.Column(id).As(ddl.RawType[string]("TEXT"))}).Clause(sqlite.PrimaryKey(id)),
+	}}
+	cfg := migrate.Config{Dialect: s.Dialect(), Legacy: legacy}
+	res, err := migrate.Auto(ctx, db, cfg, append(modules, app)...)
+	return applied(res), err
 }
 
 // script renders every migration of s as one SQL script, for a review or
@@ -151,28 +183,27 @@ func run(ctx context.Context, w io.Writer, dir string) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-	s, err := newStore(db, sqlb.SQLiteDialect{}, Notes{})
+	first, err := newStore(db, sqlb.SQLiteDialect{}, Notes{Release: 1})
 	if err != nil {
 		return err
 	}
-	applied, err := migrateOnStart(ctx, s)
-	fmt.Fprintf(w, "first start applied: %v %v\n", applied, err)
-	applied, err = migrateOnStart(ctx, s)
-	fmt.Fprintf(w, "second start applied: %v %v\n", applied, err)
-	edited, err := newStore(db, sqlb.SQLiteDialect{}, Notes{Edited: true})
+	done, err := migrateOnStart(ctx, first)
+	fmt.Fprintf(w, "first start applied: %v %v\n", done, err)
+	done, err = migrateOnStart(ctx, first)
+	fmt.Fprintf(w, "second start applied: %v %v\n", done, err)
+	second, err := newStore(db, sqlb.SQLiteDialect{}, Notes{Release: 2})
 	if err != nil {
 		return err
 	}
-	_, err = migrateOnStart(ctx, edited)
-	fmt.Fprintf(w, "edited migration: %s: %v\n", filesystem.CodeOf(err), err)
+	done, err = migrateOnStart(ctx, second)
+	fmt.Fprintf(w, "plugin release 2 applied: %v %v\n", done, err)
+	res, err := first.Migrate(ctx)
+	for _, o := range res.Older {
+		fmt.Fprintf(w, "plugin release 1 on the newer database: %s generation %d, the database has %d; changed nothing (%v)\n", o.Owner, o.Generation, o.Recorded, err)
+	}
+	done, err = appStart(ctx, db, second)
+	fmt.Fprintf(w, "the app's one Auto applied: %v %v\n", done, err)
 	keyTypes(w)
-	for _, engine := range []string{records.EngineSQLite, records.EnginePostgres, records.EngineMySQL} {
-		st, err := addAuthor(engine)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "AddColumn %s:\n  %s\n", engine, strings.Join(st, "\n  "))
-	}
 	return nil
 }
 

@@ -39,8 +39,10 @@ func appNames(name string) string { return tablePrefix + name }
 var defaultName = regexp.MustCompile(`\bfs_`)
 
 // openPrefixedStore opens a Store whose every table and index carries
-// tablePrefix, and migrates it: app_fs_files, app_fs_attachments and the
-// ledger app_fs_sqlb_migrations, beside whatever fs_ tables the database has.
+// tablePrefix, and migrates it: app_fs_files and app_fs_attachments,
+// recorded in the ledger under the owner
+// ubgo/filesystem/records@app_fs_files, beside whatever fs_ tables the
+// database has.
 // ds:def id=openprefixedstore-g4t8w2nc
 func openPrefixedStore(ctx context.Context, db *sql.DB) (*records.Store, error) {
 	disk, err := filesystem.NewDisk(diskName, memory.New())

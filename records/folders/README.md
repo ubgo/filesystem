@@ -147,7 +147,7 @@ Typed columns for queries of your own: `folders.Folders`, `ID`, `Scope`, `Parent
 | `(*Plugin).AddFolderShortcut(ctx, store, scope, target, into)`, `RemoveFolderShortcut(…)` | Shows a folder inside another folder too (`WithFolderShortcuts`), or stops; adding twice or removing a missing one does nothing | `unsupported` (no option), `invalid_argument` (its parent, itself or a folder inside it), `not_found` (either folder) |
 | `(*Plugin).FolderShortcutsIn(ctx, store, scope, into)`, `FolderShortcutsOf(ctx, store, scope, target)` | The folders shown in a folder through shortcuts, by name (list them beside `Children`); the folders a folder has a shortcut in | |
 | [`(*Plugin).Files(ctx, store, folder, fq)`](ds:block?id=listfolder-9ydubcfn) | The files directly in `folder`, with the order, pagination and trash filter of `records.Store.Files` | `not_found` (folder), `invalid_argument` (limit, cursor) |
-| `BeforeCreate`, `AfterCreate`, `BeforePurge`, `Migrations`, `Name` | The `records.FileHooks`, `records.Migrator` and `records.Plugin` implementations the Store calls | |
+| `BeforeCreate`, `AfterCreate`, `BeforePurge`, `Contribution`, `Name` | The `records.FileHooks`, `records.Contributor` and `records.Plugin` implementations the Store calls | |
 
 | Constant | Value |
 |---|---|

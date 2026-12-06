@@ -1,6 +1,6 @@
 // Command extending-records-plugin writes a records plugin of its own:
 // legal holds. A held file cannot be trashed or purged until the hold is
-// released. The plugin has its own table and migration, takes part in the
+// released. The plugin declares its own table, takes part in the
 // file lifecycle through FileHooks, vetoes changes through EventHooks,
 // joins the caller's transaction for its own writes, and runs a
 // notification only after the transaction commits.
@@ -29,11 +29,10 @@ import (
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/upload"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName names the plugin in the migration ledger and in errors. It
-// must be unique among installed plugins and match [a-z][a-z0-9_.]*.
+// PluginName names the plugin in errors and events. It must be unique
+// among installed plugins and match [a-z][a-z0-9_.]*.
 const PluginName = "legalhold"
 
 // TableNameHolds is the table the plugin owns. Prefixing it fs_ keeps it
@@ -96,26 +95,35 @@ func New(opts ...Option) *Plugin {
 // ds:def id=plugin-name-2xqe7aq8
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator. The table is built with
-// records.DDL from the same typed columns the plugin's queries use, spelled
-// for the engine by records.TypesFor (the types the library's own tables
-// use), so one definition serves SQLite, Postgres and MySQL and every
-// statement can run again after a crash. The migration's Name is
-// permanent: changing its statements after it ran makes Migrate fail
-// rather than silently skip or re-run it, so a schema change is a new
-// migration (records.DDL's AddColumn adds a column later).
+// MigrationOwner is the plugin's owner in the migration ledger, named
+// after the module the plugin lives in.
+const MigrationOwner = "acme/legalhold"
+
+// Generation is the generation of the plugin's declared table. Raise it
+// with every change to the table, so an older release that meets a newer
+// database knows it is older.
+const Generation = 1
+
+// Contribution implements records.Contributor. The table is declared once,
+// in the shape this release needs, from the same typed columns the
+// plugin's queries use, spelled for the Store's engine by records.TypesFor
+// (the types the library's own tables use), so one definition serves
+// SQLite, Postgres and MySQL. The Store hands it to sqlb's auto mode,
+// which creates it on a fresh database, adds what a later release declares
+// (a column, an index), and changes nothing on a database already in
+// shape. A schema change is a change of this declaration and a higher
+// Generation, never a hand-written migration.
 // ds:def id=plugin-migrations-e4sm8uz8
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, nil, records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Reason, t.Text),
 			records.Column(HeldBy, t.Key), records.Column(HeldAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope, FileID},
-	}).Statements()
-	return []records.Migration{{Owner: PluginName, Name: "0001_legal_holds", Statements: st}}, err
+		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
+	})
 }
 
 // errHeld is the cause of every refusal of a held file.
@@ -228,7 +236,8 @@ const (
 var docs = upload.Policy{MaxSize: 1 << 20, Allowed: []string{"text/plain"}, Key: upload.RandomKey("docs")}
 
 // newStore opens SQLite in memory with the plugin installed and migrates
-// it; Migrate applies the core's migrations and then the plugin's.
+// it: Migrate is sqlb's auto mode over the core's tables and the plugin's,
+// and returns each table it created as "owner: object".
 // ds:def id=newstore-ubxccq5d
 func newStore(ctx context.Context, p *Plugin) (*records.Store, []string, error) {
 	db, err := sql.Open("sqlite", ":memory:")
@@ -248,7 +257,11 @@ func newStore(ctx context.Context, p *Plugin) (*records.Store, []string, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	applied, err := store.Migrate(ctx)
+	res, err := store.Migrate(ctx)
+	applied := make([]string, len(res.Applied))
+	for i, c := range res.Applied {
+		applied[i] = c.Owner + ": " + c.Object
+	}
 	return store, applied, err
 }
 

@@ -198,7 +198,7 @@ A records plugin is any value with a `Name`; each capability is an optional inte
 
 | Interface | Called | Used by |
 |---|---|---|
-| `Migrator` | `Store.Migrate`, for the plugin's own tables | audit, folders, quota, share, tags, versions, variants |
+| `Contributor` | `Store.Migrate` and `Store.Contributions`, for the plugin's own tables (sqlb's auto mode) | acl, audit, egress, folders, locks, quota, share, tags, uploadsessions, versions, webhooks, variants, videoplatform |
 | `FileHooks` | before a file row is inserted, after it, before a purge | quota, dimensions, share, tags, folders, versions, variants |
 | `ReplaceHooks` | before new content replaces a file's | quota, dimensions |
 | `Versioner` | when content is replaced: keep the old object or let it go | versions |

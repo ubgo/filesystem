@@ -431,54 +431,6 @@ func TestDatabaseFailures(t *testing.T) {
 	}
 }
 
-// migrationGolden is the SQL the migrations render per engine, built by
-// records.DDL from the typed columns. A change here changes the schema of
-// every database that runs them: review it as a migration.
-var migrationGolden = map[string][]string{
-	records.EngineSQLite: {
-		"0001_variants: CREATE TABLE IF NOT EXISTS \"fs_variants\" (\"id\" TEXT NOT NULL, \"scope\" TEXT NOT NULL, \"file_id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"digest\" TEXT NOT NULL, \"disk\" TEXT NOT NULL, \"storage_key\" TEXT NOT NULL, \"content_type\" TEXT NOT NULL, \"size\" INTEGER NOT NULL, \"width\" INTEGER NOT NULL, \"height\" INTEGER NOT NULL, \"created_at\" TIMESTAMP NOT NULL, PRIMARY KEY (\"id\"))",
-		"0001_variants: CREATE UNIQUE INDEX IF NOT EXISTS \"fs_variants_file_name_digest\" ON \"fs_variants\" (\"file_id\", \"name\", \"digest\")",
-		"0002_variants_scope: CREATE INDEX IF NOT EXISTS \"fs_variants_scope\" ON \"fs_variants\" (\"scope\")",
-	},
-	records.EnginePostgres: {
-		"0001_variants: CREATE TABLE IF NOT EXISTS \"fs_variants\" (\"id\" TEXT NOT NULL, \"scope\" TEXT NOT NULL, \"file_id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"digest\" TEXT NOT NULL, \"disk\" TEXT NOT NULL, \"storage_key\" TEXT NOT NULL, \"content_type\" TEXT NOT NULL, \"size\" BIGINT NOT NULL, \"width\" BIGINT NOT NULL, \"height\" BIGINT NOT NULL, \"created_at\" TIMESTAMPTZ NOT NULL, PRIMARY KEY (\"id\"))",
-		"0001_variants: CREATE UNIQUE INDEX IF NOT EXISTS \"fs_variants_file_name_digest\" ON \"fs_variants\" (\"file_id\", \"name\", \"digest\")",
-		"0002_variants_scope: CREATE INDEX IF NOT EXISTS \"fs_variants_scope\" ON \"fs_variants\" (\"scope\")",
-	},
-	records.EngineMySQL: {
-		"0001_variants: CREATE TABLE IF NOT EXISTS `fs_variants` (`id` VARCHAR(191) NOT NULL, `scope` VARCHAR(191) NOT NULL, `file_id` VARCHAR(191) NOT NULL, `name` VARCHAR(64) NOT NULL, `digest` VARCHAR(64) NOT NULL, `disk` VARCHAR(64) NOT NULL, `storage_key` VARCHAR(1024) NOT NULL, `content_type` VARCHAR(255) NOT NULL, `size` BIGINT NOT NULL, `width` BIGINT NOT NULL, `height` BIGINT NOT NULL, `created_at` DATETIME(6) NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `fs_variants_file_name_digest` UNIQUE (`file_id`, `name`, `digest`)) ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin`",
-		// MySQL has no CREATE INDEX IF NOT EXISTS and commits DDL at once,
-		// so the index is created only when the catalogue lacks it: a rerun
-		// after a crash before the ledger write succeeds.
-		"0002_variants_scope: SET @fs_ddl = IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'fs_variants' AND index_name = 'fs_variants_scope'), 'DO 0', 'CREATE INDEX `fs_variants_scope` ON `fs_variants` (`scope`)')",
-		"0002_variants_scope: PREPARE fs_ddl FROM @fs_ddl",
-		"0002_variants_scope: EXECUTE fs_ddl",
-		"0002_variants_scope: DEALLOCATE PREPARE fs_ddl",
-	},
-}
-
-func TestMigrationsPerEngine(t *testing.T) {
-	p, _ := variants.New(transforms, imaging.Options{})
-	for engine, want := range migrationGolden {
-		ms, err := p.Migrations(engine)
-		if err != nil {
-			t.Fatalf("%s: %v", engine, err)
-		}
-		var got []string
-		for _, m := range ms {
-			if m.Owner != variants.PluginName {
-				t.Errorf("%s: owner %q", engine, m.Owner)
-			}
-			for _, st := range m.Statements {
-				got = append(got, m.Name+": "+st)
-			}
-		}
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			t.Errorf("%s migrations changed:\n%s", engine, strings.Join(got, "\n"))
-		}
-	}
-}
-
 // TestSweepOrphansKeepsVariants proves the plugin claims its objects, so
 // records' orphan sweep deletes a real orphan but never a variant.
 func TestSweepOrphansKeepsVariants(t *testing.T) {

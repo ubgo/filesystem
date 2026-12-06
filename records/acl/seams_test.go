@@ -111,10 +111,10 @@ func TestInvalidOptionsFailClosed(t *testing.T) {
 	for name, opt := range cases {
 		t.Run(name, func(t *testing.T) {
 			p := acl.New(opt)
-			if _, err := p.Migrations(records.EngineSQLite); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
-				t.Fatalf("Migrations: %v", err)
-			}
 			e := newEnv(t)
+			if _, err := p.Contribution(e.store); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+				t.Fatalf("Contribution: %v", err)
+			}
 			f := e.file(t, "a.txt")
 			if _, err := p.Can(t.Context(), e.store, "t", []string{"u"}, f.ID, acl.Read); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 				t.Fatalf("Can: %v", err)

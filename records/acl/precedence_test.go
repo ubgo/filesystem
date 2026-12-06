@@ -271,24 +271,16 @@ func TestLevelsPerSubject(t *testing.T) {
 	if d.can(t, []string{"u"}, g.ID, levelComment) {
 		t.Fatal("without the option a second grant must replace the first")
 	}
-	names := func(p *acl.Plugin) []string {
-		ms, err := p.Migrations(records.EngineSQLite)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var out []string
-		for _, m := range ms {
-			out = append(out, m.Name)
-		}
-		return out
-	}
-	if got := names(acl.New()); slices.Contains(got, "0004_grants_level_key") {
-		t.Fatalf("the default plugin offers the level key migration: %v", got)
-	}
-	for _, engine := range []string{records.EngineSQLite, records.EnginePostgres, records.EngineMySQL} {
-		ms, err := acl.New(acl.WithLevelsPerSubject()).Migrations(engine)
-		if err != nil || ms[len(ms)-1].Name != "0004_grants_level_key" || len(ms[len(ms)-1].Statements) == 0 {
-			t.Fatalf("%s: %v %v", engine, ms, err)
+	// The default plugin declares the narrower key and no statement; with
+	// the option, the wider key and the statement that drops the narrower
+	// one (migration 0004's work). Both keep 0004 in their history.
+	for _, tc := range []struct {
+		p     *acl.Plugin
+		stmts int
+	}{{acl.New(), 0}, {acl.New(acl.WithLevelsPerSubject()), 1}} {
+		c, err := tc.p.Contribution(d.store)
+		if err != nil || len(c.Statements) != tc.stmts || c.Numbered[len(c.Numbered)-1].Name != "0004_grants_level_key" {
+			t.Fatalf("contribution = %+v, %v", c, err)
 		}
 	}
 }

@@ -52,7 +52,7 @@ retention by plan, pro-co after 60 days: detached 0, purged 0
 Two disks over one memory driver: `media`, which can delete, and `archive`, wrapped in `filesystem.ReadOnly`:
 
 <!-- ds:block id=newdisks-hvtukymk -->
-**newDisks** · [`examples/records-lifecycle/main.go:85-96`](main.go#L85-L96)
+**newDisks** · [`examples/records-lifecycle/main.go:89-100`](main.go#L89-L100)
 
 ```go
 func newDisks() (*filesystem.Manager, error) {
@@ -70,10 +70,10 @@ func newDisks() (*filesystem.Manager, error) {
 ```
 <!-- /ds:block hash=ac12aa -->
 
-The Store with a test clock and an object error handler for deletions that fail after a commit, when no caller is left to return them to:
+The Store with a test clock and an object error handler for deletions that fail after a commit, when no caller is left to return them to; one auto-mode run (`migrate.Auto`) creates the library's tables and the application's `users` table, declared with `records.Table` and `Store.Contribute`:
 
 <!-- ds:block id=newstore-8hms7sx8 -->
-**newStore** · [`examples/records-lifecycle/main.go:108-133`](main.go#L108-L133)
+**newStore** · [`examples/records-lifecycle/main.go:113-145`](main.go#L113-L145)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (*records.Store, error) {
@@ -91,24 +91,31 @@ func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.Migrate(ctx); err != nil {
+	// One auto-mode run for the library's tables and the application's
+	// own: the Store's contributions, the users table, and the Store's
+	// legacy ledgers for a database a numbered release migrated.
+	modules, err := s.Contributions()
+	if err != nil {
 		return nil, err
 	}
-	st, err := usersDDL(records.EngineSQLite)
-	for _, q := range st {
-		if err == nil {
-			_, err = db.ExecContext(ctx, q)
-		}
+	legacy, err := s.LegacyLedgers()
+	if err != nil {
+		return nil, err
 	}
+	app, err := s.Contribute(appOwner, 1, nil, usersTable(s.Engine()))
+	if err != nil {
+		return nil, err
+	}
+	_, err = migrate.Auto(ctx, db, migrate.Config{Dialect: s.Dialect(), Legacy: legacy}, append(modules, app.Contribution)...)
 	return s, err
 }
 ```
-<!-- /ds:block hash=fcf48a -->
+<!-- /ds:block hash=da9939 -->
 
 Counting live and trashed files, and the trash round trip:
 
 <!-- ds:block id=trashcounts-q9ep7g6t -->
-**trashCounts** · [`examples/records-lifecycle/main.go:149-159`](main.go#L149-L159)
+**trashCounts** · [`examples/records-lifecycle/main.go:161-171`](main.go#L161-L171)
 
 ```go
 func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err error) {
@@ -126,7 +133,7 @@ func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err 
 <!-- /ds:block hash=ac9a3a -->
 
 <!-- ds:block id=trashdemo-jwggkmyz -->
-**trashDemo** · [`examples/records-lifecycle/main.go:253-269`](main.go#L253-L269)
+**trashDemo** · [`examples/records-lifecycle/main.go:265-281`](main.go#L265-L281)
 
 ```go
 func trashDemo(ctx context.Context, w io.Writer, s *records.Store, _ *Clock) error {
@@ -152,7 +159,7 @@ func trashDemo(ctx context.Context, w io.Writer, s *records.Store, _ *Clock) err
 A purge that rolls back:
 
 <!-- ds:block id=purgethenfail-b6b94u7z -->
-**purgeThenFail** · [`examples/records-lifecycle/main.go:174-181`](main.go#L174-L181)
+**purgeThenFail** · [`examples/records-lifecycle/main.go:186-193`](main.go#L186-L193)
 
 ```go
 func purgeThenFail(ctx context.Context, s *records.Store, f records.File) error {
@@ -169,7 +176,7 @@ func purgeThenFail(ctx context.Context, s *records.Store, f records.File) error 
 Deleting a user and everything only they owned, both or neither:
 
 <!-- ds:block id=deleteuser-mk6djv64 -->
-**deleteUser** · [`examples/records-lifecycle/main.go:187-198`](main.go#L187-L198)
+**deleteUser** · [`examples/records-lifecycle/main.go:199-210`](main.go#L199-L210)
 
 ```go
 func deleteUser(ctx context.Context, s *records.Store, userID string) (int, error) {
@@ -190,7 +197,7 @@ func deleteUser(ctx context.Context, s *records.Store, userID string) (int, erro
 The retention sweep, which an app schedules (the library starts no background work):
 
 <!-- ds:block id=sweep-q4hu6fkd -->
-**sweep** · [`examples/records-lifecycle/main.go:203-205`](main.go#L203-L205)
+**sweep** · [`examples/records-lifecycle/main.go:215-217`](main.go#L215-L217)
 
 ```go
 func sweep(ctx context.Context, s *records.Store, now time.Time) (int, error) {
@@ -202,7 +209,7 @@ func sweep(ctx context.Context, s *records.Store, now time.Time) (int, error) {
 Object deletion failures outside and inside a transaction:
 
 <!-- ds:block id=objecterrordemo-z4zrdxnd -->
-**objectErrorDemo** · [`examples/records-lifecycle/main.go:340-354`](main.go#L340-L354)
+**objectErrorDemo** · [`examples/records-lifecycle/main.go:352-366`](main.go#L352-L366)
 
 ```go
 func objectErrorDemo(ctx context.Context, w io.Writer, s *records.Store, failed *[]string) error {

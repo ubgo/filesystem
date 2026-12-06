@@ -36,10 +36,10 @@ github.com/stretchr/testify v1.8.1 h1:w7B6lhMri9wdJUVmEZPGGhZzrYTPvgJArz7wNPgYKs
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
 github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
 github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
-github.com/ubgo/sqlb v0.1.3 h1:3TgPxa97fW5f1fr8kSkC+XEHMM2WQoC32Br4j9wKczI=
-github.com/ubgo/sqlb v0.1.3/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
-github.com/ubgo/sqlb/contrib/migrate v0.1.3 h1:+2QrBrvMWHTiBcKIPZj6yRVlWUaHudmHngM0T+cm8sc=
-github.com/ubgo/sqlb/contrib/migrate v0.1.3/go.mod h1:TJRRcfFvKVL0fWHs7Mxa8y9pGtHAtUCD4DDENJNYQ9s=
+github.com/ubgo/sqlb v0.1.9 h1:YhYHJGeEoAabzSUX1COS+VWXJIPW9B2G5bTi+ffFM8M=
+github.com/ubgo/sqlb v0.1.9/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb/contrib/migrate v0.1.13 h1:fDmjVWkweBYItgGqnyeCY/eCBnPZhTKcXToNdomJinI=
+github.com/ubgo/sqlb/contrib/migrate v0.1.13/go.mod h1:RzwPk78zwuS6VbH4wYv/IdzpXx03dSDkc2w+JSDyIRU=
 golang.org/x/crypto v0.37.0 h1:kJNSjF/Xp7kU0iB2Z+9viTPMW4EqqsrywMXLJOOsXSE=
 golang.org/x/crypto v0.37.0/go.mod h1:vg+k43peMZ0pUMhYmVAWysMK35e6ioLh3wB8ZCAfbVc=
 golang.org/x/mod v0.41.0 h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c=

@@ -41,16 +41,19 @@ const (
 	TableNameFiles       = "fs_files"
 	TableNameAttachments = "fs_attachments"
 	// TableNameMigrations is the migration ledger of records v0.1.2 and
-	// earlier. Migrate reads it once to carry its rows over to
-	// TableNameLedger and never writes or drops it; once no instance of an
-	// earlier release is left, an operator may drop it.
+	// earlier. Migrate reads it to adopt its rows (Store.LegacyLedgers)
+	// and never writes or drops it; once no instance of a numbered release
+	// is left, an operator may drop it.
 	TableNameMigrations = "fs_migrations"
-	// TableNameLedger is the migration ledger Migrate keeps, the table of
-	// github.com/ubgo/sqlb's contrib/migrate ledger.
+	// TableNameLedger is the migration ledger of records v0.1.3 to v0.1.5,
+	// a github.com/ubgo/sqlb contrib/migrate ledger of the module's own.
+	// Migrate reads it to adopt its rows and never writes or drops it; the
+	// ledger auto mode keeps is sqlb's central one (sqlb_migrations).
 	TableNameLedger = "fs_sqlb_migrations"
-	// TableNameMigrationLock holds the SQLite migration lock: one row
-	// while a Migrate runs, none otherwise. Postgres and MySQL use session
-	// locks and never create it.
+	// TableNameMigrationLock held the SQLite migration lock of records
+	// v0.1.3 to v0.1.5: one row while their Migrate ran. Auto mode takes
+	// the ledger's own lock (sqlb_migrations_lock) instead; an operator
+	// may drop the table once no numbered release is left.
 	TableNameMigrationLock = "fs_sqlb_migrations_lock"
 )
 

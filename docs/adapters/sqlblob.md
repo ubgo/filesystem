@@ -52,7 +52,7 @@ On Postgres and MySQL open the pool as usual; nothing in the driver changes but 
 
 ## Step 3 — Open a disk
 
-Give the driver the pool, the pool's sqlb dialect, a table name and the size cap, create the table once with `Migrate`, and wrap the driver in a Disk. `New` runs no SQL; `Migrate` runs `CREATE TABLE IF NOT EXISTS`, so it is safe on every start (the program opens a second disk over the same table in Step 9 and runs it again).
+Give the driver the pool, the pool's sqlb dialect, a table name and the size cap, create the table once with `Migrate`, and wrap the driver in a Disk. `New` runs no SQL; `Migrate` is [sqlb's auto mode](https://github.com/ubgo/sqlb/tree/main/contrib/migrate#auto-mode) over the driver's table: it creates the table where it does not exist, adopts one an earlier release created as it is, and records the driver's state in the central ledger `sqlb_migrations`, so it is safe on every start (the program opens a second disk over the same table in Step 9 and runs it again).
 
 <!-- ds:block id=opendisk-zrrtfejx -->
 **openDisk** · [`examples/adapters-sqlblob/main.go:84-98`](../../examples/adapters-sqlblob/main.go#L84-L98)
@@ -78,7 +78,7 @@ func openDisk(ctx context.Context, db *sql.DB, opts ...filesystem.Option) (*file
 
 The dialect is `sqlb.SQLiteDialect{}`, `sqlb.PostgresDialect{}` or `sqlb.MySQLDialect{}`; any other is refused with `CodeUnsupported`. A missing `DB` or `Dialect`, a negative `MaxObjectSize` or a table name that is not a plain identifier (letters, digits and underscores, at most 63, not starting with a digit) is `CodeInvalidArgument`, so a name read from configuration can never carry SQL. An empty `Table` means `DefaultTable`, `filesystem_blobs`. Two drivers over two tables of one database are two independent disks: one table for avatars with a 1 MiB cap and another for exports with a larger one is a normal setup.
 
-Two more fields fit the table into a database you already run. `Schema` puts it in a schema other than the connection's default (a Postgres schema, a MySQL database, an attached SQLite database), checked like `Table`; `Migrate` creates the table there but not the schema, which your migrations own. `Clock` stamps each written or copied row instead of the wall clock, for deterministic tests or several application servers whose clocks disagree:
+Two more fields fit the table into a database you already run. `Schema` puts it in a schema other than the connection's default (a Postgres schema, a MySQL database, an attached SQLite database), checked like `Table`; `Migrate` creates the table there, and on Postgres and MySQL keeps its ledger there too, so the role that migrates needs `CREATE` on that schema only; the schema itself is yours to create. `Clock` stamps each written or copied row instead of the wall clock, for deterministic tests or several application servers whose clocks disagree:
 
 ```go
 drv, err := sqlblob.New(sqlblob.Config{
@@ -92,7 +92,7 @@ The column names are fixed: the driver relies on every column's type and on the 
 
 ## Step 4 — Or run the schema yourself
 
-An application that applies its own migrations (goose, atlas, a SQL file in the repository) runs the statement `Schema()` returns instead of calling `Migrate`. Building a driver to read it is free, since `New` touches nothing.
+An application that migrates its own tables with sqlb's auto mode passes `drv.Contribution()` in its one `migrate.Auto` call instead of calling `Migrate`: owner `ubgo/filesystem/sqlblob` (`sqlblob.MigrationOwner`, with `@<schema>.<table>` or `@<table>` for another table), generation 1. One that applies its own migrations (goose, atlas, a SQL file in the repository) runs the statement `Schema()` returns; a later `Migrate` adopts the table it made with no change. Building a driver to read either is free, since `New` touches nothing.
 
 <!-- ds:block id=printschema-e57cnyep -->
 **printSchema** · [`examples/adapters-sqlblob/main.go:105-118`](../../examples/adapters-sqlblob/main.go#L105-L118)
@@ -346,7 +346,7 @@ signed download: status 200, "new"
 - **Memory per operation.** A write holds the whole body in memory before the statement runs. A full read selects the whole value and holds it too (only a ranged read holds just the range), and `Copy` passes the bytes through the application's process. Twenty concurrent 16 MiB uploads are 320 MiB of heap; keep the cap low, refuse oversized requests early with the [upload handler's size limits](../concepts/uploads.md), and bound how many uploads your server accepts at once.
 - **The driver takes a pool, not your transaction.** Each write is its own statement and `Copy` and `Move` open their own transactions, so writing an object cannot join the transaction that inserts your business row. Use the [records](../records/README.md) module for files as rows, which orders the two writes so a failure never leaves a row pointing at a missing object (see [Consistency](../concepts/consistency.md)).
 - **SQLite has one writer.** Every write, `Copy` and `Move` takes the database's write lock; without a busy timeout a concurrent writer fails at once with `database is locked`. Open the file as in Step 2, and keep the pool small (`db.SetMaxOpenConns`) if writes queue for a long time.
-- **`Migrate` only creates.** It runs `CREATE TABLE IF NOT EXISTS` and never alters an existing table, so a table of the same name created earlier with other columns is left as it is, and the first write fails. Give the table its own name, and if migrations are yours, run `Schema()`'s statement as one of them (Step 4) rather than also calling `Migrate`.
+- **A table of the same name with other columns.** `Migrate` compares the table with the driver's declaration: a column it can add is added, and a difference it does not change in place (another type, another primary key) refuses the start with `CodeInvalidArgument`, naming it, with nothing changed. Give the table its own name.
 - **Compare-and-swap compares content, not versions.** The ETag is the SHA-256 of the bytes: if another writer stores the same bytes with new metadata or headers between your read and your swap, the ETag is unchanged and your swap still succeeds, overwriting their metadata. Guard metadata-only changes some other way, such as a version column in a table of your own. A swap on a missing key is `CodeConflict`, not `CodeNotFound`. On MySQL, which does not count an update that changed nothing, the driver re-reads the row and treats an unchanged one as a success.
 - **No signed or public URLs without a signer.** `SignedURL` is `CodeUnsupported` until the disk has `WithURLSigner`, and the links then point at your own server, which must mount `fshttp.Signed` (Step 9). Browsers cannot upload straight to a table the way they upload to a bucket; a signed PUT link goes through your server too.
 - **Hand-edited rows are reported, not repaired.** A `metadata` value that is not a JSON object makes `Stat` and `List` fail for that key instead of serving it without its metadata. Edit rows through the Disk, or keep the column valid JSON.

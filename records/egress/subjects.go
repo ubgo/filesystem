@@ -7,7 +7,6 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
 // TableNameSubjects is the per-subject breakdown (WithPerSubject): one
@@ -102,19 +101,18 @@ func (p *Plugin) subjectOf(ctx context.Context, sv records.Served) (string, erro
 	return sv.Subject, nil
 }
 
-// subjectMigration creates fs_egress_subjects.
-func subjectMigration(engine string) ([]string, error) {
-	t := records.TypesFor(engine)
-	return records.NewDDL(engine).CreateTable(records.Table{
+// subjectTable is fs_egress_subjects as migration 0002 created it.
+func subjectTable(t records.SQLTypes) records.Table {
+	return records.Table{
 		Table: SubjectTable,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(SubjectScope, t.Key), records.Column(SubjectKind, t.Short), records.Column(SubjectID, t.Key),
 			records.Column(SubjectDay, t.Short), records.Column(SubjectBytes, t.Int), records.Column(SubjectRequests, t.Int),
 			records.Column(SubjectUpdatedAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{SubjectScope, SubjectKind, SubjectID, SubjectDay},
+		PrimaryKey: []records.IndexColumn{records.Key(SubjectScope), records.Key(SubjectKind), records.Key(SubjectID), records.Key(SubjectDay)},
 		Indexes:    []records.Index{{Name: "fs_egress_subjects_day", Columns: []records.IndexColumn{records.Key(SubjectDay)}}},
-	}).Statements()
+	}
 }
 
 // chargeSubject adds a read to its subject's bucket day when it has one

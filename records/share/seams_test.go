@@ -97,8 +97,8 @@ func TestTokenBytes(t *testing.T) {
 	}
 	for _, n := range []int{0, 16, share.MinTokenBytes - 1, share.MaxTokenBytes + 1} {
 		p := share.New(share.WithTokenBytes(n))
-		if _, err := p.Migrations(records.EngineSQLite); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
-			t.Errorf("%d bytes: Migrations = %v", n, err)
+		if _, err := p.Contribution(d.store); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+			t.Errorf("%d bytes: Contribution = %v", n, err)
 		}
 		if _, err := p.Create(t.Context(), d.store, "t", d.file.ID, hour); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 			t.Errorf("%d bytes: Create = %v", n, err)

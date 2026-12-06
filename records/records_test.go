@@ -13,6 +13,7 @@ import (
 	"github.com/ubgo/filesystem/memory"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 func TestNewValidation(t *testing.T) {
@@ -48,46 +49,67 @@ type named string
 
 func (n named) Name() string { return string(n) }
 
-// migrator ships migrations; its statements can change between runs to
-// prove the checksum check.
+// migrator is a plugin of another module with a table of its own: it
+// declares the table, under the owner it names; its column type can change
+// between runs, and its contribution can fail.
 type migrator struct {
 	named
-	stmt  string
 	owner string
+	extra bool
+	clash bool
 	err   error
 }
 
-func (m *migrator) Migrations(engine string) ([]records.Migration, error) {
+// noteTable is the plugin's table and columns: fs_ prefixed, so
+// WithTableNames maps it.
+var (
+	noteTable = sqlb.Table{Name: "fs_quota_notes"}
+	noteScope = sqlb.Col[string](noteTable, "scope")
+	noteBytes = sqlb.Col[int64](noteTable, "bytes")
+	noteExtra = sqlb.Col[*string](noteTable, "extra")
+)
+
+func (m *migrator) Contribution(s *records.Store) (records.Contribution, error) {
 	if m.err != nil {
-		return nil, m.err
+		return records.Contribution{}, m.err
 	}
-	owner := m.owner
-	if owner == "" {
-		owner = string(m.named)
+	t := records.TypesFor(s.Engine())
+	cols := []records.ColumnSpec{records.Column(noteScope, t.Key), records.Column(noteBytes, t.Int)}
+	gen := 1
+	if m.extra {
+		cols, gen = append(cols, records.Column(noteExtra, t.Text)), 2
 	}
-	stmt := strings.NewReplacer("{key}", records.TypesFor(engine).Key, "{int}", records.TypesFor(engine).Int).Replace(m.stmt)
-	return []records.Migration{{Owner: owner, Name: "0001_plugin", Statements: []string{stmt}}}, nil
+	if m.clash {
+		// The core's own table, declared again by this owner.
+		return s.Contribute(m.owner, gen, nil, records.Table{Table: records.TableFiles, Columns: []records.ColumnSpec{records.Column(records.FileID, t.Key)}})
+	}
+	return s.Contribute(m.owner, gen, nil, records.Table{Table: noteTable, Columns: cols, PrimaryKey: []records.IndexColumn{records.Key(noteScope)}})
 }
 
+// TestMigrate: a plugin of another module contributes its table; Migrate
+// creates the core's and the plugin's tables, a second run writes nothing,
+// the install script applied by hand is adopted with no change, a release
+// that adds a column adds it, and a plugin with no owner or a failing
+// contribution is refused before anything runs.
 func TestMigrate(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 	mgr, _ := filesystem.NewManager()
-	p := &migrator{named: "quota", stmt: "CREATE TABLE quota_usage (scope {key} PRIMARY KEY, bytes {int} NOT NULL)"}
+	p := &migrator{named: "quota", owner: "acme/quota-notes"}
 	s, _ := records.New(db, testDialect(), mgr, records.WithPlugins(p, named("plain")))
-	done, err := s.Migrate(ctx)
-	if err != nil || strings.Join(done, ",") != "records/0001_files_and_attachments,records/0002_files_uploaded_by,records/0003_files_status,records/0004_files_object,records/0005_files_source,records/0006_files_expiry,records/0007_files_checksums,quota/0001_plugin" {
-		t.Fatalf("first migrate = %v, %v", done, err)
+	res, err := s.Migrate(ctx)
+	if err != nil || len(res.Applied) != 3 || res.Applied[0].Owner != "acme/quota-notes" {
+		t.Fatalf("first migrate = %v, %v", res.Applied.Text(), err)
 	}
-	if done, err := s.Migrate(ctx); err != nil || len(done) != 0 {
-		t.Errorf("second migrate = %v, %v", done, err)
+	if res, err := s.Migrate(ctx); err != nil || len(res.Applied) != 0 {
+		t.Errorf("second migrate = %v, %v", res.Applied.Text(), err)
 	}
 	sqlText, err := s.MigrationSQL()
-	if err != nil || !strings.Contains(sqlText, "CREATE TABLE IF NOT EXISTS") || !strings.Contains(sqlText, "fs_files") || !strings.Contains(sqlText, "-- quota 0001_plugin") {
+	if err != nil || !strings.Contains(sqlText, "CREATE TABLE ") || !strings.Contains(sqlText, "fs_files") || !strings.Contains(sqlText, "fs_quota_notes") {
 		t.Errorf("MigrationSQL = %v\n%s", err, sqlText)
 	}
-	// Applied by hand, the script records its migrations in the ledger, so
-	// Migrate then has nothing left to do.
+	// Applied by hand, the script makes every table as declared, so
+	// Migrate then only records each owner's state.
 	byHand := openDB(t)
 	conn, err := byHand.Conn(ctx)
 	if err != nil {
@@ -101,36 +123,43 @@ func TestMigrate(t *testing.T) {
 		}
 	}
 	_ = conn.Close()
-	fresh := &migrator{named: "quota", stmt: p.stmt}
-	sh, _ := records.New(byHand, testDialect(), mgr, records.WithPlugins(fresh, named("plain")))
-	if done, err := sh.Migrate(ctx); err != nil || len(done) != 0 {
-		t.Fatalf("Migrate after the script = %v, %v", done, err)
+	sh, _ := records.New(byHand, testDialect(), mgr, records.WithPlugins(&migrator{named: "quota", owner: p.owner}, named("plain")))
+	if res, err := sh.Migrate(ctx); err != nil || len(res.Applied) != 0 {
+		t.Fatalf("Migrate after the script = %v, %v", res.Applied.Text(), err)
 	}
-	p.stmt = "CREATE TABLE quota_usage (changed {int})"
-	if _, err := s.Migrate(ctx); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !strings.Contains(err.Error(), "changed after it was applied") {
-		t.Errorf("checksum drift = %v", err)
+	p.extra = true
+	if res, err := s.Migrate(ctx); err != nil || len(res.Applied) != 1 || res.Applied[0].Object != `table "fs_quota_notes" column "extra"` {
+		t.Errorf("the plugin's next release = %v, %v", res.Applied.Text(), err)
 	}
-	p.owner = "someone-else"
+	p.owner = ""
 	if _, err := s.Migrate(ctx); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
-		t.Errorf("foreign owner = %v", err)
+		t.Errorf("no owner = %v", err)
 	}
 	if _, err := s.MigrationSQL(); err == nil {
-		t.Error("MigrationSQL accepted a foreign owner")
+		t.Error("MigrationSQL accepted a plugin with no owner")
 	}
-	p.owner, p.err = "", errors.New("cannot write DDL")
-	if _, err := s.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "cannot write DDL") {
+	for name, call := range map[string]func() error{
+		"Contributions": func() error { _, err := s.Contributions(); return err },
+		"LegacyLedgers": func() error { _, err := s.LegacyLedgers(); return err },
+		"MigrateConfig": func() error { _, err := s.MigrateConfig(); return err },
+	} {
+		if err := call(); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+			t.Errorf("%s with a plugin with no owner = %v", name, err)
+		}
+	}
+	// A plugin that declares a table the core declares too is refused by
+	// Migrate and MigrationSQL, before anything runs.
+	p.owner, p.clash = "acme/quota-notes", true
+	if _, err := s.MigrationSQL(); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Errorf("MigrationSQL with two owners of fs_files = %v", err)
+	}
+	if _, err := s.Migrate(ctx); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Errorf("Migrate with two owners of fs_files = %v", err)
+	}
+	p.clash = false
+	p.owner, p.err = "acme/quota-notes", errors.New("cannot declare")
+	if _, err := s.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "cannot declare") {
 		t.Errorf("plugin error = %v", err)
-	}
-	// A failing statement is reported and not recorded.
-	db2 := openDB(t)
-	broken := &migrator{named: "broken", stmt: "NOT SQL"}
-	s2, _ := records.New(db2, testDialect(), mgr, records.WithPlugins(broken))
-	if _, err := s2.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "broken/0001_plugin") {
-		t.Errorf("bad statement = %v", err)
-	}
-	broken.stmt = "CREATE TABLE ok_now (x {int})"
-	if done, err := s2.Migrate(ctx); err != nil || len(done) != 1 {
-		t.Errorf("retry after a failed migration = %v, %v", done, err)
 	}
 	if got := records.TypesFor(records.EnginePostgres).Timestamp; got != "TIMESTAMPTZ" {
 		t.Errorf("Postgres timestamp = %q", got)
@@ -138,6 +167,15 @@ func TestMigrate(t *testing.T) {
 	m := records.Migration{Statements: []string{"a", "b"}}
 	if m.Checksum() == (records.Migration{Statements: []string{"ab"}}).Checksum() {
 		t.Error("checksum does not separate statements")
+	}
+	if _, err := s.Declare(records.Table{Table: noteTable}); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Errorf("a table with no column = %v", err)
+	}
+	if _, err := s.Contribute("acme/x", 1, nil, records.Table{Table: noteTable}); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Errorf("a contribution with a table with no column = %v", err)
+	}
+	if _, err := s.Declare(records.Table{Table: noteTable, Columns: []records.ColumnSpec{records.Column(noteScope, "TEXT")}, Indexes: []records.Index{{Name: "fs_quota_notes_x"}}}); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Errorf("an index with no column = %v", err)
 	}
 }
 
@@ -670,32 +708,36 @@ type pgErr struct{ state string }
 func (p pgErr) Error() string    { return "pg error " + p.state }
 func (p pgErr) SQLState() string { return p.state }
 
-// mysqlLock is the lock name records uses on MySQL, spelled out because
-// the test package cannot see it.
-const mysqlLock = "CONCAT('ubgo_fs_migrate_', LEFT(SHA1(COALESCE(DATABASE(), '')), 32))"
-
-// holdMySQLLock takes db's migration lock on a connection of its own until
-// the returned release runs.
-func holdMySQLLock(t *testing.T, db *sql.DB) (release func()) {
+// holdMigrationLock takes the migration lock Migrate takes on db, as sqlb
+// builds it from the Store's MigrateConfig, on a connection of its own,
+// until the returned release runs.
+func holdMigrationLock(t *testing.T, db *sql.DB, s *records.Store) (release func()) {
 	t.Helper()
-	holder, err := db.Conn(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	cfg, err := s.MigrateConfig()
+	must(t, err)
+	lc := cfg.Ledger.Lock
+	if lc.Name == "" {
+		lc.Name = migrate.DefaultLedgerTable
 	}
-	var got int64
-	if err := holder.QueryRowContext(t.Context(), "SELECT GET_LOCK("+mysqlLock+", 0)").Scan(&got); err != nil || got != 1 {
-		t.Fatalf("take lock = %d, %v", got, err)
+	lc.Wait = migrate.LockNoWait
+	lock, err := migrate.NewLock(s.Dialect(), lc)
+	must(t, err)
+	holder, err := db.Conn(t.Context())
+	must(t, err)
+	if err := lock.Lock(t.Context(), holder); err != nil {
+		t.Fatalf("take lock: %v", err)
 	}
 	return func() {
-		_, _ = holder.ExecContext(t.Context(), "SELECT RELEASE_LOCK("+mysqlLock+")")
+		_ = lock.Unlock(t.Context(), holder)
 		_ = holder.Close()
 	}
 }
 
 // TestMigrationLockHeldElsewhere proves that two instances migrating one
 // MySQL database at once do not both run: the second fails fast with
-// CodeUnavailable while the first holds the lock. A lock held on another
-// database of the same server does not get in the way.
+// CodeUnavailable while the first holds the lock. A lock held for another
+// database of the same server does not get in the way: two applications
+// on one server migrate independently.
 func TestMigrationLockHeldElsewhere(t *testing.T) {
 	if engine() != records.EngineMySQL {
 		t.Skip("the bounded lock wait is MySQL's")
@@ -704,16 +746,18 @@ func TestMigrationLockHeldElsewhere(t *testing.T) {
 	db := openDB(t)
 	mgr, _ := filesystem.NewManager()
 	s, _ := records.New(db, testDialect(), mgr, records.WithMigrationLockWait(0))
+	other := openDB(t)
+	so, _ := records.New(other, testDialect(), mgr)
 
-	releaseOther := holdMySQLLock(t, openDB(t))
-	defer releaseOther()
-	release := holdMySQLLock(t, db)
+	release := holdMigrationLock(t, db, s)
 	if _, err := s.Migrate(ctx); filesystem.CodeOf(err) != filesystem.CodeUnavailable {
 		t.Errorf("migrate while another instance holds the lock = %v", err)
 	}
 	release()
+	releaseOther := holdMigrationLock(t, other, so)
+	defer releaseOther()
 	if _, err := s.Migrate(ctx); err != nil {
-		t.Errorf("migrate after release, with another database's lock held = %v", err)
+		t.Errorf("migrate with another database's lock held = %v", err)
 	}
 }
 

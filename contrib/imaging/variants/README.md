@@ -85,7 +85,7 @@ func newHandler(s *records.Store, p *variants.Plugin) http.Handler {
 
 | Interface | Behaviour |
 |---|---|
-| `records.Migrator` | Creates `fs_variants` (migration `variants/0001_variants`) and its scope index (`variants/0002_variants_scope`) |
+| `records.Contributor` | Declares `fs_variants` and its scope index under owner `ubgo/filesystem/contrib/imaging/variants` (`MigrationOwner`, `Generation` 1), the shape numbered migrations `variants/0001_variants` and `0002_variants_scope` left, which `Migrate` adopts |
 | `records.FileDiskMover` | `MoveFileDisk`, inside `Store.MoveFile`'s transaction: copies the file's variant objects to the new disk (size checked), points their rows at it, deletes the old objects after the commit and the copies on rollback |
 | `records.DiskRenamer` | `RenameDisk` rewrites `fs_variants.disk` from the old name to the new inside `Store.RenameDisk`'s transaction; an error rolls the whole rename back |
 | `records.HeldCounter` | `HeldBytes`; each generated variant is reported with `Store.Hold` in the transaction that records it, and each deleted one with `Store.Release` in the transaction that deletes its row, so `records.UsageHooks` plugins (quota) count variants |

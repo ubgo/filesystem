@@ -130,7 +130,7 @@ curl -s "${ANA[@]}" $A/api/activity
 The first half opens the local disk, the database and the records Store with its plugins, then migrates:
 
 <!-- ds:block id=new-pd9xke6p lines=1-40 -->
-**New** · [`examples/drive/main.go:80-144`](main.go#L80-L144)
+**New** · [`examples/drive/main.go:80-119`](main.go#L80-L119)
 
 ```go
 func New(ctx context.Context, dataDir, baseURL string, secret []byte) (*App, error) {
@@ -179,7 +179,7 @@ func New(ctx context.Context, dataDir, baseURL string, secret []byte) (*App, err
 The second half mounts the HTTP routes:
 
 <!-- ds:block id=new-pd9xke6p lines=41-65 -->
-**New** · [`examples/drive/main.go:80-144`](main.go#L80-L144)
+**New** · [`examples/drive/main.go:120-144`](main.go#L120-L144)
 
 ```go
 	files, err := recordshttp.Handler(recordshttp.Config{

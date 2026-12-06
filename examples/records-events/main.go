@@ -1,7 +1,7 @@
 // Command records-events shows how an application takes part in what the
 // records Store does, by installing its own plugins: one that is told of
 // every change (EventHooks) and keeps a changelog table of its own
-// (Migrator), with work that must wait for the commit (AfterCommit); one
+// (Contributor), with work that must wait for the commit (AfterCommit); one
 // that stamps and guards files (FileHooks); and one that vets new
 // content (ReplaceHooks). One run produces every event kind.
 //
@@ -28,7 +28,6 @@ import (
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/upload"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
 // Decisions of this demo app, not of the library.
@@ -81,23 +80,22 @@ type Changelog struct {
 	Sent []string
 }
 
-// Name implements records.Plugin; it owns the plugin's migrations.
+// Name implements records.Plugin.
 func (c *Changelog) Name() string { return "changelog" }
 
-// Migrations implements records.Migrator: the table is built with
-// records.DDL from the same typed columns OnEvent writes, spelled for the
-// engine by records.TypesFor.
-// ds:def id=changelog-migrations-b8j9my5y
-func (c *Changelog) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+// Contribution implements records.Contributor: the table is declared from
+// the same typed columns OnEvent writes, spelled for the Store's engine by
+// records.TypesFor, under the plugin's owner and generation.
+// ds:def id=changelog-contribution-6oktsmxc
+func (c *Changelog) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute("acme/changelog", 1, nil, records.Table{
 		Table: changes,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(changeScope, t.Key), records.Column(changeKind, t.Short),
 			records.Column(changeFileID, t.Key), records.Column(changeAt, t.Timestamp),
 		},
-	}).Statements()
-	return []records.Migration{{Owner: c.Name(), Name: "0001_changes", Statements: st}}, err
+	})
 }
 
 // OnEvent implements records.EventHooks. Its insert joins the change's
