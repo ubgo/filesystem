@@ -708,20 +708,13 @@ type pgErr struct{ state string }
 func (p pgErr) Error() string    { return "pg error " + p.state }
 func (p pgErr) SQLState() string { return p.state }
 
-// holdMigrationLock takes the migration lock Migrate takes on db, as sqlb
-// builds it from the Store's MigrateConfig, on a connection of its own,
-// until the returned release runs.
-func holdMigrationLock(t *testing.T, db *sql.DB, s *records.Store) (release func()) {
+// holdMigrationLock takes, on a connection of its own to db, the MySQL
+// lock Migrate takes there: the central ledger's default lock, named per
+// database (migrate.MySQLNamedLock.PerDatabase), until the returned
+// release runs.
+func holdMigrationLock(t *testing.T, db *sql.DB) (release func()) {
 	t.Helper()
-	cfg, err := s.MigrateConfig()
-	must(t, err)
-	lc := cfg.Ledger.Lock
-	if lc.Name == "" {
-		lc.Name = migrate.DefaultLedgerTable
-	}
-	lc.Wait = migrate.LockNoWait
-	lock, err := migrate.NewLock(s.Dialect(), lc)
-	must(t, err)
+	lock := migrate.MySQLNamedLock{Name: migrate.DefaultLedgerTable, PerDatabase: true, Wait: migrate.LockNoWait}
 	holder, err := db.Conn(t.Context())
 	must(t, err)
 	if err := lock.Lock(t.Context(), holder); err != nil {
@@ -747,14 +740,13 @@ func TestMigrationLockHeldElsewhere(t *testing.T) {
 	mgr, _ := filesystem.NewManager()
 	s, _ := records.New(db, testDialect(), mgr, records.WithMigrationLockWait(0))
 	other := openDB(t)
-	so, _ := records.New(other, testDialect(), mgr)
 
-	release := holdMigrationLock(t, db, s)
+	release := holdMigrationLock(t, db)
 	if _, err := s.Migrate(ctx); filesystem.CodeOf(err) != filesystem.CodeUnavailable {
 		t.Errorf("migrate while another instance holds the lock = %v", err)
 	}
 	release()
-	releaseOther := holdMigrationLock(t, other, so)
+	releaseOther := holdMigrationLock(t, other)
 	defer releaseOther()
 	if _, err := s.Migrate(ctx); err != nil {
 		t.Errorf("migrate with another database's lock held = %v", err)

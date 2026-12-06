@@ -119,7 +119,7 @@ The script records nothing: a later `Migrate` finds every table as declared and 
 | Engine | Lock | Waiting |
 |---|---|---|
 | Postgres | a transaction-level advisory lock named after the ledger (`sqlb_migrations`) | without a bound; the server releases it when the holder's transaction ends |
-| MySQL | `GET_LOCK` named after the ledger | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable` |
+| MySQL | `GET_LOCK` named after the ledger and the connection's database, so two applications on one server, each in its own database, never wait on each other's runs | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable` |
 | SQLite | a row in `sqlb_migrations_lock` | at most `WithMigrationLockWait`, then `unavailable`. A row left by a process that crashed mid-run is taken over after 15 minutes (`migrate.DefaultStaleAfter`); delete it by hand to go on sooner |
 
 A negative wait makes `records.New` fail with `invalid_argument`. On SQLite, two processes migrating one fresh file at the same moment both succeed and create each table once, whether the DSN sets only a busy timeout (`_pragma=busy_timeout(5000)`) or also `journal_mode(WAL)`: the module's tests run each 20 times in a row. Open the file with a busy timeout.

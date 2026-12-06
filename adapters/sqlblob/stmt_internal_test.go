@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/ubgo/sqlb"
@@ -68,15 +67,16 @@ func TestSchemaReportsAnUnbuildableTable(t *testing.T) {
 	for _, dialect := range []sqlb.Dialect{sqlb.SQLiteDialect{}, sqlb.PostgresDialect{}, sqlb.MySQLDialect{}} {
 		d := &Driver{db: db, dialect: dialect, engine: sqlb.DialectName(dialect), cols: cols}
 		_, schemaErr := d.Schema()
-		if filesystem.CodeOf(schemaErr) != filesystem.CodeInvalidArgument || !errors.Is(schemaErr, ddl.ErrForeignColumn) {
-			t.Errorf("%s Schema: %v, want CodeInvalidArgument wrapping ddl.ErrForeignColumn", d.engine, schemaErr)
-		}
 		// Auto's validation refuses the contribution before it uses the
-		// database (ErrInvalid), naming the reason; it does not wrap the
-		// ddl error itself.
-		err := d.Migrate(context.Background())
-		if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !errors.Is(err, migrate.ErrInvalid) || !strings.Contains(err.Error(), ddl.ErrForeignColumn.Error()) {
-			t.Errorf("%s Migrate: %v, want CodeInvalidArgument wrapping migrate.ErrInvalid and naming ddl.ErrForeignColumn", d.engine, err)
+		// database (migrate.ErrInvalid), wrapping the builder's error.
+		migrateErr := d.Migrate(context.Background())
+		for call, err := range map[string]error{"Schema": schemaErr, "Migrate": migrateErr} {
+			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !errors.Is(err, ddl.ErrForeignColumn) {
+				t.Errorf("%s %s: %v, want CodeInvalidArgument wrapping ddl.ErrForeignColumn", d.engine, call, err)
+			}
+		}
+		if !errors.Is(migrateErr, migrate.ErrInvalid) {
+			t.Errorf("%s Migrate: %v, want migrate.ErrInvalid", d.engine, migrateErr)
 		}
 	}
 }

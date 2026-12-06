@@ -87,6 +87,14 @@ func TestLedgerFailures(t *testing.T) {
 	if _, err := newStore(db).Migrate(ctx); err == nil {
 		t.Error("ledger blocked by an index accepted")
 	}
+	// An earlier ledger (fs_migrations) of the wrong shape cannot be read:
+	// it lacks the four columns a ledger has, which the read checks first.
+	db = openDB(t)
+	exec(t, db, "CREATE TABLE "+records.TableNameMigrations+" (unrelated INTEGER)")
+	exec(t, db, "INSERT INTO "+records.TableNameMigrations+" VALUES (1)")
+	if _, err := newStore(db).Migrate(ctx); err == nil || !strings.Contains(err.Error(), records.TableNameMigrations) {
+		t.Errorf("malformed earlier ledger = %v", err)
+	}
 	// An earlier ledger row that does not scan.
 	db = openDB(t)
 	exec(t, db, "CREATE TABLE "+records.TableNameMigrations+" (owner TEXT, name TEXT, checksum TEXT, applied_at TIMESTAMP)")

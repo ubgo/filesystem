@@ -6,7 +6,7 @@ require (
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/records v0.1.1
 	github.com/ubgo/sqlb v0.1.9
-	github.com/ubgo/sqlb/contrib/migrate v0.1.13
+	github.com/ubgo/sqlb/contrib/migrate v0.1.15
 )
 
 require (
