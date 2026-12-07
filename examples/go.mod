@@ -26,7 +26,8 @@ require (
 	github.com/ubgo/filesystem/jobs v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/jobs/diskjobs v0.1.0
 	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.3
+	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/sdk/metric v1.47.0
@@ -52,7 +53,6 @@ require (
 	github.com/ncruces/go-sqlite3-wasm/v2 v2.1.35300 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/tus/lockfile v1.2.0 // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.3 // indirect
 	github.com/zclconf/go-cty v1.14.4 // indirect
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/mod v0.41.0 // indirect
