@@ -28,7 +28,7 @@ require (
 	github.com/ubgo/filesystem/contrib/svg/raster v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/video v0.1.1
 	github.com/ubgo/filesystem/contrib/videoplatform v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/filesystem/records v0.1.6
 	github.com/ubgo/sqlb v0.1.10
 	modernc.org/sqlite v1.60.1
 )
@@ -41,7 +41,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c // indirect
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.17 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.19 // indirect
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
