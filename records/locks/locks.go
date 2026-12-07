@@ -37,10 +37,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "locks"
 
 // TableNameLocks is the table the plugin owns: one row per locked file.
@@ -380,33 +380,39 @@ func (p *Plugin) clock(s *records.Store) time.Time {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Table,
-		Columns: []ddl.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Owner, t.Key),
-			records.Column(ExpiresAt, t.Timestamp), records.Column(LockedAt, t.Timestamp),
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/locks"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_locks and
+// fs_shared_locks in the shape migrations 0001 to 0003 left them.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Table,
+			Columns: []records.ColumnSpec{
+				records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Owner, t.Key),
+				records.Column(ExpiresAt, t.Timestamp), records.Column(LockedAt, t.Timestamp), records.Column(Token, t.Key).Default(""),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
+			Indexes:    []records.Index{{Name: "fs_locks_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}}},
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope, FileID},
-		Indexes:    []records.Index{{Name: "fs_locks_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}}},
-	}).Statements()
-	tokens, err2 := records.NewDDL(engine).AddColumn(Table, records.Column(Token, t.Key).Default("")).Statements()
-	shared, err3 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: SharedTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(SharedScope, t.Key), records.Column(SharedFileID, t.Key), records.Column(SharedOwner, t.Key),
-			records.Column(SharedExpiresAt, t.Timestamp), records.Column(SharedLockedAt, t.Timestamp), records.Column(SharedToken, t.Key),
+		records.Table{
+			Table: SharedTable,
+			Columns: []records.ColumnSpec{
+				records.Column(SharedScope, t.Key), records.Column(SharedFileID, t.Key), records.Column(SharedOwner, t.Key),
+				records.Column(SharedExpiresAt, t.Timestamp), records.Column(SharedLockedAt, t.Timestamp), records.Column(SharedToken, t.Key),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(SharedScope), records.Key(SharedFileID), records.Key(SharedOwner)},
+			Indexes:    []records.Index{{Name: "fs_shared_locks_expires", Columns: []records.IndexColumn{records.Key(SharedExpiresAt)}}},
 		},
-		PrimaryKey: []ddl.ColumnRef{SharedScope, SharedFileID, SharedOwner},
-		Indexes:    []records.Index{{Name: "fs_shared_locks_expires", Columns: []records.IndexColumn{records.Key(SharedExpiresAt)}}},
-	}).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_locks", Statements: st},
-		{Owner: PluginName, Name: "0002_lock_tokens", Statements: tokens},
-		{Owner: PluginName, Name: "0003_shared_locks", Statements: shared},
-	}, errors.Join(err, err2, err3)
+	)
 }
 
 // Lock checks a live file of scope out to owner for ttl. A file unlocked,

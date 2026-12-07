@@ -3,13 +3,15 @@ package audit_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"maps"
-	"strings"
 	"testing"
 
+	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/records/audit"
 	"github.com/ubgo/filesystem/records/internal/testdb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // notes is a plugin that reports its own changes with Store.Emit, the
@@ -59,9 +61,14 @@ func TestPluginEvents(t *testing.T) {
 	}
 }
 
-// TestUpgradeAddsSubjectDetail migrates a log that predates the subject
-// and detail columns and holds entries: they read back with neither, and
-// new entries keep both.
+// TestUpgradeAddsSubjectDetail migrates a log that lacks the subject and
+// detail columns and holds entries: auto mode adds both from the
+// declaration, the entries read back with neither, and new entries keep
+// both. On MySQL detail is NOT NULL with no default (a TEXT column takes no
+// literal default), which auto mode refuses to add to a table with rows:
+// the start is refused with nothing changed. No release left such a table
+// (every release ran migration 0002 with 0001), so this is drift, not an
+// upgrade path.
 func TestUpgradeAddsSubjectDetail(t *testing.T) {
 	ctx := t.Context()
 	e := newEnvWith(t, 0, []records.Plugin{notes{}})
@@ -69,10 +76,15 @@ func TestUpgradeAddsSubjectDetail(t *testing.T) {
 	for _, col := range []string{audit.ColSubject, audit.ColDetail} {
 		testdb.Exec(t, e.db, "ALTER TABLE "+audit.TableNameAudit+" DROP COLUMN "+col)
 	}
-	testdb.Exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0002_audit_subject_detail'")
-	done, err := e.store.Migrate(ctx)
-	if err != nil || strings.Join(done, ",") != "audit/0002_audit_subject_detail" {
-		t.Fatalf("upgrade = %v, %v", done, err)
+	res, err := e.store.Migrate(ctx)
+	if testdb.Engine() == records.EngineMySQL {
+		if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !errors.Is(err, migrate.ErrRefused) || len(res.Applied) != 0 {
+			t.Fatalf("MySQL: upgrade = %v, %v; want the NOT NULL detail column refused with nothing changed", res.Applied.Text(), err)
+		}
+		return
+	}
+	if err != nil || len(res.Applied) != 2 {
+		t.Fatalf("upgrade = %v, %v", res.Applied.Text(), err)
 	}
 	if err := (notes{}).pin(ctx, e.store, scope, f.ID, "pin_1", map[string]string{"k": "v"}); err != nil {
 		t.Fatal(err)
@@ -81,23 +93,6 @@ func TestUpgradeAddsSubjectDetail(t *testing.T) {
 	if len(page.Entries) != 2 || page.Entries[0].Detail["k"] != "v" || page.Entries[0].Subject != "pin_1" ||
 		page.Entries[1].Subject != "" || page.Entries[1].Detail != nil {
 		t.Fatalf("after the upgrade: %+v", page.Entries)
-	}
-}
-
-// TestSubjectDetailRunsTwice runs the 0002 statements again after they
-// applied, as after a crash before the ledger write. SQLite applies a
-// migration and its ledger row in one transaction, so it never needs to.
-func TestSubjectDetailRunsTwice(t *testing.T) {
-	if testdb.Engine() == records.EngineSQLite {
-		t.Skip("SQLite applies a migration and its ledger row in one transaction")
-	}
-	e := newEnv(t)
-	ms, err := e.p.Migrations(testdb.Engine())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, st := range ms[1].Statements {
-		testdb.Exec(t, e.db, st)
 	}
 }
 

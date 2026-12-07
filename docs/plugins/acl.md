@@ -39,7 +39,7 @@ func newStore(ctx context.Context, db *sql.DB) (*records.Store, *folders.Plugin,
 
 `Migrate` creates `fs_acl_grants`. Grant IDs come from the Store's generator (`records.WithIDs`, through `Store.NewID`), and `CreatedAt` from the Store's clock unless `acl.WithClock` sets one. Without `WithHierarchy` only grants on single files exist, and a folder grant is `invalid_argument` (the test `TestFolderGrantNeedsHierarchy` pins it). The disk signs URLs only because the HTTP route in step 4 redirects to one.
 
-Check: `Migrate` returns `acl/0001_grants` among the applied migrations.
+Check: `Migrate` reports `table "fs_acl_grants"` among the changes it applied for `ubgo/filesystem/records/acl`.
 
 ## Step 2 — Grant
 
@@ -226,7 +226,7 @@ go test ./records-acl
 - `invalid_argument` on `Grant`: an unknown level (with `WithLevels`, the default `read`, `write` and `admin` are unknown too), a subject over `acl.MaxSubjectBytes` (191), an `ExpiresAt` that is not in the future, or a file, folder or container that does not exist in the scope. Grants never cross scopes.
 - A grant that stopped working at a set time: it had an `ExpiresAt`; `Grants` still lists it until `Prune` deletes it.
 - An allow that seems ignored with `WithDeny`: a deny for one of the subjects sits on the file, a folder above it or a container holding it. `GrantsOf` for each subject shows it. To let an explicit allow below win, use `WithPrecedence(acl.MostSpecific)`.
-- A second level that replaces the first: the plugin has no `WithLevelsPerSubject`. With it, `unavailable` on a second level means migration `acl/0004_grants_level_key` has not run yet.
+- A second level that replaces the first: the plugin has no `WithLevelsPerSubject`. With it, `unavailable` on a second level means `Migrate` has not run since the option was turned on: it adds the wider unique key and drops the narrower one.
 - Checking a listing one file at a time: `Can` is a query per file. For "files I can see" listings, filter by folder (the folders the subject can reach, from `GrantsOf`) rather than calling `Can` on every row.
 - Grants on a deleted folder stay in the table but match nothing, since folder IDs are never reused; files' grants go with their purge, and every grant with `Store.PurgeScope`.
 - `Authorize` is the only gate: a handler of your own that serves bytes outside `recordshttp` must call `Can` itself.

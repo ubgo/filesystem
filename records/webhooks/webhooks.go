@@ -35,10 +35,10 @@ import (
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/upload"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "webhooks"
 
 // Table names of the plugin.
@@ -386,52 +386,53 @@ func (p *Plugin) Name() string { return PluginName }
 
 var _ records.EventHooks = (*Plugin)(nil)
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
-		Table: EndpointTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(EndpointID, t.Key), records.Column(EndpointScope, t.Key), records.Column(EndpointURL, t.Long),
-			records.Column(EndpointSecret, t.Doc), records.Column(EndpointKinds, t.Doc), records.Column(EndpointCreatedAt, t.Timestamp),
-		},
-		PrimaryKey: []ddl.ColumnRef{EndpointID},
-		Indexes:    []records.Index{{Name: "fs_webhook_endpoints_scope", Columns: []records.IndexColumn{records.Key(EndpointScope)}}},
-	}).CreateTable(records.Table{
-		Table: DeliveryTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(DeliveryID, t.Key), records.Column(DeliveryEndpointID, t.Key), records.Column(DeliveryScope, t.Key),
-			records.Column(DeliveryEventID, t.Key), records.Column(DeliveryKind, t.Short), records.Column(DeliveryPayload, t.Doc),
-			records.Column(DeliveryState, t.Short), records.Column(DeliveryAttempts, t.Int), records.Column(DeliveryNextAt, t.Timestamp),
-			records.Column(DeliveryLastError, t.Text), records.Column(DeliveryCreatedAt, t.Timestamp), records.Column(DeliveryUpdatedAt, t.Timestamp),
-		},
-		PrimaryKey: []ddl.ColumnRef{DeliveryID},
-		Indexes: []records.Index{
-			{Name: "fs_webhook_deliveries_due", Columns: []records.IndexColumn{records.Key(DeliveryState), records.Key(DeliveryNextAt)}},
-			{Name: "fs_webhook_deliveries_endpoint", Columns: []records.IndexColumn{records.Key(DeliveryEndpointID), records.Key(DeliveryCreatedAt)}},
-		},
-	}).Statements()
-	global, err2 := records.NewDDL(engine).AddColumn(EndpointTable, records.Column(EndpointGlobal, t.Int).Default(endpointScoped)).Statements()
-	headers, err3 := headersColumn(engine, t).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_webhooks", Statements: st},
-		{Owner: PluginName, Name: "0002_webhooks_global", Statements: global},
-		{Owner: PluginName, Name: "0003_webhooks_headers", Statements: headers},
-	}, errors.Join(err, err2, err3)
-}
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/webhooks"
 
-// headersColumn adds ColDeliveryHeaders, "" on every existing delivery.
-// MySQL gives a TEXT column no literal default, so there it is added
-// nullable, back-filled with "" and then made NOT NULL. Every statement
-// can run again after a crash before the ledger write (records.DDL).
-func headersColumn(engine string, t records.SQLTypes) *records.DDL {
-	if engine != records.EngineMySQL {
-		return records.NewDDL(engine).AddColumn(DeliveryTable, records.Column(DeliveryHeaders, t.Doc).Default(""))
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_webhook_endpoints and
+// fs_webhook_deliveries in the shape migrations 0001 to 0003 left them.
+// MySQL gives a TEXT column no literal default, so there headers has none
+// (0003 added it nullable, filled it with "" and made it NOT NULL); every
+// delivery holds "" or its headers.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	headers := records.Column(DeliveryHeaders, t.Doc).Default("")
+	if s.Engine() == records.EngineMySQL {
+		headers = records.Column(DeliveryHeaders, t.Doc)
 	}
-	return records.NewDDL(engine).AddColumn(DeliveryTable, records.Column(DeliveryHeaders, t.Doc).Nullable()).
-		// A data backfill, not DDL: written by hand, and re-runnable.
-		Raw("UPDATE "+TableNameDeliveries+" SET "+ColDeliveryHeaders+" = '' WHERE "+ColDeliveryHeaders+" IS NULL").
-		ModifyColumn(DeliveryTable, records.Column(DeliveryHeaders, t.Doc))
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: EndpointTable,
+			Columns: []records.ColumnSpec{
+				records.Column(EndpointID, t.Key), records.Column(EndpointScope, t.Key), records.Column(EndpointURL, t.Long),
+				records.Column(EndpointSecret, t.Doc), records.Column(EndpointKinds, t.Doc), records.Column(EndpointCreatedAt, t.Timestamp),
+				records.Column(EndpointGlobal, t.Int).Default(endpointScoped),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(EndpointID)},
+			Indexes:    []records.Index{{Name: "fs_webhook_endpoints_scope", Columns: []records.IndexColumn{records.Key(EndpointScope)}}},
+		},
+		records.Table{
+			Table: DeliveryTable,
+			Columns: []records.ColumnSpec{
+				records.Column(DeliveryID, t.Key), records.Column(DeliveryEndpointID, t.Key), records.Column(DeliveryScope, t.Key),
+				records.Column(DeliveryEventID, t.Key), records.Column(DeliveryKind, t.Short), records.Column(DeliveryPayload, t.Doc),
+				records.Column(DeliveryState, t.Short), records.Column(DeliveryAttempts, t.Int), records.Column(DeliveryNextAt, t.Timestamp),
+				records.Column(DeliveryLastError, t.Text), records.Column(DeliveryCreatedAt, t.Timestamp), records.Column(DeliveryUpdatedAt, t.Timestamp),
+				headers,
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(DeliveryID)},
+			Indexes: []records.Index{
+				{Name: "fs_webhook_deliveries_due", Columns: []records.IndexColumn{records.Key(DeliveryState), records.Key(DeliveryNextAt)}},
+				{Name: "fs_webhook_deliveries_endpoint", Columns: []records.IndexColumn{records.Key(DeliveryEndpointID), records.Key(DeliveryCreatedAt)}},
+			},
+		},
+	)
 }
 
 // Secret is an endpoint's signing secret, "whsec_" and base64 as Standard

@@ -1,0 +1,16 @@
+func migrate(ctx context.Context, store *records.Store, out io.Writer) error {
+	res, err := store.Migrate(ctx)
+	if err != nil {
+		return err
+	}
+	if len(res.Applied) == 0 {
+		_, err = fmt.Fprintln(out, "schema is up to date")
+		return err
+	}
+	for _, c := range res.Applied {
+		if _, err := fmt.Fprintln(out, "applied", c.Owner+":", c.Object); err != nil {
+			return err
+		}
+	}
+	return nil
+}

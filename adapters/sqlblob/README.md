@@ -25,8 +25,10 @@ go get github.com/ubgo/filesystem/adapters/sqlblob
 
 | Method | Does |
 |---|---|
-| `Migrate(ctx)` | Creates the table if it does not exist; safe on every start |
-| `Schema()` | The `CREATE TABLE IF NOT EXISTS` statement, for an application's own migration tool |
+| `Migrate(ctx)` | `migrate.Auto` (sqlb's auto mode) over `Contribution` and `MigrateConfig`: creates the table where it does not exist, adopts one an earlier release created as it is, records the driver's state in the central ledger; safe on every start, from several processes |
+| `Contribution()` | The table as auto mode takes it, owner `MigrationOwner` (`ubgo/filesystem/sqlblob`, with `@<schema>.<table>` or `@<table>` for another table), `Generation`, for an application's own `migrate.Auto` call |
+| `MigrateConfig()` | The `migrate.Config` `Migrate` runs with: the central ledger, in `Schema` on Postgres and MySQL |
+| `Schema()` | The `CREATE TABLE IF NOT EXISTS` statement (`migrate.Install` over `Contribution`), for an application's own migration tool; a later `Migrate` adopts the table it made |
 | `Native()` | The `*sql.DB`, for `filesystem.As[*sql.DB]` |
 
 ## Capabilities

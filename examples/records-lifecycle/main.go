@@ -27,7 +27,7 @@ import (
 	"github.com/ubgo/filesystem/memory"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // Decisions of this demo app, not of the library.
@@ -47,23 +47,27 @@ const (
 	trashRetention = 30 * 24 * time.Hour
 )
 
-// users is the application's own table, created beside the fs_ tables
-// with the same builder the library's tables use (records.DDL).
+// users is the application's own table, declared beside the fs_ tables
+// with the same vocabulary the library's tables use (records.Table), and
+// migrated in the same auto-mode run.
 var (
 	users     = sqlb.Table{Name: "users"}
 	userID    = sqlb.Col[string](users, "id")
 	userEmail = sqlb.Col[string](users, "email")
 )
 
-// usersDDL is the statements creating the users table on engine.
-func usersDDL(engine string) ([]string, error) {
+// usersTable is the users table as the application declares it.
+func usersTable(engine string) records.Table {
 	t := records.TypesFor(engine)
-	return records.NewDDL(engine).CreateTable(records.Table{
+	return records.Table{
 		Table:      users,
-		Columns:    []ddl.ColumnSpec{records.Column(userID, t.Key), records.Column(userEmail, t.Text)},
-		PrimaryKey: []ddl.ColumnRef{userID},
-	}).Statements()
+		Columns:    []records.ColumnSpec{records.Column(userID, t.Key), records.Column(userEmail, t.Text)},
+		PrimaryKey: []records.IndexColumn{records.Key(userID)},
+	}
 }
+
+// appOwner is the application's owner in the migration ledger.
+const appOwner = "acme/app"
 
 // errAbort is the error the rollback demo returns from its transaction.
 var errAbort = errors.New("request failed after the purge")
@@ -101,9 +105,10 @@ type Clock struct{ now time.Time }
 // Now returns the clock's time.
 func (c *Clock) Now() time.Time { return c.now }
 
-// newStore wires a Store with a test clock and an object error handler.
-// The handler receives object deletions that failed after a commit, when
-// no caller is left to return them to: log them or queue a retry.
+// newStore wires a Store with a test clock and an object error handler,
+// and migrates the database with the application's users table. The
+// handler receives object deletions that failed after a commit, when no
+// caller is left to return them to: log them or queue a retry.
 // ds:def id=newstore-8hms7sx8
 func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (*records.Store, error) {
 	disks, err := newDisks()
@@ -120,15 +125,22 @@ func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.Migrate(ctx); err != nil {
+	// One auto-mode run for the library's tables and the application's
+	// own: the Store's contributions, the users table, and the Store's
+	// legacy ledgers for a database a numbered release migrated.
+	modules, err := s.Contributions()
+	if err != nil {
 		return nil, err
 	}
-	st, err := usersDDL(records.EngineSQLite)
-	for _, q := range st {
-		if err == nil {
-			_, err = db.ExecContext(ctx, q)
-		}
+	legacy, err := s.LegacyLedgers()
+	if err != nil {
+		return nil, err
 	}
+	app, err := s.Contribute(appOwner, 1, nil, usersTable(s.Engine()))
+	if err != nil {
+		return nil, err
+	}
+	_, err = migrate.Auto(ctx, db, migrate.Config{Dialect: s.Dialect(), Legacy: legacy}, append(modules, app.Contribution)...)
 	return s, err
 }
 

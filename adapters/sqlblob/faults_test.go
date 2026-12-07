@@ -12,6 +12,7 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/adapters/sqlblob"
 	"github.com/ubgo/filesystem/records/recordstest"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // faultyDriver opens a migrated driver over a pool whose database steps
@@ -43,7 +44,9 @@ func seed(t *testing.T, drv *sqlblob.Driver) {
 // TestEveryDatabaseStepFailsCleanly measures how many database steps each
 // operation takes, then reruns it on a fresh database once per step with
 // that step failing: every run must return the injected error, never
-// swallow it or report success.
+// swallow it or report success. Migrate is sqlb's auto mode, whose SQLite
+// lock retries its own statements through contention: a run that succeeds
+// there must have left the database current.
 func TestEveryDatabaseStepFailsCleanly(t *testing.T) {
 	ctx := context.Background()
 	// Each op gets the ETag of "src", read before the faults are armed.
@@ -103,7 +106,18 @@ func TestEveryDatabaseStepFailsCleanly(t *testing.T) {
 			for n := 1; n <= steps; n++ {
 				drv, faults, etag := prepared(t)
 				faults.Arm(n)
-				if err := op(drv, etag); !errors.Is(err, recordstest.ErrInjected) {
+				err := op(drv, etag)
+				if name == "migrate" && err == nil {
+					// sqlb's SQLite migration lock retries its own
+					// statements through contention (taking the lock row,
+					// deleting it); a step it retried may succeed, but only
+					// with the work done: the database must be current.
+					if cerr := migrate.Check(ctx, drv.Native(), drv.MigrateConfig(), drv.Contribution()); cerr != nil {
+						t.Errorf("step %d of %d failing: Migrate succeeded with the database not current: %v", n, steps, cerr)
+					}
+					continue
+				}
+				if !errors.Is(err, recordstest.ErrInjected) {
 					t.Errorf("step %d of %d failing: %v, want the injected error", n, steps, err)
 				}
 			}

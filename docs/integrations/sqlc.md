@@ -163,7 +163,7 @@ sqlc totals: 3 files, 25 bytes (trash included)
 
 The files describe tables the Store owns, so the module's tests check them against it on every engine (`task test:engines` runs them on Postgres and MySQL too):
 
-- `TestSchemaMatchesStore` creates the tables once with `Store.Migrate` and once from `schema.sql`, and compares every column's type, nullability and default and every index, as the engine's catalogue reports them. When a records migration adds a column, this test fails until `schema.sql` has it.
+- `TestSchemaMatchesStore` creates the tables once with `Store.Migrate` and once from `schema.sql`, and compares every column's type, nullability and default and every index, as the engine's catalogue reports them. When a records release declares a new column, this test fails until `schema.sql` has it.
 - `TestQueries` writes files and attachments through the Store, runs every query of `queries.sql` and compares each answer with the Store's own (`Store.Files`, `Store.Attachments`, …).
 - `TestSchemaWithMatchesPrefixedStore` and `TestQueriesWithPrefixedStore` do the same for `SchemaWith` and `QueriesWith` against a Store built with `WithTableNames`, and `TestMapNames` pins that only records names change.
 - `TestSqlcGenerate` runs the pinned sqlc (`go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1`, so nothing needs installing) for the three engines, from `FS()` and from `FSWith` with a prefix, and builds the generated Go. For generated code the build is the test, so it skips only when go cannot download sqlc, and says so. It is what found that MySQL needs the bare `LIMIT ?`. The first run builds sqlc, about a minute; later runs take a second or two.

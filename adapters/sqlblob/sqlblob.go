@@ -7,8 +7,11 @@
 //
 // It is a separate module that requires only the library and sqlb; it
 // imports no SQL driver, the application brings its own. The table is
-// created by Migrate (or the statement Schema returns, for an application's
-// own migration tool); New never runs DDL.
+// created by Migrate, which is github.com/ubgo/sqlb's contrib/migrate auto
+// mode over the driver's Contribution (an application that migrates its
+// modules with auto mode passes Contribution in its one migrate.Auto call
+// instead), or by the statements Schema returns, for an application's own
+// migration tool; New never runs DDL.
 //
 // A write reads the whole body into memory and stores it in one statement,
 // so readers see the old object or the new one, never a mix. A body larger
@@ -113,21 +116,6 @@ func New(cfg Config) (*Driver, error) {
 		clock = time.Now
 	}
 	return &Driver{db: cfg.DB, dialect: cfg.Dialect, engine: engine, cols: newColumns(cfg.Schema, table), maxSize: maxSize, clock: clock}, nil
-}
-
-// Migrate creates the table if it does not exist. It is safe to run on
-// every start.
-func (d *Driver) Migrate(ctx context.Context) error {
-	stmts, err := d.Schema()
-	if err != nil {
-		return err
-	}
-	for _, s := range stmts {
-		if _, err := d.db.ExecContext(ctx, s); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Native returns the *sql.DB, for the filesystem.As escape hatch (a query

@@ -231,23 +231,23 @@ Migrating at start-up is fine for one process. With several instances or a relea
 
 ```go
 func migrate(ctx context.Context, store *records.Store, out io.Writer) error {
-	applied, err := store.Migrate(ctx)
+	res, err := store.Migrate(ctx)
 	if err != nil {
 		return err
 	}
-	if len(applied) == 0 {
+	if len(res.Applied) == 0 {
 		_, err = fmt.Fprintln(out, "schema is up to date")
 		return err
 	}
-	for _, m := range applied {
-		if _, err := fmt.Fprintln(out, "applied", m); err != nil {
+	for _, c := range res.Applied {
+		if _, err := fmt.Fprintln(out, "applied", c.Owner+":", c.Object); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 ```
-<!-- /ds:block hash=503474 -->
+<!-- /ds:block hash=f3a3b5 -->
 
 ```sh
 start-production migrate
@@ -255,16 +255,18 @@ start-production migrate
 ```
 
 ```text
-applied records/0001_files_and_attachments
-applied records/0002_files_uploaded_by
-applied quota/0001_usage
-applied quota/0002_uploader_usage
-applied audit/0001_audit
-applied audit/0002_audit_subject_detail
+applied ubgo/filesystem/records: table "fs_attachments"
+applied ubgo/filesystem/records: table "fs_files"
+applied ubgo/filesystem/records/audit: table "fs_audit"
+applied ubgo/filesystem/records/audit: table "fs_audit_chain"
+applied ubgo/filesystem/records/quota: table "fs_quota_dimension_usage"
+applied ubgo/filesystem/records/quota: table "fs_quota_reservations"
+applied ubgo/filesystem/records/quota: table "fs_quota_uploader_usage"
+applied ubgo/filesystem/records/quota: table "fs_quota_usage"
 schema is up to date
 ```
 
-The core's migrations come first, then each plugin's in the order it was installed. `Migrate` takes a lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, waiting up to 60 seconds by default, `records.WithMigrationLockWait`), so two deploy jobs started together apply each migration once. On SQLite the lock is a row in `fs_sqlb_migrations_lock`, waited for the same way, with or without `journal_mode(WAL)` in the DSN ([Migrations, step 3](../records/migrations.md#step-3--several-instances-at-once)). A migration whose statements changed after it ran stops `Migrate` with `CodeInvalidArgument` instead of skipping or re-running it.
+`Migrate` is sqlb's auto mode over the core's tables and each plugin's: it creates what the database lacks, adds what a release declared since, and changes nothing on a database already in shape. Each change takes the ledger's lock across processes (a Postgres advisory lock; MySQL `GET_LOCK`, per database, waiting up to 60 seconds by default, `records.WithMigrationLockWait`; on SQLite a row in `sqlb_migrations_lock`, waited for the same way, with or without `journal_mode(WAL)` in the DSN), so two deploy jobs started together apply each change once ([Migrations, step 4](../records/migrations.md#step-4--several-instances-at-once)). A difference auto mode does not make in place stops `Migrate` with `CodeInvalidArgument`, naming it, with nothing of that owner changed. An application that migrates its own tables with auto mode passes the Store's contributions in its one `migrate.Auto` call instead ([Migrations, step 2](../records/migrations.md#step-2--the-applications-one-auto)).
 
 Teams that apply schema changes with their own tool (Atlas, Flyway, a DBA's review) print the SQL instead:
 
@@ -290,7 +292,7 @@ CREATE TABLE IF NOT EXISTS fs_attachments (id TEXT NOT NULL PRIMARY KEY, scope T
 …
 ```
 
-The script is rendered for the store's dialect; run the command against a Postgres store to get Postgres SQL. It creates the ledger (`fs_sqlb_migrations`) and records each migration in it after its statements, so a later `Migrate` on that database sees them as applied. It renders every migration and is not re-runnable: apply it once, to a database `Migrate` has not set up, and move an existing database forward with `Migrate`. The [migrations](../records/migrations.md) page has the details.
+The script is rendered for the store's dialect; run the command against a Postgres store to get Postgres SQL. It creates every declared table and index and records nothing, so a later `Migrate` on that database finds them as declared and writes only each owner's state. Apply it to an empty database, and move an existing database forward with `Migrate`. The [migrations](../records/migrations.md) page has the details.
 
 ## Step 5 — Scheduled clean-up
 
@@ -558,7 +560,7 @@ The library keeps no state in the process that instances would need to share, bu
 | Links work on one instance and `403` on another | The instances have different `FILES_SIGNING_KEYS`. |
 | Links stop working right after a deploy | The signing key changed without keeping the old one second in the list. |
 | Uploads fail with `unavailable` while the backend is fine | The scanner is down, and scanning fails closed. Check `scan.Clamd.Ping`. |
-| A migration fails with `invalid_argument` naming a changed migration | Someone edited a migration that already ran. Restore it and add a new migration instead. |
+| `Migrate` fails with `invalid_argument`: refused, nothing changed for an owner | The database differs from the release's declarations in a way auto mode does not change in place (each object is named). Fix the database or the declaration and deploy again ([Migrations](../records/migrations.md#what-can-go-wrong)). |
 | Storage costs grow although users delete files | The clean-up job is not running, or `upload.Sweep` points at the wrong prefix. Run `maintain` and read its counts. |
 | Requests take several times `opTimeout` during a backend outage | Each attempt gets its own timeout and Retry makes three. Lower `RetryOptions.Attempts` or the `Timeout` for request paths that must answer fast. |
 

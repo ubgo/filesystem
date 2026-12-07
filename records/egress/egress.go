@@ -33,11 +33,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger and the prefix
-// of its event kinds.
+// PluginName is the plugin's name and the prefix of its event kinds, and
+// the owner its numbered migrations were recorded under before auto mode.
 const PluginName = "egress"
 
 // TableNameDaily is the table the plugin owns: one row per scope and day.
@@ -189,23 +188,31 @@ func (p *Plugin) Name() string { return PluginName }
 
 var _ records.ServeHooks = (*Plugin)(nil)
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	subjects, err2 := subjectMigration(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Table,
-		Columns: []ddl.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(Day, t.Short), records.Column(Bytes, t.Int), records.Column(Requests, t.Int),
-			records.Column(ReportedBytes, t.Int), records.Column(ReportedRequests, t.Int), records.Column(UpdatedAt, t.Timestamp),
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/egress"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_egress_daily and
+// fs_egress_subjects in the shape migrations 0001 and 0002 left them.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Table,
+			Columns: []records.ColumnSpec{
+				records.Column(Scope, t.Key), records.Column(Day, t.Short), records.Column(Bytes, t.Int), records.Column(Requests, t.Int),
+				records.Column(ReportedBytes, t.Int), records.Column(ReportedRequests, t.Int), records.Column(UpdatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(Day)},
+			Indexes:    []records.Index{{Name: "fs_egress_daily_day", Columns: []records.IndexColumn{records.Key(Day), records.Key(Scope)}}},
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope, Day},
-		Indexes:    []records.Index{{Name: "fs_egress_daily_day", Columns: []records.IndexColumn{records.Key(Day), records.Key(Scope)}}},
-	}).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_egress_daily", Statements: st},
-		{Owner: PluginName, Name: "0002_egress_subjects", Statements: subjects},
-	}, errors.Join(err, err2)
+		subjectTable(t),
+	)
 }
 
 // OnServed implements records.ServeHooks: it adds the read's bytes and one

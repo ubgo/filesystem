@@ -30,7 +30,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *au
 ```
 <!-- /ds:block hash=d59042 -->
 
-Check: `Migrate` returns `audit/0001_audit` and `audit/0002_audit_subject_detail` among the migrations it applied on the first run, and nothing on the next.
+Check: `Migrate` reports `fs_audit` and `fs_audit_chain` among the tables it created for `ubgo/filesystem/records/audit` on the first run, and nothing on the next.
 
 ## Step 2 — Name the actor once per request
 

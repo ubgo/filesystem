@@ -109,7 +109,7 @@ func (a *App) openStore(ctx context.Context, dataDir, base string, secret []byte
 ```
 <!-- /ds:block hash=dfe6cf -->
 
-`Migrate` creates the core fs_ tables and each plugin's own (`fs_quota_usage`, `fs_file_versions`, the folders, shares and audit tables), recording each in the migration ledger (`fs_sqlb_migrations`).
+`Migrate` creates the core fs_ tables and each plugin's own (`fs_quota_usage`, `fs_file_versions`, the folders, shares and audit tables), recording each in sqlb's migration ledger (`sqlb_migrations`).
 
 The policy is the usual one: documents and images, never active content.
 

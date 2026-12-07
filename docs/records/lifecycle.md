@@ -5,13 +5,13 @@ Files end in two steps. The trash hides a file without losing it, so a user can 
 ## Before you start
 
 - A Store, as built in [Files](files.md), and attachments as in [Attachments](attachments.md).
-- The example is [`examples/records-lifecycle`](../../examples/records-lifecycle): SQLite, two disks over one memory driver (one of them read-only, to make deletions fail on purpose), a settable clock, and an application `users` table. `go run ./records-lifecycle` in `examples/` prints each step; `go test ./records-lifecycle` runs them, including a rolled-back account deletion.
+- The example is [`examples/records-lifecycle`](../../examples/records-lifecycle): SQLite, two disks over one memory driver (one of them read-only, to make deletions fail on purpose), a settable clock, and an application `users` table, migrated with the library's tables in one auto-mode run ([Migrations, step 2](migrations.md#step-2--the-applications-one-auto)). `go run ./records-lifecycle` in `examples/` prints each step; `go test ./records-lifecycle` runs them, including a rolled-back account deletion.
 - [Consistency](../concepts/consistency.md) explains why rows go first and objects last.
 
 ## Step 1 — Wire the Store
 
 <!-- ds:block id=newdisks-hvtukymk -->
-**newDisks** · [`examples/records-lifecycle/main.go:85-96`](../../examples/records-lifecycle/main.go#L85-L96)
+**newDisks** · [`examples/records-lifecycle/main.go:89-100`](../../examples/records-lifecycle/main.go#L89-L100)
 
 ```go
 func newDisks() (*filesystem.Manager, error) {
@@ -30,7 +30,7 @@ func newDisks() (*filesystem.Manager, error) {
 <!-- /ds:block hash=ac12aa -->
 
 <!-- ds:block id=newstore-8hms7sx8 -->
-**newStore** · [`examples/records-lifecycle/main.go:108-133`](../../examples/records-lifecycle/main.go#L108-L133)
+**newStore** · [`examples/records-lifecycle/main.go:113-145`](../../examples/records-lifecycle/main.go#L113-L145)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (*records.Store, error) {
@@ -48,19 +48,26 @@ func newStore(ctx context.Context, db *sql.DB, clock *Clock, failed *[]string) (
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.Migrate(ctx); err != nil {
+	// One auto-mode run for the library's tables and the application's
+	// own: the Store's contributions, the users table, and the Store's
+	// legacy ledgers for a database a numbered release migrated.
+	modules, err := s.Contributions()
+	if err != nil {
 		return nil, err
 	}
-	st, err := usersDDL(records.EngineSQLite)
-	for _, q := range st {
-		if err == nil {
-			_, err = db.ExecContext(ctx, q)
-		}
+	legacy, err := s.LegacyLedgers()
+	if err != nil {
+		return nil, err
 	}
+	app, err := s.Contribute(appOwner, 1, nil, usersTable(s.Engine()))
+	if err != nil {
+		return nil, err
+	}
+	_, err = migrate.Auto(ctx, db, migrate.Config{Dialect: s.Dialect(), Legacy: legacy}, append(modules, app.Contribution)...)
 	return s, err
 }
 ```
-<!-- /ds:block hash=fcf48a -->
+<!-- /ds:block hash=da9939 -->
 
 The clock (`records.WithClock`) is there so the demo can age the trash; production code leaves it out. `records.WithObjectErrorHandler` is explained in step 6.
 
@@ -71,7 +78,7 @@ The clock (`records.WithClock`) is there so the demo can age the trash; producti
 A public file's object stops answering at its public URL while it is trashed. With `WithVisibilityDisks` the object moves to the private disk (the row's `Disk` changes, its `Visibility` stays `public`) and `Restore` moves it back; otherwise its disk makes it private in place and `Restore` makes it public again. The object changes before the row and is put back if the transaction fails, as with `SetVisibility`. A disk without the `SetVisibility` capability cannot hide one object, so there the object stays as it is: keep public files on their own disk with `WithVisibilityDisks`. The versions plugin moves or hides a file's kept versions the same way; a signed URL issued before the trash still works until it expires.
 
 <!-- ds:block id=trashcounts-q9ep7g6t -->
-**trashCounts** · [`examples/records-lifecycle/main.go:149-159`](../../examples/records-lifecycle/main.go#L149-L159)
+**trashCounts** · [`examples/records-lifecycle/main.go:161-171`](../../examples/records-lifecycle/main.go#L161-L171)
 
 ```go
 func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err error) {
@@ -89,7 +96,7 @@ func trashCounts(ctx context.Context, s *records.Store) (live, trashed int, err 
 <!-- /ds:block hash=ac9a3a -->
 
 <!-- ds:block id=trashdemo-jwggkmyz -->
-**trashDemo** · [`examples/records-lifecycle/main.go:253-269`](../../examples/records-lifecycle/main.go#L253-L269)
+**trashDemo** · [`examples/records-lifecycle/main.go:265-281`](../../examples/records-lifecycle/main.go#L265-L281)
 
 ```go
 func trashDemo(ctx context.Context, w io.Writer, s *records.Store, _ *Clock) error {
@@ -127,7 +134,7 @@ Details that matter:
 `Purge(ctx, scope, id)` deletes a file for good, live or trashed (there is no need to trash first): in one transaction it runs every plugin's `BeforePurge` hook (the bundled plugins drop the file's folder place, tags, share links, versions and variants, and quota releases its space), deletes the file's attachments and its row, and emits `file.purged`. The object is deleted only after the transaction commits. The file's row is locked for the transaction, so an `Attach` racing the purge either commits first (and its attachment is purged with the file) or waits and then finds no file. `Purge(ctx, scope, id, records.IfTrashed(true))` purges only if the file is still in the trash when its row is locked, and `unavailable` otherwise: use it when the decision to purge was made from a file read earlier, as the [HTTP purge route](http-endpoints.md) does.
 
 <!-- ds:block id=purgethenfail-b6b94u7z -->
-**purgeThenFail** · [`examples/records-lifecycle/main.go:174-181`](../../examples/records-lifecycle/main.go#L174-L181)
+**purgeThenFail** · [`examples/records-lifecycle/main.go:186-193`](../../examples/records-lifecycle/main.go#L186-L193)
 
 ```go
 func purgeThenFail(ctx context.Context, s *records.Store, f records.File) error {
@@ -150,7 +157,7 @@ A plugin's `BeforePurge` can refuse the purge (a legal hold, see [Events and hoo
 When your app deletes a user, a post or a workspace, its files must go too, except the ones something else still uses. `PurgeOwner(ctx, scope, owner)` detaches every attachment of the owner, in every role, and purges every file that was attached only to that owner, objects after the commit. It returns how many files it purged. Call it in the transaction that deletes the owner's own row, so both happen or neither:
 
 <!-- ds:block id=deleteuser-mk6djv64 -->
-**deleteUser** · [`examples/records-lifecycle/main.go:187-198`](../../examples/records-lifecycle/main.go#L187-L198)
+**deleteUser** · [`examples/records-lifecycle/main.go:199-210`](../../examples/records-lifecycle/main.go#L199-L210)
 
 ```go
 func deleteUser(ctx context.Context, s *records.Store, userID string) (int, error) {
@@ -177,7 +184,7 @@ An unregistered owner type is `invalid_argument`. `PurgeOwner` works from attach
 `SweepTrash(ctx, cutoff)` purges every file, in every scope, trashed before `cutoff`, and returns how many it purged. The library starts no background work: call it from your scheduler (a cron job, a ticker in a worker) with `now` minus your retention.
 
 <!-- ds:block id=sweep-q4hu6fkd -->
-**sweep** · [`examples/records-lifecycle/main.go:203-205`](../../examples/records-lifecycle/main.go#L203-L205)
+**sweep** · [`examples/records-lifecycle/main.go:215-217`](../../examples/records-lifecycle/main.go#L215-L217)
 
 ```go
 func sweep(ctx context.Context, s *records.Store, now time.Time) (int, error) {
@@ -460,7 +467,7 @@ A file someone has [checked out](../plugins/locks.md) refuses the purge with `lo
 The rows are gone before the object is deleted, so an object deletion failure can never leave a row pointing at missing bytes; it leaves bytes nothing points at. Where that failure goes depends on whether a caller is still waiting:
 
 <!-- ds:block id=objecterrordemo-z4zrdxnd -->
-**objectErrorDemo** · [`examples/records-lifecycle/main.go:340-354`](../../examples/records-lifecycle/main.go#L340-L354)
+**objectErrorDemo** · [`examples/records-lifecycle/main.go:352-366`](../../examples/records-lifecycle/main.go#L352-L366)
 
 ```go
 func objectErrorDemo(ctx context.Context, w io.Writer, s *records.Store, failed *[]string) error {

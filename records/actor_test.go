@@ -39,17 +39,17 @@ func TestUploadedBy(t *testing.T) {
 	}
 }
 
-// TestUpgradeAddsUploadedBy migrates a database that predates the column
-// and holds files: they read back with no uploader.
+// TestUpgradeAddsUploadedBy migrates a database that lacks the column and
+// holds files: auto mode adds it from the declaration, and they read back
+// with no uploader.
 func TestUpgradeAddsUploadedBy(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t, nil)
 	f := e.put(t, "t", "old.png")
 	exec(t, e.db, "ALTER TABLE "+records.TableNameFiles+" DROP COLUMN "+records.ColFileUploadedBy)
-	exec(t, e.db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0002_files_uploaded_by'")
-	done, err := e.store.Migrate(ctx)
-	if err != nil || strings.Join(done, ",") != "records/0002_files_uploaded_by" {
-		t.Fatalf("upgrade = %v, %v", done, err)
+	res, err := e.store.Migrate(ctx)
+	if err != nil || len(res.Applied) != 1 || res.Applied[0].Object != `table "fs_files" column "uploaded_by"` {
+		t.Fatalf("upgrade = %v, %v", res.Applied.Text(), err)
 	}
 	if got, err := e.store.File(ctx, "t", f.ID); err != nil || got.UploadedBy != "" {
 		t.Fatalf("an old file = %+v, %v", got, err)

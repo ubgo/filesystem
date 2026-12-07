@@ -384,18 +384,6 @@ func TestPrune(t *testing.T) {
 	}
 }
 
-func TestMigrationsPerEngine(t *testing.T) {
-	for _, engine := range []string{records.EngineSQLite, records.EnginePostgres, records.EngineMySQL} {
-		ms, err := share.New().Migrations(engine)
-		if err != nil || len(ms) != 2 {
-			t.Fatalf("%s: %v", engine, err)
-		}
-		if inline := strings.Contains(ms[0].Statements[0], "CONSTRAINT `fs_shares_token` UNIQUE"); inline != (engine == records.EngineMySQL) {
-			t.Errorf("%s: index placement", engine)
-		}
-	}
-}
-
 func TestEvents(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t, true)

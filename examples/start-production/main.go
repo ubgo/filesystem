@@ -301,29 +301,29 @@ func scannerFrom(lookup filesystem.LookupFunc) scan.Scanner {
 	return nil
 }
 
-// migrate applies the pending migrations and prints them. Run it once per
-// deploy, before the new version serves; Migrate takes a lock, so two
-// deploy jobs racing still apply each migration once.
+// migrate brings the database to this version's tables and prints each
+// change. Run it once per deploy, before the new version serves; Migrate
+// takes a lock, so two deploy jobs racing still apply each change once.
 // ds:def id=prod-migrate-bqqfw33y
 func migrate(ctx context.Context, store *records.Store, out io.Writer) error {
-	applied, err := store.Migrate(ctx)
+	res, err := store.Migrate(ctx)
 	if err != nil {
 		return err
 	}
-	if len(applied) == 0 {
+	if len(res.Applied) == 0 {
 		_, err = fmt.Fprintln(out, "schema is up to date")
 		return err
 	}
-	for _, m := range applied {
-		if _, err := fmt.Fprintln(out, "applied", m); err != nil {
+	for _, c := range res.Applied {
+		if _, err := fmt.Fprintln(out, "applied", c.Owner+":", c.Object); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// migrationSQL prints every migration as one script, for a review or for
-// a team that applies schema changes with its own tool.
+// migrationSQL prints every table as one script, for a review or for a
+// team that creates the schema with its own tool.
 // ds:def id=prod-migrationsql-udawhkdu
 func migrationSQL(store *records.Store, out io.Writer) error {
 	script, err := store.MigrationSQL()

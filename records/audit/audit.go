@@ -26,7 +26,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
@@ -35,10 +34,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "audit"
 
 // TableNameAudit is the table the plugin owns.
@@ -168,20 +167,6 @@ var (
 	SourceIP      = sqlb.Col[string](Table, ColSourceIP)
 )
 
-// keysSourceDDL is migration 0004: the key ID and source columns of
-// fs_audit and the key ID of fs_audit_chain, with literal defaults (no
-// TEXT column, so MySQL takes them); every statement can run again after
-// a crash. It runs whether or not the options are on, so turning one on
-// later needs no migration.
-func keysSourceDDL(engine string, t records.SQLTypes) *records.DDL {
-	return records.NewDDL(engine).
-		AddColumn(Table, records.Column(KeyID, t.Short).Default("")).
-		AddColumn(Table, records.Column(SourceChannel, t.Short).Default("")).
-		AddColumn(Table, records.Column(SourceClient, t.Text).Default("")).
-		AddColumn(Table, records.Column(SourceIP, t.Short).Default("")).
-		AddColumn(ChainTable, records.Column(ChainKeyID, t.Short).Default(""))
-}
-
 // WithSource logs, with every entry, where the change came from: the
 // channel and client of records.SourceFrom (set by the application with
 // records.WithSource, once per request), the "from where" a compliance
@@ -251,51 +236,53 @@ func New(opts ...Option) *Plugin {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	byScope := []records.IndexColumn{records.Key(Scope), records.Key(At), records.Key(ID)}
-	byFile := []records.IndexColumn{records.Key(Scope), records.Key(FileID), records.Key(At), records.Key(ID)}
-	byActor := []records.IndexColumn{records.Key(Scope), records.Key(Actor), records.Key(At), records.Key(ID)}
-	table, err1 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Table,
-		Columns: []ddl.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(At, t.Timestamp), records.Column(Actor, t.Key),
-			records.Column(Kind, t.Short), records.Column(FileID, t.Key), records.Column(AttachmentID, t.Key),
-			records.Column(OwnerType, t.Short), records.Column(OwnerID, t.Key), records.Column(Role, t.Short),
-		},
-		PrimaryKey: []ddl.ColumnRef{ID},
-		Indexes: []records.Index{
-			{Name: "fs_audit_scope", Columns: byScope},
-			{Name: "fs_audit_file", Columns: byFile},
-			{Name: "fs_audit_actor", Columns: byActor},
-		},
-	}).Statements()
-	subjectDetail, err2 := subjectDetail(engine, t).Statements()
-	chain, err3 := chainDDL(engine, t).Statements()
-	keysSource, err4 := keysSourceDDL(engine, t).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_audit", Statements: table},
-		{Owner: PluginName, Name: "0002_audit_subject_detail", Statements: subjectDetail},
-		{Owner: PluginName, Name: "0003_audit_chain", Statements: chain},
-		{Owner: PluginName, Name: "0004_audit_keys_source", Statements: keysSource},
-	}, errors.Join(err1, err2, err3, err4)
-}
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/audit"
 
-// subjectDetail adds the subject and detail columns plugin events fill
-// (records.Event.Subject and Detail). Every statement can run again after
-// a crash before the ledger write (records.DDL). MySQL gives a TEXT column
-// no literal default, so there detail is added nullable, back-filled with
-// "" and then made NOT NULL; rows written before the migration hold "".
-func subjectDetail(engine string, t records.SQLTypes) *records.DDL {
-	d := records.NewDDL(engine).AddColumn(Table, records.Column(Subject, t.Key).Default(""))
-	if engine != records.EngineMySQL {
-		return d.AddColumn(Table, records.Column(Detail, t.Doc).Default(""))
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_audit and fs_audit_chain
+// in the shape migrations 0001 to 0004 left them. Every column exists
+// whether or not an option that fills it is on, so turning one on later
+// needs no change. MySQL gives a TEXT column no literal default, so there
+// detail has none (0002 added it nullable, filled it with "" and made it
+// NOT NULL); every row holds "" or a JSON object.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	detail := records.Column(Detail, t.Doc).Default("")
+	if s.Engine() == records.EngineMySQL {
+		detail = records.Column(Detail, t.Doc)
 	}
-	return d.AddColumn(Table, records.Column(Detail, t.Doc).Nullable()).
-		// A data backfill, not DDL: written by hand, and re-runnable.
-		Raw("UPDATE "+TableNameAudit+" SET "+ColDetail+" = '' WHERE "+ColDetail+" IS NULL").
-		ModifyColumn(Table, records.Column(Detail, t.Doc))
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Table,
+			Columns: []records.ColumnSpec{
+				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(At, t.Timestamp), records.Column(Actor, t.Key),
+				records.Column(Kind, t.Short), records.Column(FileID, t.Key), records.Column(AttachmentID, t.Key),
+				records.Column(OwnerType, t.Short), records.Column(OwnerID, t.Key), records.Column(Role, t.Short),
+				// 0002: the subject and detail plugin events fill
+				// (records.Event.Subject and Detail).
+				records.Column(Subject, t.Key).Default(""), detail,
+				// 0003: the hash chain (WithHashChain).
+				records.Column(Seq, t.Int).Default(0), records.Column(PrevHash, t.Key).Default(""), records.Column(Hash, t.Key).Default(""),
+				// 0004: the keyring's key id and the source (WithSource).
+				records.Column(KeyID, t.Short).Default(""), records.Column(SourceChannel, t.Short).Default(""),
+				records.Column(SourceClient, t.Text).Default(""), records.Column(SourceIP, t.Short).Default(""),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(ID)},
+			Indexes: []records.Index{
+				{Name: "fs_audit_scope", Columns: []records.IndexColumn{records.Key(Scope), records.Key(At), records.Key(ID)}},
+				{Name: "fs_audit_file", Columns: []records.IndexColumn{records.Key(Scope), records.Key(FileID), records.Key(At), records.Key(ID)}},
+				{Name: "fs_audit_actor", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Actor), records.Key(At), records.Key(ID)}},
+				{Name: "fs_audit_seq", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Seq)}},
+			},
+		},
+		chainTable(t),
+	)
 }
 
 // encodeDetail stores an event's Detail as a JSON object, "" for none. A

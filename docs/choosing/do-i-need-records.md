@@ -29,7 +29,7 @@ Use the Disk alone for caches, generated exports nobody browses, backups, mirror
 1. If nothing in your database refers to the file, the Disk is enough. See [Install](../start/install.md) and [concepts-disks](../../examples/concepts-disks); schedule its sweeps with `jobs/diskjobs` ([jobs-calendar](../../examples/jobs-calendar)).
 2. If a row of yours refers to the file (an avatar on a user, a document on a case), use records, so the reference cannot outlive the bytes or the bytes the reference. Start with [Your first app](../start/first-app.md) and [quickstart](../../examples/quickstart).
 3. If you already have your own files table, you can keep it and store only keys with the Disk; you then own the consistency rules records gives you ([Consistency](../concepts/consistency.md)). Read the records tables from your ORM instead with [ent](../integrations/ent.md), [GORM](../integrations/gorm.md) or [sqlc](../integrations/sqlc.md) if you adopt records later.
-4. If you run records, pick plugins from the table below. Each one is passed to `records.WithPlugins` when the Store is opened, and adds its own tables through the same migration ledger.
+4. If you run records, pick plugins from the table below. Each one is passed to `records.WithPlugins` when the Store is opened, and declares its own tables, which the same `Migrate` (sqlb's auto mode) creates beside the core's.
 
 ## Which records plugins
 
@@ -57,7 +57,7 @@ Use the Disk alone for caches, generated exports nobody browses, backups, mirror
 - Change the `fs_` tables only through the Store. Reading and joining them from your own queries is fine, but a row written behind the Store's back skips the ordering that keeps rows and objects consistent.
 - `upload.Sweep` deletes every object under a prefix older than a cutoff, recorded or not. With records, use `Store.SweepOrphans` for orphan objects, and point `upload.Sweep` only at a staging prefix ([Records, two rules](../records/README.md#two-rules-keep-bytes-and-rows-consistent)).
 - Owner types must be registered with `WithOwnerTypes`; attaching to an unregistered type is refused.
-- A plugin's tables are created by the same migration ledger as the core tables: run migrations in your deploy, not lazily on the first request ([Migrations](../records/migrations.md)).
+- A plugin's tables are created by the same `Migrate` as the core tables: run migrations in your deploy, not lazily on the first request ([Migrations](../records/migrations.md)).
 
 ## Related
 

@@ -33,7 +33,7 @@ func openGorm(db *sql.DB) (*gorm.DB, error) {
 
 `logger.Discard` keeps GORM's SQL log quiet; keep your usual logger in an app.
 
-A Store built with `records.WithTablePrefix` or `records.WithTableNames` (see [Migrations: Step 6 — Other table names](../records/migrations.md#step-6--other-table-names)) keeps its tables under other names. Open GORM with `fsgorm.NewNamer` as its naming strategy, giving it the Store's mapping, and the models, both preloads and `WithLiveFile` name those tables. Your own models keep the base strategy (`nil` is GORM's default), and the records tables never take its `TablePrefix`, as before:
+A Store built with `records.WithTablePrefix` or `records.WithTableNames` (see [Migrations: Step 7 — Other table names](../records/migrations.md#step-7--other-table-names)) keeps its tables under other names. Open GORM with `fsgorm.NewNamer` as its naming strategy, giving it the Store's mapping, and the models, both preloads and `WithLiveFile` name those tables. Your own models keep the base strategy (`nil` is GORM's default), and the records tables never take its `TablePrefix`, as before:
 
 ```go
 names := func(name string) string { return "app_" + name } // what records.WithTablePrefix("app_") does
@@ -148,7 +148,7 @@ The trashed file is in neither list: `WithLiveFile` drops its attachment and `Li
 
 ## How it is kept true
 
-- `TestModelsMatchTables` compares every model field with the columns the Store's migrations create, as GORM's migrator reads them from the catalogue: a column the Store gains (the processing status, say) fails it until the model has the field.
+- `TestModelsMatchTables` compares every model field with the columns `Store.Migrate` creates, as GORM's migrator reads them from the catalogue: a column the Store gains (the processing status, say) fails it until the model has the field.
 - `TestReadsWhatTheStoreWrote` writes files and attachments through the Store, lists and preloads them with GORM, and compares each row with `Store.Files` and `Store.Attachments`.
 - `TestNamerModelsMatchTables` and `TestNamerReadsWhatTheStoreWrote` do the same over a Store built with `WithTableNames` and GORM opened with `fsgorm.NewNamer`; `TestNamerDefaults` pins that any other naming strategy keeps the default names.
 - They run on SQLite by default and on Postgres and MySQL with `task test:engines`.
@@ -158,7 +158,7 @@ The trashed file is in neither list: `WithLiveFile` drops its attachment and `Li
 - `ambiguous column name: scope` — a raw `Where("scope = ?")` in a query that joins both tables; use `InScope`, which qualifies the column.
 - An attachment of a trashed file appears — the query lacks `WithLiveFile`.
 - `no such table: fs_files` (or `relation "fs_files" does not exist`) — the Store was built with a table prefix or mapping and GORM was not; open it with `NamingStrategy: fsgorm.NewNamer(nil, names)`.
-- Columns changed after `AutoMigrate` — restore them with the records migrations' definitions; the module's models are not a schema source.
+- Columns changed after `AutoMigrate` — restore them to the records tables' declarations (`Store.MigrationSQL` prints them); the module's models are not a schema source.
 - **Preloading `File` brings trashed files back.** `Preload("File")` loads the attachment's file whatever its trash state; keep `WithLiveFile` on the attachment query (Step 4), or preload with a condition, `Preload("File", fsgorm.Live)`.
 - **`Count` and `Find` without `InScope`** cross tenants silently. There is no default scope on the models, on purpose; wrap your own reads in a helper that always applies it.
 - Plugin tables (`fs_audit`, `fs_file_versions`, `fs_quota_usage`, …) have no model; read them through their plugins' Go API.

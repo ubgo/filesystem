@@ -20,7 +20,7 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"legalhold/0001_legal_holds",
+		`acme/legalhold: table "fs_legal_holds"`,
 		"notified: counsel@acme.test held fil_",
 		"trash: filesystem: permission: the file is under legal hold",
 		"purge: filesystem: permission: the file is under legal hold",

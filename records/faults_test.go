@@ -10,6 +10,7 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
 // failOn installs a SQLite trigger that makes every op on table fail, the
@@ -82,14 +83,16 @@ func TestLedgerFailures(t *testing.T) {
 	// The ledger name is taken by an index: it cannot be created.
 	db := openDB(t)
 	exec(t, db, "CREATE TABLE other (x INTEGER)")
-	exec(t, db, "CREATE INDEX "+records.TableNameLedger+" ON other (x)")
+	exec(t, db, "CREATE INDEX "+migrate.DefaultLedgerTable+" ON other (x)")
 	if _, err := newStore(db).Migrate(ctx); err == nil {
 		t.Error("ledger blocked by an index accepted")
 	}
-	// An earlier ledger (fs_migrations) of the wrong shape cannot be read.
+	// An earlier ledger (fs_migrations) of the wrong shape cannot be read:
+	// it lacks the four columns a ledger has, which the read checks first.
 	db = openDB(t)
 	exec(t, db, "CREATE TABLE "+records.TableNameMigrations+" (unrelated INTEGER)")
-	if _, err := newStore(db).Migrate(ctx); err == nil || !strings.Contains(err.Error(), "read the earlier ledger") {
+	exec(t, db, "INSERT INTO "+records.TableNameMigrations+" VALUES (1)")
+	if _, err := newStore(db).Migrate(ctx); err == nil || !strings.Contains(err.Error(), records.TableNameMigrations) {
 		t.Errorf("malformed earlier ledger = %v", err)
 	}
 	// An earlier ledger row that does not scan.
@@ -99,22 +102,21 @@ func TestLedgerFailures(t *testing.T) {
 	if _, err := newStore(db).Migrate(ctx); err == nil {
 		t.Error("NULL earlier ledger row accepted")
 	}
-	// Recording a migration fails after its statements ran: rolled back,
-	// and the next Migrate, once recording works, applies it.
+	// Recording a change fails after its statements ran: rolled back, and
+	// the next Migrate, once recording works, applies it.
 	db = openDB(t)
 	s := newStore(db)
 	if _, err := s.Migrate(ctx); err != nil { // creates the ledger
 		t.Fatal(err)
 	}
-	exec(t, db, "DELETE FROM "+records.TableNameLedger+" WHERE name = '0007_files_checksums'")
 	exec(t, db, "ALTER TABLE "+records.TableNameFiles+" DROP COLUMN "+records.ColFileChecksums)
-	failOn(t, db, "INSERT", records.TableNameLedger)
+	failOn(t, db, "INSERT", migrate.DefaultLedgerTable)
 	if _, err := s.Migrate(ctx); err == nil {
 		t.Error("ledger insert failure ignored")
 	}
-	exec(t, db, "DROP TRIGGER fail_INSERT_"+records.TableNameLedger)
-	if done, err := s.Migrate(ctx); err != nil || strings.Join(done, ",") != "records/0007_files_checksums" {
-		t.Errorf("Migrate after the failed record = %v, %v; the column must have rolled back with it", done, err)
+	exec(t, db, "DROP TRIGGER fail_INSERT_"+migrate.DefaultLedgerTable)
+	if res, err := s.Migrate(ctx); err != nil || len(res.Applied) != 1 || res.Applied[0].Object != `table "fs_files" column "checksums"` {
+		t.Errorf("Migrate after the failed record = %v, %v; the column must have rolled back with it", res.Applied.Text(), err)
 	}
 }
 

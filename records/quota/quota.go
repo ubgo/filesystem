@@ -37,10 +37,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "quota"
 
 // TableNameUsage is the table of scope totals: one row per scope.
@@ -192,52 +192,58 @@ func New(fn LimitFunc, opts ...Option) (*Plugin, error) {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator. 0002 adds the uploader table,
-// whether or not WithUploaderLimits is on, so turning it on later needs
-// no migration.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	usage, err1 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Table,
-		Columns: []ddl.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(Bytes, t.Int), records.Column(Files, t.Int), records.Column(UpdatedAt, t.Timestamp),
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/quota"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: the usage, uploader usage,
+// reservation and dimension usage tables in the shape migrations 0001 to
+// 0004 left them.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Table,
+			Columns: []records.ColumnSpec{
+				records.Column(Scope, t.Key), records.Column(Bytes, t.Int), records.Column(Files, t.Int), records.Column(UpdatedAt, t.Timestamp),
+				records.Column(Reserved, t.Int).Default(0),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(Scope)},
 		},
-		PrimaryKey: []ddl.ColumnRef{Scope},
-	}).Statements()
-	uploaders, err2 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: UploaderTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(UploaderScope, t.Key), records.Column(Uploader, t.Key), records.Column(UploaderBytes, t.Int),
-			records.Column(UploaderFiles, t.Int), records.Column(UploaderUpdatedAt, t.Timestamp),
+		records.Table{
+			Table: UploaderTable,
+			Columns: []records.ColumnSpec{
+				records.Column(UploaderScope, t.Key), records.Column(Uploader, t.Key), records.Column(UploaderBytes, t.Int),
+				records.Column(UploaderFiles, t.Int), records.Column(UploaderUpdatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(UploaderScope), records.Key(Uploader)},
 		},
-		PrimaryKey: []ddl.ColumnRef{UploaderScope, Uploader},
-	}).Statements()
-	reservations, err3 := records.NewDDL(engine).AddColumn(Table, records.Column(Reserved, t.Int).Default(0)).CreateTable(records.Table{
-		Table: ReservationTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(ReservationID, t.Key), records.Column(ReservationScope, t.Key), records.Column(ReservationBytes, t.Int),
-			records.Column(ReservationExpiresAt, t.Timestamp), records.Column(ReservationCreatedAt, t.Timestamp),
+		records.Table{
+			Table: ReservationTable,
+			Columns: []records.ColumnSpec{
+				records.Column(ReservationID, t.Key), records.Column(ReservationScope, t.Key), records.Column(ReservationBytes, t.Int),
+				records.Column(ReservationExpiresAt, t.Timestamp), records.Column(ReservationCreatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(ReservationID)},
+			Indexes: []records.Index{
+				{Name: "fs_quota_reservations_scope", Columns: []records.IndexColumn{records.Key(ReservationScope)}},
+				{Name: "fs_quota_reservations_expires", Columns: []records.IndexColumn{records.Key(ReservationExpiresAt)}},
+			},
 		},
-		PrimaryKey: []ddl.ColumnRef{ReservationID},
-		Indexes: []records.Index{
-			{Name: "fs_quota_reservations_scope", Columns: []records.IndexColumn{records.Key(ReservationScope)}},
-			{Name: "fs_quota_reservations_expires", Columns: []records.IndexColumn{records.Key(ReservationExpiresAt)}},
+		records.Table{
+			Table: DimensionTable,
+			Columns: []records.ColumnSpec{
+				records.Column(DimensionKey, t.Key), records.Column(DimensionBytes, t.Int), records.Column(DimensionFiles, t.Int),
+				records.Column(DimensionUpdatedAt, t.Timestamp),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(DimensionKey)},
 		},
-	}).Statements()
-	dimensions, err4 := records.NewDDL(engine).CreateTable(records.Table{
-		Table: DimensionTable,
-		Columns: []ddl.ColumnSpec{
-			records.Column(DimensionKey, t.Key), records.Column(DimensionBytes, t.Int), records.Column(DimensionFiles, t.Int),
-			records.Column(DimensionUpdatedAt, t.Timestamp),
-		},
-		PrimaryKey: []ddl.ColumnRef{DimensionKey},
-	}).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_usage", Statements: usage},
-		{Owner: PluginName, Name: "0002_uploader_usage", Statements: uploaders},
-		{Owner: PluginName, Name: "0003_reservations", Statements: reservations},
-		{Owner: PluginName, Name: "0004_dimension_usage", Statements: dimensions},
-	}, errors.Join(err1, err2, err3, err4)
+	)
 }
 
 // The plugin hears of objects other plugins hold.

@@ -132,7 +132,7 @@ func TestMigrateCommands(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !strings.Contains(out.String(), "applied records/") || !strings.HasSuffix(out.String(), "schema is up to date\n") {
+	if !strings.Contains(out.String(), `applied ubgo/filesystem/records: table "fs_files"`) || !strings.HasSuffix(out.String(), "schema is up to date\n") {
 		t.Errorf("migrate printed %q", out.String())
 	}
 	out.Reset()

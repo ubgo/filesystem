@@ -53,7 +53,7 @@ A runnable version is [`examples/records-versions`](../../examples/records-versi
 
 ## Table
 
-`fs_file_versions` (constant `TableNameVersions`), migrations `versions/0001_file_versions` and `versions/0002_file_versions_scope` (the `fs_file_versions_scope (scope)` index for `HeldBytes`; on MySQL created only when `information_schema` lacks it, so it can rerun after a crash):
+`fs_file_versions` (constant `TableNameVersions`), migrations `versions/0001_file_versions` and `versions/0002_file_versions_scope` (the `fs_file_versions_scope (scope)` index for `HeldBytes`), the shape the plugin declares:
 
 | Column | Constant | Type | Notes |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Typed columns: `versions.Table`, `versions.ID`, `versions.Scope`, `versions.File
 | `Version` | `ID, Scope, FileID, Number, Disk, Key, Filename, ContentType, Size, SHA256, ReplacedAt` |
 | `DefaultKeep`, `IDPrefix` (`"ver_"`), `PluginName` (`"versions"`) | Constants |
 
-The plugin implements `records.Plugin`, `records.Migrator`, `records.FileHooks`, `records.Versioner`, `records.EventHooks`, `records.ObjectOwner`, `records.HeldCounter`, `records.DiskRenamer` and `records.FileDiskMover`.
+The plugin implements `records.Plugin`, `records.Contributor`, `records.FileHooks`, `records.Versioner`, `records.EventHooks`, `records.ObjectOwner`, `records.HeldCounter`, `records.DiskRenamer` and `records.FileDiskMover`.
 
 ## Limits
 

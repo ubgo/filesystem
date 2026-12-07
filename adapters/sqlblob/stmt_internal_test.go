@@ -2,10 +2,12 @@ package sqlblob
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 
 	"github.com/ubgo/sqlb"
+	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/ddl"
 
 	"github.com/ubgo/filesystem"
@@ -52,18 +54,29 @@ func TestUnbuildableStatementsNeverRun(t *testing.T) {
 // TestSchemaReportsAnUnbuildableTable pins that a CREATE TABLE sqlb refuses
 // (here a column declared on another table, which New never produces) is
 // CodeInvalidArgument carrying sqlb's reason, on every engine, from Schema
-// and from Migrate, which then runs nothing (db is nil, so running a
-// statement would panic).
+// and from Migrate, which refuses it before it uses the database (db is
+// closed, so any statement would fail with another error).
 func TestSchemaReportsAnUnbuildableTable(t *testing.T) {
 	cols := newColumns("", DefaultTable)
 	cols.table = sqlb.Table{Name: "other"}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
 	for _, dialect := range []sqlb.Dialect{sqlb.SQLiteDialect{}, sqlb.PostgresDialect{}, sqlb.MySQLDialect{}} {
-		d := &Driver{dialect: dialect, engine: sqlb.DialectName(dialect), cols: cols}
+		d := &Driver{db: db, dialect: dialect, engine: sqlb.DialectName(dialect), cols: cols}
 		_, schemaErr := d.Schema()
-		for call, err := range map[string]error{"Schema": schemaErr, "Migrate": d.Migrate(context.Background())} {
+		// Auto's validation refuses the contribution before it uses the
+		// database (migrate.ErrInvalid), wrapping the builder's error.
+		migrateErr := d.Migrate(context.Background())
+		for call, err := range map[string]error{"Schema": schemaErr, "Migrate": migrateErr} {
 			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !errors.Is(err, ddl.ErrForeignColumn) {
 				t.Errorf("%s %s: %v, want CodeInvalidArgument wrapping ddl.ErrForeignColumn", d.engine, call, err)
 			}
+		}
+		if !errors.Is(migrateErr, migrate.ErrInvalid) {
+			t.Errorf("%s Migrate: %v, want migrate.ErrInvalid", d.engine, migrateErr)
 		}
 	}
 }

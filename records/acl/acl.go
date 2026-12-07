@@ -23,7 +23,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"errors"
 	"maps"
 	"math"
 	"regexp"
@@ -34,10 +33,14 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
+	"github.com/ubgo/sqlb/contrib/migrate"
+	"github.com/ubgo/sqlb/mysql"
+	"github.com/ubgo/sqlb/pg"
+	"github.com/ubgo/sqlb/sqlite"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "acl"
 
 // TableNameGrants is the table the plugin owns.
@@ -494,42 +497,66 @@ func (p *Plugin) clock(s *records.Store) time.Time {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/acl"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_acl_grants in the shape
+// migrations 0001 to 0003 left it, and under WithLevelsPerSubject the one
+// 0004 left, whose unique key also holds the level. A database whose
+// grants table still has the narrower key (one that ran 0001 to 0003, or a
+// fresh one) gets the wider key from the declaration and loses the
+// narrower one by the statement dropLevelKey, which is migration 0004's
+// work and recorded as done where 0004 ran.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	if p.err != nil {
+		return records.Contribution{}, p.err
+	}
+	t := records.TypesFor(s.Engine())
+	key := records.Index{Name: indexResource, Unique: true, Columns: []records.IndexColumn{records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject)}}
+	if p.perLevel {
+		key = records.Index{Name: indexResourceLevel, Unique: true, Columns: []records.IndexColumn{
+			records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject), records.Key(LevelCol),
+		}}
+	}
+	c, err := s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(Subject, t.Key), records.Column(Kind, t.Short),
 			records.Column(Resource, t.Key), records.Column(LevelCol, t.Short), records.Column(CreatedAt, t.Timestamp),
+			records.Column(ExpiresAt, t.Timestamp), records.Column(EffectCol, t.Short).Default(Allow),
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
+		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		Indexes: []records.Index{
-			{Name: indexResource, Unique: true, Columns: []records.IndexColumn{records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject)}},
+			key,
 			{Name: "fs_acl_grants_subject", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Subject)}},
 		},
-	}).Statements()
-	more, err2 := records.NewDDL(engine).AddColumn(Table, records.Column(ExpiresAt, t.Timestamp)).Statements()
-	effect, err3 := records.NewDDL(engine).AddColumn(Table, records.Column(EffectCol, t.Short).Default(Allow)).Statements()
-	ms := []records.Migration{
-		{Owner: PluginName, Name: "0001_grants", Statements: st},
-		{Owner: PluginName, Name: "0002_grants_expiry", Statements: more},
-		{Owner: PluginName, Name: "0003_grants_effect", Statements: effect},
-	}
-	var err4 error
+	})
 	if p.perLevel {
-		// The new key first, the old one after, so the table always has a
-		// unique key. Every row the old key allowed is unique under the
-		// wider one, so the new index always builds.
-		var key []string
-		key, err4 = records.NewDDL(engine).
-			CreateIndex(Table, records.Index{Name: indexResourceLevel, Unique: true, Columns: []records.IndexColumn{
-				records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject), records.Key(LevelCol),
-			}}).
-			DropIndex(Table, indexResource).Statements()
-		ms = append(ms, records.Migration{Owner: PluginName, Name: "0004_grants_level_key", Statements: key})
+		c.Statements = []migrate.Statement{dropLevelKey(s)}
 	}
-	return ms, errors.Join(p.err, err, err2, err3, err4)
+	return c, err
+}
+
+// dropLevelKey drops the narrower unique key (indexResource) once the wider
+// one exists, under WithLevelsPerSubject: migration 0004's second step. It
+// runs after the declaration created the wider key, so the table always
+// has a unique key, and every row the narrower key allowed is unique under
+// the wider one. Where 0004 ran it is recorded without running
+// (IsMigration); on a fresh database it finds no index and does nothing.
+func dropLevelKey(s *records.Store) migrate.Statement {
+	name := s.TableName(indexResource)
+	tbl := sqlb.Table{Name: s.TableName(TableNameGrants)}
+	return migrate.Once("acl_grants_drop_resource_key",
+		migrate.Postgres(pg.DropIndex(pg.Index{Name: name}).IfExists()),
+		migrate.SQLite(sqlite.DropIndex(sqlite.Index{Name: name}).IfExists()),
+		migrate.MySQL(mysql.DropIndex(mysql.Index{Name: name}, tbl).IfExists()),
+	).IsMigration("0004_grants_level_key").Idempotent()
 }
 
 // Index names of fs_acl_grants: the unique key of migration 0001, and the

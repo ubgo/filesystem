@@ -1,0 +1,11 @@
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, nil, records.Table{
+		Table: Table,
+		Columns: []records.ColumnSpec{
+			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Reason, t.Text),
+			records.Column(HeldBy, t.Key), records.Column(HeldAt, t.Timestamp),
+		},
+		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
+	})
+}

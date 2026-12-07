@@ -28,10 +28,10 @@ import (
 	"github.com/ubgo/filesystem/contrib/imaging"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "variants"
 
 // TableNameVariants is the table the plugin owns.
@@ -288,34 +288,34 @@ const (
 	indexByScope = "fs_variants_scope"
 )
 
-// Migrations implements records.Migrator. Both are built with records.DDL
-// from the typed columns the queries use, so the table cannot be created
-// under one name or type and read under another, and every statement can
-// run again after a crash before the ledger write (MySQL's DDL commits at
-// once; DDL guards it there).
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	table, err1 := records.NewDDL(engine).CreateTable(records.Table{
+// MigrationOwner is the plugin's owner in the migration ledger, after its
+// module path.
+const MigrationOwner = "ubgo/filesystem/contrib/imaging/variants"
+
+// Generation is the generation of the plugin's declared table: 1 for the
+// shape its numbered migrations left. Raise it with every change to it;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_variants in the
+// shape migrations 0001 and 0002 left it.
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
 		Table: Table,
-		Columns: []ddl.ColumnSpec{
+		Columns: []records.ColumnSpec{
 			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key),
 			records.Column(Name, t.Short), records.Column(Digest, t.Short), records.Column(Disk, t.Short),
 			records.Column(Key, t.Long), records.Column(ContentType, t.Text), records.Column(Size, t.Int),
 			records.Column(Width, t.Int), records.Column(Height, t.Int), records.Column(CreatedAt, t.Timestamp),
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
+		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		Indexes: []records.Index{
 			{Name: indexFileNameDigest, Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Name), records.Key(Digest)}},
+			// HeldBytes totals a scope's variants.
+			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
 		},
-	}).Statements()
-	byScope, err2 := records.NewDDL(engine).CreateIndex(Table, records.Index{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}}).Statements()
-	// A build error means the definition above is wrong, never the
-	// database; the golden test of the rendered SQL catches it first.
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_variants", Statements: table},
-		// HeldBytes totals a scope's variants.
-		{Owner: PluginName, Name: "0002_variants_scope", Statements: byScope},
-	}, errors.Join(err1, err2)
+	})
 }
 
 // Variant rows name their disk, so a disk rename must reach them.

@@ -22,9 +22,11 @@ const ObjectPrefix = "fs_"
 const MaxObjectNameBytes = 63
 
 // MaxTablePrefixBytes is the longest WithTablePrefix: the longest name
-// the module ships (fs_webhook_deliveries_endpoint, 30 bytes) plus the
-// prefix stays within MaxObjectNameBytes.
-const MaxTablePrefixBytes = 32
+// the module ships (the folders plugin's fs_folder_folder_shortcuts_target,
+// 33 bytes) plus the prefix stays within MaxObjectNameBytes.
+// TestMaxTablePrefixFitsEveryName derives the bound from every declared
+// table and index.
+const MaxTablePrefixBytes = 30
 
 // TableNamer maps the name of a table or index of this module or a plugin
 // (always starting with ObjectPrefix: "fs_files", "fs_acl_grants") to the
@@ -56,16 +58,18 @@ const ddlStatementName = ObjectPrefix + "ddl"
 // plugins the name fn maps it to: two Stores in one database (one per
 // product, or a test beside a live one), a house naming rule
 // ("storage_files"), or a database whose fs_ names are taken. Queries,
-// migrations and the migration ledger all use the mapped names; without
-// it the names are the defaults, unchanged.
+// the declared tables and the numbered releases' ledgers all use the
+// mapped names, and every owner in the migration ledger ends in "@" and
+// the mapped name of fs_files (Store.OwnerName); without it the names
+// are the defaults, unchanged.
 //
 // Why a mapping applied to rendered SQL rather than to the typed table
 // values: the typed columns (FileID, acl.Subject) are package values that
 // carry their table, shared by every Store in the process, so a per-Store
 // name can only be applied where a Store renders a statement. Every
 // statement the module runs passes Store.Build, Exec, One or Each, and
-// every migration passes Migrations, so the mapping reaches them all,
-// plugins' included. SQL an application writes itself against these
+// every declared table passes Store.Declare, which builds it on the
+// mapped table, so the mapping reaches them all, plugins' included. SQL an application writes itself against these
 // tables names them with Store.TableName.
 //
 // Pick the names before the first Migrate and keep them: the tables are
@@ -113,26 +117,26 @@ func (s *Store) rename(sql string) string {
 	return objectNamePattern.ReplaceAllStringFunc(sql, s.TableName)
 }
 
-// checkNames verifies the mapping of every object name in statements:
-// each maps to a valid identifier of at most MaxObjectNameBytes, and no
-// two map to one. Migrations calls it on everything it renders, so a bad
-// TableNamer fails before any table is created.
-func (s *Store) checkNames(statements []string) error {
-	if s.names == nil {
-		return nil
-	}
-	seen := map[string]string{}
-	for _, st := range statements {
-		for _, name := range objectNamePattern.FindAllString(st, -1) {
-			to := s.TableName(name)
-			if len(to) > MaxObjectNameBytes || !identifierPattern.MatchString(to) {
-				return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table name %q maps to %q, not an identifier of at most %d bytes", name, to, MaxObjectNameBytes)
-			}
-			if from, ok := seen[to]; ok && from != name {
-				return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table names %q and %q both map to %q", from, name, to)
-			}
-			seen[to] = name
+// checkMapped verifies, for a Store with WithTableNames, the mapping of
+// every object name in names: each maps to a valid identifier of at most
+// MaxObjectNameBytes, and no two map to one. Contributions calls it on every name it declares, and the legacy
+// ledgers it reads, so a bad TableNamer fails before any table is created.
+// names are already mapped where they start with something else than
+// ObjectPrefix (a declared table under the Store's names); those are
+// checked as they are.
+func (s *Store) checkMapped(names []string) error {
+	seen := map[string]bool{}
+	for _, to := range names {
+		if strings.HasPrefix(to, ObjectPrefix) && s.TableName(to) != to {
+			to = s.TableName(to)
 		}
+		if len(to) > MaxObjectNameBytes || !identifierPattern.MatchString(to) {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table name %q is not an identifier of at most %d bytes (WithTableNames)", to, MaxObjectNameBytes)
+		}
+		if seen[to] {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: two table names map to %q (WithTableNames)", to)
+		}
+		seen[to] = true
 	}
 	return nil
 }

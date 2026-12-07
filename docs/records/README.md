@@ -12,7 +12,7 @@ You need it when your application has to answer questions about files without to
 - New content and new visibility for an existing file, keeping its ID and attachments. See [Replace and visibility](replace-and-visibility.md).
 - A processing status per file (ready, processing, failed) that workers and plugins report and clients poll. See [Processing status](processing-status.md).
 - Events and hooks so your code (and plugins) take part in every change, inside the change's transaction. See [Events and hooks](events-and-hooks.md).
-- A migration ledger that creates and evolves the schema on SQLite, Postgres and MySQL. See [Migrations](migrations.md).
+- Tables declared once and brought up to date by sqlb's auto mode on SQLite, Postgres and MySQL, alone or in an application's own `migrate.Auto` call. See [Migrations](migrations.md).
 - An HTTP endpoint set for the common routes, with your authentication plugged in. See [HTTP endpoints](http-endpoints.md).
 - Plugins for the features most products add next: [permissions](../plugins/acl.md), [check-out locks](../plugins/locks.md), [audit](../plugins/audit.md), [folders](../plugins/folders.md), [quota](../plugins/quota.md), [share links](../plugins/share.md), [tags](../plugins/tags.md), [versions](../plugins/versions.md), [image variants](../plugins/variants.md), [image dimensions](../plugins/dimensions.md), [egress metering](../plugins/egress.md), [webhooks](../plugins/webhooks.md) and [upload sessions](../plugins/upload-sessions.md).
 
@@ -33,7 +33,7 @@ go get github.com/ubgo/filesystem/records
 | `records.Owner` | The application row a file is attached to: `{Type: "post", ID: "post_1"}`. Types must be registered with `WithOwnerTypes`. |
 | `records.Attachment` | A file linked to an owner under a role, with a `Position` from 1. ID `att_…`. |
 | Scope | The tenant, workspace or user a file belongs to. Opaque to the library (`""` is fine for an app without tenants), and every query filters by it, so one scope can never read another's files. |
-| `records.Plugin` | Anything with a `Name()`. What else it implements (`Migrator`, `FileHooks`, `ReplaceHooks`, `Versioner`, `EventHooks`) decides how it takes part. |
+| `records.Plugin` | Anything with a `Name()`. What else it implements (`Contributor`, `FileHooks`, `ReplaceHooks`, `Versioner`, `EventHooks`) decides how it takes part. |
 
 ## Two rules keep bytes and rows consistent
 

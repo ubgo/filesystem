@@ -25,10 +25,10 @@ import (
 	"github.com/ubgo/filesystem"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/sqlb"
-	"github.com/ubgo/sqlb/ddl"
 )
 
-// PluginName is the plugin's name in the migration ledger.
+// PluginName is the plugin's name: in errors and events, and the owner
+// its numbered migrations were recorded under before auto mode.
 const PluginName = "share"
 
 // TableNameShares is the table the plugin owns.
@@ -286,43 +286,51 @@ func (p *Plugin) clock(s *records.Store) time.Time {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Migrations implements records.Migrator.
-// ds:def id=plugin-migrations-8x5tnuwt
-func (p *Plugin) Migrations(engine string) ([]records.Migration, error) {
-	t := records.TypesFor(engine)
-	st, err := records.NewDDL(engine).CreateTable(records.Table{
-		Table: Table,
-		Columns: []ddl.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(TokenHash, t.Short),
-			records.Column(ExpiresAt, t.Timestamp), records.Column(MaxDownloads, t.Int), records.Column(Downloads, t.Int),
-			records.Column(RevokedAt, t.Timestamp), records.Column(CreatedAt, t.Timestamp),
+// MigrationOwner is the plugin's owner in the migration ledger,
+// records.PluginOwner(PluginName).
+const MigrationOwner = "ubgo/filesystem/records/share"
+
+// Generation is the generation of the plugin's declared tables: 1 for the
+// shape its numbered migrations left. Raise it with every change to them;
+// TestGenerations fails the change that forgets.
+const Generation = 1
+
+// Contribution implements records.Contributor: fs_shares and
+// fs_share_events in the shape migrations 0001 and 0002 left them.
+// ds:def id=plugin-contribution-anb3vku9
+func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
+	if p.err != nil {
+		return records.Contribution{}, p.err
+	}
+	t := records.TypesFor(s.Engine())
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		records.Table{
+			Table: Table,
+			Columns: []records.ColumnSpec{
+				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(TokenHash, t.Short),
+				records.Column(ExpiresAt, t.Timestamp), records.Column(MaxDownloads, t.Int), records.Column(Downloads, t.Int),
+				records.Column(RevokedAt, t.Timestamp), records.Column(CreatedAt, t.Timestamp),
+				records.Column(PasswordHash, t.Text).Default(""), records.Column(TargetKind, t.Short).Default(KindFile),
+				records.Column(TargetRef, t.Key).Default(""), records.Column(Mode, t.Short).Default(ModeDownload),
+			},
+			PrimaryKey: []records.IndexColumn{records.Key(ID)},
+			Indexes: []records.Index{
+				{Name: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
+				{Name: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
+			},
 		},
-		PrimaryKey: []ddl.ColumnRef{ID},
-		Indexes: []records.Index{
-			{Name: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
-			{Name: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
-		},
-	}).Statements()
-	more, err2 := records.NewDDL(engine).
-		AddColumn(Table, records.Column(PasswordHash, t.Text).Default("")).
-		AddColumn(Table, records.Column(TargetKind, t.Short).Default(KindFile)).
-		AddColumn(Table, records.Column(TargetRef, t.Key).Default("")).
-		AddColumn(Table, records.Column(Mode, t.Short).Default(ModeDownload)).
-		CreateTable(records.Table{
+		records.Table{
 			Table: EventsTable,
-			Columns: []ddl.ColumnSpec{
+			Columns: []records.ColumnSpec{
 				records.Column(EventID, t.Key), records.Column(EventScope, t.Key), records.Column(EventShareID, t.Key),
 				records.Column(EventAt, t.Timestamp), records.Column(EventViewer, t.Key),
 			},
-			PrimaryKey: []ddl.ColumnRef{EventID},
+			PrimaryKey: []records.IndexColumn{records.Key(EventID)},
 			Indexes: []records.Index{
 				{Name: "fs_share_events_share", Columns: []records.IndexColumn{records.Key(EventShareID), records.Key(EventAt), records.Key(EventID)}},
 			},
-		}).Statements()
-	return []records.Migration{
-		{Owner: PluginName, Name: "0001_shares", Statements: st},
-		{Owner: PluginName, Name: "0002_shares_access", Statements: more},
-	}, errors.Join(p.err, err, err2)
+		},
+	)
 }
 
 // BeforeCreate implements records.FileHooks.

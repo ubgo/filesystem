@@ -1,0 +1,8 @@
+# Each owner's generation and state checksum, per engine, written by migratetest.Generations.
+# A state that changes needs a higher generation; rewrite this file with SQLB_UPDATE_GENERATIONS=1.
+"ubgo/filesystem/records" mysql 1 d1:a69267b18df536dd879f0cbd69c16569e839e77382ed38acce4b96569e765d91
+"ubgo/filesystem/records" postgres 1 d1:a7314607c4ecaed41d4da944496d02c29e939925c0bbfae21de538a788993bcb
+"ubgo/filesystem/records" sqlite 1 d1:755cad931d592beb19046851e0d8fbcb3509b1144a33c4555a6f0aaa678619fd
+"ubgo/filesystem/records/acl" mysql 1 d1:f7b81b93553a5d3c02b691903c90cb33753f9e227edb8301491f313598019204
+"ubgo/filesystem/records/acl" postgres 1 d1:35c721429e0d77f375aa9f8a2efdc499d85925d682dd47c7bf81e55478c76c89
+"ubgo/filesystem/records/acl" sqlite 1 d1:d7315a92b2af2cc606ff5aea5a8246f6032ac30e1ab575bbc4e758fc09de161a

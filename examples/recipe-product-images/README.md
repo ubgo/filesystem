@@ -188,7 +188,7 @@ func newVariants() (*variants.Plugin, error) {
 ```
 <!-- /ds:block hash=a49d7b -->
 
-`openStore` opens the records store with the variants plugin installed and runs its migrations.
+`openStore` opens the records store with the variants plugin installed and runs `Migrate`, which creates the core's tables and the plugin's.
 
 <!-- ds:block id=openstore-jhrmunv8 -->
 **openStore** · [`examples/recipe-product-images/main.go:146-160`](main.go#L146-L160)

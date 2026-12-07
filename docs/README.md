@@ -121,7 +121,7 @@ Short decision guides, each with a table, an "if this, then that" flow and links
 | [Replace and visibility](records/replace-and-visibility.md) | New content for the same file, and moving files between public and private disks |
 | [Processing status and quarantine](records/processing-status.md) | Where a file's processing stands, polling it from a client, and quarantine until a scan passes (`PassScan`, `FailScan`, `Scan`) |
 | [Events and hooks](records/events-and-hooks.md) | Every event and hook a plugin can use |
-| [Migrations](records/migrations.md) | Creating and upgrading the tables on SQLite, Postgres and MySQL |
+| [Migrations](records/migrations.md) | Declaring the tables and bringing a database to them with sqlb's auto mode on SQLite, Postgres and MySQL, alone or in an application's one `migrate.Auto` |
 | [HTTP endpoints](records/http-endpoints.md) | Upload, list, reorder, detach, download, replace and trash over HTTP |
 
 ## Plugins
@@ -204,7 +204,7 @@ Short decision guides, each with a table, an "if this, then that" flow and links
 |---|---|
 | [Write a driver](extending/write-a-driver.md) | A backend of your own that passes the conformance suite |
 | [Write an interceptor](extending/write-an-interceptor.md) | Behaviour around every operation |
-| [Write a records plugin](extending/write-a-records-plugin.md) | Tables, migrations, hooks and events of your own |
+| [Write a records plugin](extending/write-a-records-plugin.md) | Tables, hooks and events of your own |
 | [Write a scanner](extending/write-a-scanner.md) | A malware or content scanner other than ClamAV |
 
 ## Reference

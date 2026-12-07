@@ -145,10 +145,13 @@ Migrations ([guide](../docs/records/migrations.md)):
 
 | Name | What it does |
 |---|---|
-| `Migrate(ctx)` | Applies new migrations under a cross-process lock on every engine (Postgres advisory lock, MySQL `GET_LOCK`, a lock row on SQLite), recording them in sqlb's `contrib/migrate` ledger; returns `owner/name` of each. The first run on a database set up by `v0.1.2` or earlier carries its `fs_migrations` ledger over without running anything again ([upgrading](../docs/records/migrations.md#upgrading-from-v012-or-earlier)). |
-| `Migrations()` | Every migration in apply order. |
-| `MigrationSQL()` | Every migration as one script, with the ledger's table (`fs_sqlb_migrations`) and the insert recording each migration, at the Store's clock, so a later `Migrate` sees the script's migrations as applied. For a database `Migrate` has not set up. |
-| `NewDDL(engine)` with `CreateTable(Table{…})`, `CreateIndex`, `DropIndex`, `AddColumn`, `ModifyColumn`, `Raw`, then `Statements()` | A migration's statements built with `github.com/ubgo/sqlb/ddl` from typed columns (`Column(col, spelling)`, `Key(col)`), re-runnable on every engine. |
+| `Migrate(ctx)` | `migrate.Auto` (sqlb's auto mode) over `Contributions` and `MigrateConfig`: creates what the database lacks, adds what a release declared since, changes nothing on a database in shape, and returns the `migrate.Result`. A database a numbered release (`v0.1.0` to `v0.1.5`) migrated is adopted with no change ([moving](../docs/records/migrations.md#moving-from-the-numbered-migrations)). |
+| `Contributions()` | The core's tables (owner `MigrationOwner`, `ubgo/filesystem/records`) and each `Contributor` plugin's, for an application's own `migrate.Auto` call. |
+| `LegacyLedgers()` | `Config.Legacy`'s entries for those owners: the numbered releases' ledgers (`fs_sqlb_migrations`, `fs_migrations`), each row checked against its frozen migration and adopted; the core's entry names the lock the numbered releases took (`LegacyLedger.Lock`), so they and this release never migrate at once. |
+| `MigrateConfig()` | The `migrate.Config` `Migrate` runs with (the central ledger `sqlb_migrations`, `WithMigrationLockWait`, `LegacyLedgers`), for `migrate.PlanDB`, `Check`, `Inspect` and the command line. |
+| `MigrationSQL()` | Every declared table and index as one script (`migrate.Install`), for review or an external tool; a later `Migrate` adopts what it made. |
+| `Declare(Table)`, `DeclareAll`, `Contribute(owner, generation, numbered, tables...)` | A table declared from typed columns (`Column(col, spelling)`, `Key(col)`, `KeyPrefix`, `Index`) as the Store's engine creates it, under its table names; `Contribute` is a plugin's whole `Contribution`. |
+| `OwnerName(base)`, `Engine()` | An owner as this Store records it (`@` and the mapped `fs_files` under other table names); the engine's name. |
 | `TypesFor(engine)` | Each engine's spellings of the types `fs_` tables use. |
 
 Helpers: `IsUniqueViolation(err)`, `EncodeCursor(at, id)` / `DecodeCursor(c)`, `AttachmentDisposition(name)`.
@@ -158,7 +161,7 @@ Helpers: `IsUniqueViolation(err)`, `EncodeCursor(at, id)` / `DecodeCursor(c)`, `
 | Interface | Methods |
 |---|---|
 | `Plugin` | `Name() string` |
-| `Migrator` | `Migrations(engine) ([]Migration, error)` |
+| `Contributor` | `Contribution(s) (Contribution, error)`: the plugin's tables, declared (`Store.Contribute`), and its frozen numbered migrations (`Numbered`) if it had any |
 | `FileHooks` | `BeforeCreate(ctx, s, *File)`, `AfterCreate(ctx, s, File)`, `BeforePurge(ctx, s, File)` |
 | `ReplaceHooks` | `BeforeReplace(ctx, s, current, *next)` |
 | `ReleaseHooks` | `BeforeRelease(ctx, s, *f)`: a quarantined file being released by `PassScan`, inside its transaction; may set metadata only |
@@ -186,12 +189,12 @@ Bundled plugins: [acl](acl/README.md), [audit](audit/README.md), [egress](egress
 |---|---|
 | `fs_files` | One row per file. Typed columns `FileID`, `FileScope`, `FileDisk`, `FileKey`, `FileFilename`, `FileContentType`, `FileSize`, `FileSHA256`, `FileVisibility`, `FileMetadata`, `FileCreatedAt`, `FileDeletedAt`, `FileUploadedBy`, `FileChecksums` (JSON, NULL for none, core migration 0007) over `TableFiles`. |
 | `fs_attachments` | One row per link. `AttachmentID`, `AttachmentScope`, `AttachmentFileID`, `AttachmentOwnerType`, `AttachmentOwnerID`, `AttachmentRole`, `AttachmentPosition`, `AttachmentCreatedAt` over `TableAttachments`. |
-| `fs_sqlb_migrations` | The migration ledger (`TableNameLedger`), the table of `github.com/ubgo/sqlb/contrib/migrate`: `owner`, `name`, `checksum`, `applied_at`. |
-| `fs_sqlb_migrations_lock` | SQLite only (`TableNameMigrationLock`): one row while a `Migrate` runs. |
-| `fs_migrations` | Only in a database set up by `v0.1.2` or earlier (`TableNameMigrations`): that release's ledger, read once by `Migrate` to carry its rows over, never written or dropped. |
+| `sqlb_migrations` | sqlb's central ledger (`migrate.DefaultLedgerTable`), shared with every module an application migrates with auto mode; `sqlb_migrations_lock` on SQLite while a run holds the lock. |
+| `fs_sqlb_migrations` | Only in a database a numbered release `v0.1.3` to `v0.1.5` set up (`TableNameLedger`): its ledger, read by `Migrate` to adopt its rows, never written or dropped. |
+| `fs_migrations` | Only in a database set up by `v0.1.2` or earlier (`TableNameMigrations`): that release's ledger, read the same way. |
 
 Every statement names the tables unqualified, so they live wherever the Store's connection points: a Postgres schema of your own (`search_path=storage` alone in the pgx DSN), one MySQL database per connection, one SQLite file per Store (the Postgres and MySQL test suites run every test this way, in a schema or database of its own). To keep two Stores in one schema, or to follow a house naming rule, rename them with `WithTablePrefix` or `WithTableNames`: every name starting with `fs_` (`ObjectPrefix`) in what the Store runs, tables and indexes, is mapped, plugins' included, and nothing else is.
 
 ## Errors
 
-Every error the Store creates is a `*filesystem.Error`; read its code with `filesystem.CodeOf(err)`: `invalid_argument` (bad input, unregistered owner type, stale reorder, edited migration), `not_found` (unknown or trashed file where a live one is needed, other scope), `conflict` (`ErrChanged`; `ErrQuarantined` for a quarantined file asked to be served or released by `SetStatus`; `ErrNotQuarantined` from `FailScan`), `exists` (duplicate attachment, occupied single role), `unsupported` (engine, or a disk that cannot sign or change visibility), `unavailable` (MySQL migration lock). Storage and plugin errors pass through unchanged. [Errors reference](../docs/reference/errors.md) maps codes to HTTP statuses.
+Every error the Store creates is a `*filesystem.Error`; read its code with `filesystem.CodeOf(err)`: `invalid_argument` (bad input, unregistered owner type, stale reorder, a refused migration), `not_found` (unknown or trashed file where a live one is needed, other scope), `conflict` (`ErrChanged`; `ErrQuarantined` for a quarantined file asked to be served or released by `SetStatus`; `ErrNotQuarantined` from `FailScan`), `exists` (duplicate attachment, occupied single role), `unsupported` (engine, or a disk that cannot sign or change visibility), `unavailable` (MySQL migration lock). Storage and plugin errors pass through unchanged. [Errors reference](../docs/reference/errors.md) maps codes to HTTP statuses.

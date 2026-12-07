@@ -94,7 +94,7 @@ Typed columns for queries of your own: `quota.Table`, `quota.Scope`, `quota.Byte
 | `(*Plugin).Recount(ctx, s, scope)` | Rebuilds the scope's row from `fs_files` (trashed files included), plus `Store.HeldBytes` with `WithHeldObjects`, and returns it, reading the sums in the transaction that writes the row, after locking it, so a concurrent upload's charge is never lost; run it after a manual repair or after installing the plugin on existing files |
 | `PluginName` | `"quota"`, its name in the migration ledger |
 
-The plugin implements `records.Plugin`, `records.Migrator`, `records.FileHooks`, `records.ReplaceHooks` and `records.UsageHooks`.
+The plugin implements `records.Plugin`, `records.Contributor`, `records.FileHooks`, `records.ReplaceHooks` and `records.UsageHooks`.
 
 ## Limits
 
