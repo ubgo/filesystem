@@ -50,10 +50,10 @@ const (
 	// Migrate reads it to adopt its rows and never writes or drops it; the
 	// ledger auto mode keeps is sqlb's central one (sqlb_migrations).
 	TableNameLedger = "fs_sqlb_migrations"
-	// TableNameMigrationLock held the SQLite migration lock of records
+	// TableNameMigrationLock holds the SQLite migration lock of records
 	// v0.1.3 to v0.1.5: one row while their Migrate ran. Auto mode takes
-	// the ledger's own lock (sqlb_migrations_lock) instead; an operator
-	// may drop the table once no numbered release is left.
+	// it too, beside the ledger's own lock (sqlb_migrations_lock), so a
+	// numbered release and this one never migrate at once.
 	TableNameMigrationLock = "fs_sqlb_migrations_lock"
 )
 

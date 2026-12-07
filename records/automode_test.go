@@ -2,7 +2,10 @@ package records_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/binary"
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -238,6 +241,11 @@ func wantAdoptedWithNoChange(t *testing.T, db *sql.DB, s *records.Store, ran []n
 	res, err := s.Migrate(t.Context())
 	if err != nil {
 		t.Fatalf("Migrate = %v", err)
+	}
+	if len(res.Findings) != 0 {
+		// A live collation, default or index the declarations do not state
+		// is a finding: the declarations must say what every release made.
+		t.Fatalf("adoption left findings: %+v", res.Findings)
 	}
 	recorded := 0 // statements recorded as a numbered migration's work, without running
 	for _, c := range res.Applied {
@@ -478,25 +486,6 @@ func TestAutoMode_Fresh(t *testing.T) {
 	again, err := s.Migrate(t.Context())
 	if err != nil || len(again.Applied) != 0 {
 		t.Fatalf("second Migrate = %v, %v", again.Applied.Text(), err)
-	}
-	if engine() == records.EngineMySQL {
-		// Names compare byte for byte only under utf8mb4_bin, which auto
-		// mode does not compare: every table must be made with it.
-		rows, err := db.QueryContext(t.Context(), "SELECT table_name, table_collation FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fs\\_%'")
-		must(t, err)
-		n := 0
-		for rows.Next() {
-			var name, coll string
-			must(t, rows.Scan(&name, &coll))
-			if coll != "utf8mb4_bin" {
-				t.Errorf("%s was made with %s, want utf8mb4_bin", name, coll)
-			}
-			n++
-		}
-		_ = rows.Close()
-		if n < 20 {
-			t.Fatalf("found %d fs_ tables", n)
-		}
 	}
 	script, err := s.MigrationSQL()
 	must(t, err)
@@ -852,4 +841,125 @@ func mysqlTable(t sqlb.Table, id sqlb.Expr[int64]) migrate.Table {
 
 func sqliteTable(t sqlb.Table, id sqlb.Expr[int64]) migrate.Table {
 	return sqlite.CreateTable(t).Columns([]ddl.ColumnSpec{ddl.Column(id).As(ddl.RawType[int64]("INTEGER"))}).Clause(sqlite.PrimaryKey(id))
+}
+
+// numberedLockKey is the Postgres advisory key the numbered releases took:
+// the first eight bytes, big-endian, of SHA-256 of their lock name.
+func numberedLockKey() int64 {
+	sum := sha256.Sum256([]byte("ubgo_filesystem_records_migrate"))
+	return int64(binary.BigEndian.Uint64(sum[:]))
+}
+
+// numberedMySQLLock is the GET_LOCK name expression the numbered releases
+// took on MySQL, spelled out because the test package cannot see it.
+const numberedMySQLLock = "CONCAT('ubgo_fs_migrate_', LEFT(SHA1(COALESCE(DATABASE(), '')), 32))"
+
+// numberedReleaseLock is the lock a numbered release took around its
+// migrations, as a migrate.Locker for a test that runs one.
+type numberedReleaseLock struct{ d sqlb.Dialect }
+
+func (l numberedReleaseLock) Lock(ctx context.Context, conn *sql.Conn) error {
+	switch sqlb.DialectName(l.d) {
+	case records.EnginePostgres:
+		_, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", numberedLockKey())
+		return err
+	case records.EngineMySQL:
+		var got sql.NullInt64
+		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK("+numberedMySQLLock+", 60)").Scan(&got); err != nil {
+			return err
+		}
+		if got.Int64 != 1 {
+			return migrate.ErrLocked
+		}
+		return nil
+	}
+	return migrate.TableLock{Dialect: l.d, Table: records.TableNameMigrationLock, StaleAfter: migrate.DefaultStaleAfter}.Lock(ctx, conn)
+}
+
+func (l numberedReleaseLock) Unlock(ctx context.Context, conn *sql.Conn) error {
+	switch sqlb.DialectName(l.d) {
+	case records.EnginePostgres:
+		_, err := conn.ExecContext(ctx, "SELECT pg_advisory_unlock($1)", numberedLockKey())
+		return err
+	case records.EngineMySQL:
+		_, err := conn.ExecContext(ctx, "SELECT RELEASE_LOCK("+numberedMySQLLock+")")
+		return err
+	}
+	return migrate.TableLock{Dialect: l.d, Table: records.TableNameMigrationLock}.Unlock(ctx, conn)
+}
+
+// TestAutoMode_TheNumberedReleasesLock: while a numbered release holds the
+// lock it took around its migrations (the same advisory key on Postgres,
+// the same per-database GET_LOCK name on MySQL, the fs_sqlb_migrations_lock
+// row on SQLite), Migrate waits for it and changes nothing; once it is
+// released, Migrate runs. Without LegacyLedger.Lock the run would not wait.
+func TestAutoMode_TheNumberedReleasesLock(t *testing.T) {
+	db := openDB(t)
+	var release func()
+	if engine() == records.EngineSQLite {
+		// The lock is a row: held without holding a connection, since the
+		// SQLite test pool has one.
+		exec(t, db, "CREATE TABLE "+records.TableNameMigrationLock+" (id INTEGER NOT NULL PRIMARY KEY, holder TEXT NOT NULL, taken_at BIGINT NOT NULL)")
+		exec(t, db, "INSERT INTO "+records.TableNameMigrationLock+" (id, holder, taken_at) VALUES (1, 'numbered', "+strconv.FormatInt(time.Now().UnixNano(), 10)+")")
+		release = func() { exec(t, db, "DELETE FROM "+records.TableNameMigrationLock) }
+	} else {
+		holder, err := db.Conn(t.Context())
+		must(t, err)
+		lock := numberedReleaseLock{d: testDialect()}
+		must(t, lock.Lock(t.Context(), holder))
+		release = func() {
+			must(t, lock.Unlock(t.Context(), holder))
+			_ = holder.Close()
+		}
+	}
+	s := autoStore(t, db, records.WithMigrationLockWait(300*time.Millisecond))
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	res, err := s.Migrate(ctx)
+	waited := filesystem.CodeOf(err) == filesystem.CodeUnavailable || errors.Is(err, context.DeadlineExceeded)
+	if !waited || len(res.Applied) != 0 {
+		t.Fatalf("Migrate while a numbered release holds its lock = %v, %v; want it to wait and change nothing", res.Applied.Text(), err)
+	}
+	release()
+	if res, err := s.Migrate(t.Context()); err != nil || len(res.Applied) == 0 {
+		t.Fatalf("Migrate once the lock is free = %d applied, %v", len(res.Applied), err)
+	}
+}
+
+// TestAutoMode_ANumberedReleaseStartingBeside: a numbered release and this
+// one starting together on a fresh database, ten times: both succeed (on
+// MySQL, whose DDL commits at once, they failed each other every round
+// before the numbered releases' lock was named), and the next start writes
+// nothing.
+func TestAutoMode_ANumberedReleaseStartingBeside(t *testing.T) {
+	for round := range 10 {
+		db := openDB(t)
+		s := autoStore(t, db)
+		var lms []migrate.Migration
+		for _, r := range numberedOf(t, s) {
+			if r.m.Name == "0004_grants_level_key" {
+				continue
+			}
+			script := make(ddl.Script, len(r.m.Statements))
+			for i, st := range r.m.Statements {
+				script[i] = ddl.Statement{SQL: st, Transactional: true}
+			}
+			lms = append(lms, migrate.Migration{Owner: r.owner, Name: r.m.Name, Script: script})
+		}
+		l, err := migrate.NewLedger(s.Dialect(), records.TableNameLedger, numberedReleaseLock{d: s.Dialect()})
+		must(t, err)
+		var wg sync.WaitGroup
+		var errOld, errNew error
+		wg.Add(2)
+		go func() { defer wg.Done(); _, errOld = l.ApplyDB(context.Background(), db, lms...) }()
+		go func() { defer wg.Done(); _, errNew = autoStore(t, db).Migrate(context.Background()) }()
+		wg.Wait()
+		if errOld != nil || errNew != nil {
+			t.Fatalf("round %d: numbered release = %v; this release = %v", round, errOld, errNew)
+		}
+		again, err := s.Migrate(t.Context())
+		if err != nil || len(again.Applied) != 0 {
+			t.Fatalf("round %d: the next start = %v, %v", round, again.Applied.Text(), err)
+		}
+	}
 }

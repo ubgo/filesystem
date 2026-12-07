@@ -61,8 +61,8 @@ func TestAutoMode_TheReleasedTableIsAdopted(t *testing.T) {
 				t.Fatal(err)
 			}
 			res, err := migrate.Auto(t.Context(), db, drv.MigrateConfig(), drv.Contribution())
-			if err != nil || len(res.Applied) != 0 {
-				t.Fatalf("Auto = %v, %v; want the released table adopted with no change", res.Applied.Text(), err)
+			if err != nil || len(res.Applied) != 0 || len(res.Findings) != 0 {
+				t.Fatalf("Auto = %v, findings %+v, %v; want the released table adopted with no change and nothing left to report", res.Applied.Text(), res.Findings, err)
 			}
 			owner := drv.Contribution().Owner
 			if want := sqlblob.MigrationOwner + map[bool]string{true: "", false: "@" + table}[table == sqlblob.DefaultTable]; owner != want {
@@ -100,16 +100,6 @@ func TestAutoMode_Fresh(t *testing.T) {
 	again, err := migrate.Auto(t.Context(), db, drv.MigrateConfig(), drv.Contribution())
 	if err != nil || len(again.Applied) != 0 {
 		t.Fatalf("second Auto = %v, %v", again.Applied.Text(), err)
-	}
-	if recordstest.Engine() == sqlb.DialectPostgres {
-		// List's order is the key's byte order, which only the "C"
-		// collation gives whatever the database's default; auto mode does
-		// not judge a collation the definition leaves out, so the table
-		// must be made with it.
-		var coll sql.NullString
-		if err := db.QueryRowContext(t.Context(), "SELECT collation_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = 'key'", sqlblob.DefaultTable).Scan(&coll); err != nil || coll.String != "C" {
-			t.Fatalf("the key's collation = %q, %v; want C", coll.String, err)
-		}
 	}
 	stmts, err := drv.Schema()
 	if err != nil {

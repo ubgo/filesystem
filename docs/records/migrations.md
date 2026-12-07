@@ -61,10 +61,11 @@ A database a newer release migrated is judged by generation ([Step 5](#step-5--a
 | `sqlb_migrations` | sqlb's central ledger: one row per change, adopted row and owner state | primary key `(owner, name)` |
 | `sqlb_migrations_lock` | SQLite only: one row while a run holds the lock | primary key `id` |
 | `fs_sqlb_migrations`, `fs_migrations` | Only in a database a numbered release set up: their ledgers, read once and never written | primary key `(owner, name)` |
+| `fs_sqlb_migrations_lock` | SQLite only: the numbered releases' lock row, which every run takes too (step 4) | primary key `id` |
 
 Every statement names the tables unqualified, so they live wherever the Store's connection points: put them in a Postgres schema of your own with `search_path=storage` (that schema alone) in the pgx DSN, a MySQL database per connection, or a SQLite file per Store. The Postgres and MySQL test suites run every test this way, each in a schema or database of its own.
 
-There are no foreign keys between them or to your tables: the Store keeps them consistent, and your owner rows live in tables it never reads. On MySQL every table is ``ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin` ``, so keys and names compare byte for byte: with MySQL's default collation `a.png` would equal `A.png`. Identifiers are quoted on every engine, since the statements are built by `sqlb/ddl`.
+There are no foreign keys between them or to your tables: the Store keeps them consistent, and your owner rows live in tables it never reads. On MySQL every table is ``ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin` ``, so keys and names compare byte for byte: with MySQL's default collation `a.png` would equal `A.png`. The declarations state that collation, so auto mode compares it: a table whose default collation drifted is reported, never adopted in silence, and so is a column collation a declaration does not state. Identifiers are quoted on every engine, since the statements are built by `sqlb/ddl`.
 
 ## Step 2 — The application's one Auto
 
@@ -121,6 +122,8 @@ The script records nothing: a later `Migrate` finds every table as declared and 
 | Postgres | a transaction-level advisory lock named after the ledger (`sqlb_migrations`) | without a bound; the server releases it when the holder's transaction ends |
 | MySQL | `GET_LOCK` named after the ledger and the connection's database, so two applications on one server, each in its own database, never wait on each other's runs | at most `WithMigrationLockWait` (whole seconds; default `records.DefaultMigrationLockWait`, 60s; 0 fails at once). A lock still held after that is `unavailable` |
 | SQLite | a row in `sqlb_migrations_lock` | at most `WithMigrationLockWait`, then `unavailable`. A row left by a process that crashed mid-run is taken over after 15 minutes (`migrate.DefaultStaleAfter`); delete it by hand to go on sooner |
+
+Every run also takes the lock the numbered releases (`v0.1.0` to `v0.1.5`) took around their migrations, named in the core's `Store.LegacyLedgers` entry (`LegacyLedger.Lock`): the advisory key of `ubgo_filesystem_records_migrate` on Postgres, `GET_LOCK` on a hash of the database's name on MySQL, the row of `fs_sqlb_migrations_lock` on SQLite, waited for like the ledger's. A numbered release starting beside this one during the switch, on a fresh database, therefore waits for it or it for the numbered release, instead of both creating the same tables (on MySQL, whose DDL commits at once, one of the two failed every time before). The module's tests race the two ten times on every engine, and hold the old lock to see `Migrate` wait.
 
 A negative wait makes `records.New` fail with `invalid_argument`. On SQLite, two processes migrating one fresh file at the same moment both succeed and create each table once, whether the DSN sets only a busy timeout (`_pragma=busy_timeout(5000)`) or also `journal_mode(WAL)`: the module's tests run each 20 times in a row. Open the file with a busy timeout.
 
@@ -281,7 +284,7 @@ Try it: [`examples/integrations-orm`](../../examples/integrations-orm) runs this
 2. Each row is recorded in `sqlb_migrations` as a baseline row, at the time it ran. A row both ledgers hold (a database `v0.1.3` carried over) is recorded once.
 3. The tables match the declarations, so no table changes; each owner's state row is written.
 
-A row no numbered release wrote (a migration this code does not know) is reported as one a newer release ran, and the start refuses. The earlier ledgers are only read, never written or dropped, so a numbered release still starts beside this one during a rolling deploy: it reads its own ledger and finds everything applied. Once no instance of a numbered release is left, drop them by hand if you like (`DROP TABLE fs_sqlb_migrations`, `DROP TABLE fs_migrations`, under your table names).
+A row no numbered release wrote (a migration this code does not know) is reported as one a newer release ran, and the start refuses. The earlier ledgers are only read, never written or dropped, so a numbered release still starts beside this one during a rolling deploy: it reads its own ledger and finds everything applied, and on a fresh database the two take turns under the numbered releases' lock (step 4). Once no instance of a numbered release is left, drop them by hand if you like (`DROP TABLE fs_sqlb_migrations`, `DROP TABLE fs_migrations`, under your table names).
 
 `acl.WithLevelsPerSubject` replaced the narrower unique key in migration `0004`. Its declaration has the wider key, and a statement drops the narrower one after the wider one exists: on a database that ran `0004` it is recorded as done without running, and on one the default plugin migrated, turning the option on adds the wider key and drops the narrower one, every grant kept.
 

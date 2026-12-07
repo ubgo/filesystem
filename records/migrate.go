@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -292,7 +293,9 @@ func (s *Store) Contributions() ([]migrate.Contribution, error) {
 // each checked once against the migration it names and adopted as a
 // baseline row of the owner. A row no numbered release wrote is reported
 // as one a newer release ran. The old ledgers are only read, so a numbered
-// release still starts beside this one.
+// release still starts beside this one, and the core's entry names the
+// lock the numbered releases took (LegacyLedger.Lock), so the two never
+// migrate at once.
 func (s *Store) LegacyLedgers() ([]migrate.LegacyLedger, error) {
 	ps, err := s.parts()
 	if err != nil {
@@ -315,7 +318,8 @@ func (s *Store) legacyLedgers(ps []part) []migrate.LegacyLedger {
 // legacyFor is p's two entries: TableNameLedger first, whose rows carry
 // the time each migration first ran (v0.1.3 carried the earlier ledger's
 // time over), then TableNameMigrations, whose rows are converted to the
-// central ledger's checksum and time layout.
+// central ledger's checksum and time layout. The core's first entry names
+// the lock the numbered releases took (numberedLock).
 func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 	from, to := p.legacyOwner, p.c.Owner
 	known := make([]migrate.Migration, len(p.c.Numbered))
@@ -325,9 +329,15 @@ func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 		byName[m.Name] = m
 		known[i] = migrate.Migration{Owner: to, Name: m.Name, Script: m.script()}
 	}
+	var lock migrate.LockConfig
+	if from == CoreOwner {
+		// The core's entry carries the numbered releases' lock, so it is
+		// taken once per run whatever plugins are installed.
+		lock = s.numberedLock()
+	}
 	return []migrate.LegacyLedger{
 		{
-			Table: s.TableName(TableNameLedger), Owner: to, Known: known,
+			Table: s.TableName(TableNameLedger), Owner: to, Known: known, Lock: lock,
 			Translate: func(r migrate.LegacyRow) (migrate.LegacyRow, error) {
 				if r.Owner == from {
 					r.Owner = to
@@ -360,6 +370,63 @@ func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 			},
 		},
 	}
+}
+
+// numberedLockName is the name the Postgres advisory key of the numbered
+// releases' migration lock was derived from; records v0.1.0 to v0.1.5 all
+// took it.
+const numberedLockName = "ubgo_filesystem_records_migrate"
+
+// numberedMySQLLockName is the SQL expression naming the numbered
+// releases' MySQL migration lock: a hash of the current database's name,
+// so two databases on one server never shared it.
+const numberedMySQLLockName = "CONCAT('ubgo_fs_migrate_', LEFT(SHA1(COALESCE(DATABASE(), '')), 32))"
+
+// numberedLock is the lock records v0.1.0 to v0.1.5 took around their
+// migrations, which every auto-mode run takes too (LegacyLedger.Lock), so a
+// numbered release starting beside this one during the switch, on a fresh
+// database, waits for it or it for the numbered release instead of both
+// creating the same tables: the same advisory key on Postgres, the same
+// per-database GET_LOCK name on MySQL (no Name spells it, so it is a Locker
+// of its own), and the lock row of TableNameMigrationLock on SQLite
+// (v0.1.3 to v0.1.5; earlier releases took none there). It waits
+// WithMigrationLockWait on MySQL and SQLite, as the ledger's lock does.
+func (s *Store) numberedLock() migrate.LockConfig {
+	wait := s.lockWait
+	if wait == 0 {
+		wait = migrate.LockNoWait
+	}
+	switch s.Engine() {
+	case EnginePostgres:
+		return migrate.LockConfig{Name: numberedLockName}
+	case EngineMySQL:
+		return migrate.LockConfig{Locker: numberedMySQLLock{wait: s.lockWait}}
+	}
+	return migrate.LockConfig{Locker: migrate.TableLock{Dialect: s.dialect, Table: s.TableName(TableNameMigrationLock), StaleAfter: migrate.DefaultStaleAfter, Wait: wait}}
+}
+
+// numberedMySQLLock is the numbered releases' MySQL lock: GET_LOCK on
+// numberedMySQLLockName, which the server computes for the connection's
+// database, waiting at most wait (whole seconds; zero tries once).
+type numberedMySQLLock struct{ wait time.Duration }
+
+// Lock takes the lock, or fails with an error wrapping migrate.ErrLocked
+// when the wait runs out.
+func (m numberedMySQLLock) Lock(ctx context.Context, conn *sql.Conn) error {
+	var got sql.NullInt64
+	if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK("+numberedMySQLLockName+", ?)", int64(m.wait/time.Second)).Scan(&got); err != nil {
+		return fmt.Errorf("records: the numbered releases' migration lock: %w", err)
+	}
+	if !got.Valid || got.Int64 != 1 {
+		return fmt.Errorf("records: the numbered releases' migration lock: %w", migrate.ErrLocked)
+	}
+	return nil
+}
+
+// Unlock releases it.
+func (numberedMySQLLock) Unlock(ctx context.Context, conn *sql.Conn) error {
+	_, err := conn.ExecContext(ctx, "SELECT RELEASE_LOCK("+numberedMySQLLockName+")")
+	return err
 }
 
 // renamedMigration is m under the Store's table names, as the numbered

@@ -8,8 +8,8 @@ go 1.26.0
 require (
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.9
-	github.com/ubgo/sqlb/contrib/migrate v0.1.15
+	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/sqlb/contrib/migrate v0.1.16
 )
 
 require (

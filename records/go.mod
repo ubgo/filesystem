@@ -6,8 +6,8 @@ require (
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/jackc/pgx/v5 v5.7.5
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/sqlb v0.1.9
-	github.com/ubgo/sqlb/contrib/migrate v0.1.15
+	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/sqlb/contrib/migrate v0.1.16
 	modernc.org/sqlite v1.60.1
 )
 
