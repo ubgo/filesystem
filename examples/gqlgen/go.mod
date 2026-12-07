@@ -17,7 +17,7 @@ require (
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/gqlgen v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.3
+	github.com/ubgo/sqlb v0.1.10
 	github.com/vektah/gqlparser/v2 v2.5.36
 	modernc.org/sqlite v1.60.1
 )
@@ -34,7 +34,7 @@ require (
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/sosodev/duration v1.4.0 // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.3 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17 // indirect
 	github.com/urfave/cli/v3 v3.10.1 // indirect
 	golang.org/x/mod v0.41.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
