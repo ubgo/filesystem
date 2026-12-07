@@ -60,7 +60,7 @@ The second half (`extras.go`) opens a second Store on the same database with `Wi
 11. A file attached to a post as its cover is refused by `purgeIfUnused` (`UsagesOf` finds the attachment); once detached it is purged.
 12. `Embed` turns the file into versioned JSON for its owner's row, and `Unembed` reads it back.
 13. A third Store is made `WithActorFunc`, which reads the app's own session type from its own context key (`session.go`): an upload by the signed-in user 42 is recorded as `user:42` with no `WithActor` call, and a request without a session falls back to the actor `records.WithActor` names (here a share link's).
-14. Three files in another tenant are listed in each sort a drive's menu offers (`FileQuery.Order`): by name (in the database's collation, so on SQLite capitals first), by name descending, largest first and smallest first, two per page. A cursor issued by one order is `invalid_argument` with another.
+14. Three files in another tenant are listed in each sort a drive's menu offers (`FileQuery.Order`): by name (in byte order on every engine, so capitals first), by name descending, largest first and smallest first, two per page. A cursor issued by one order is `invalid_argument` with another.
 
 ## The code
 

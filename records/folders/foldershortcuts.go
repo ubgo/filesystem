@@ -130,14 +130,15 @@ func (p *Plugin) RemoveFolderShortcut(ctx context.Context, s *records.Store, sco
 }
 
 // FolderShortcutsIn returns the folders shown in folder into through a
-// shortcut, by name: a folder view lists them beside Children.
+// shortcut, by name in byte order (records.ByteOrder): a folder view
+// lists them beside Children.
 func (p *Plugin) FolderShortcutsIn(ctx context.Context, s *records.Store, scope, into string) ([]Folder, error) {
 	var f Folder
 	var out []Folder
 	linked := sqlb.NewSelect(s.Dialect()).Exprs(FolderShortcutTargetID).From(FolderShortcuts).
 		Where(sqlb.Eq(FolderShortcutScope, scope), sqlb.Eq(FolderShortcutFolderID, into))
 	q := sqlb.NewSelect(s.Dialect()).Columns(bindings(&f)...).From(Folders).
-		Where(sqlb.Eq(Scope, scope), sqlb.InSubquery(ID, linked)).Order(sqlb.OrderBy(Name, sqlb.SortAsc), sqlb.OrderBy(ID, sqlb.SortAsc))
+		Where(sqlb.Eq(Scope, scope), sqlb.InSubquery(ID, linked)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), Name), sqlb.SortAsc), sqlb.OrderBy(records.ByteOrder(s.Dialect(), ID), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, f); return nil }); err != nil {
 		return nil, err
 	}

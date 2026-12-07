@@ -185,7 +185,8 @@ func (p *Plugin) normalizeAll(tags []string) ([]string, error) {
 	return out, nil
 }
 
-// Tags returns the tags of a file of scope, sorted.
+// Tags returns the tags of a file of scope, sorted in byte order
+// (records.ByteOrder).
 func (p *Plugin) Tags(ctx context.Context, s *records.Store, scope, fileID string) ([]string, error) {
 	if _, err := s.File(ctx, scope, fileID); err != nil {
 		return nil, err
@@ -197,7 +198,7 @@ func (p *Plugin) tagsOf(ctx context.Context, s *records.Store, scope, fileID str
 	var tag string
 	var out []string
 	q := sqlb.NewSelect(s.Dialect()).Columns(sqlb.Bind(Tag, &tag)).From(Table).
-		Where(sqlb.Eq(Scope, scope), sqlb.Eq(FileID, fileID)).Order(sqlb.OrderBy(Tag, sqlb.SortAsc))
+		Where(sqlb.Eq(Scope, scope), sqlb.Eq(FileID, fileID)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), Tag), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, tag); return nil }); err != nil {
 		return nil, err
 	}
@@ -347,7 +348,8 @@ type Count struct {
 }
 
 // Counts returns every tag of scope with its number of live files (files
-// in the trash do not count), most used first, then by tag.
+// in the trash do not count), most used first, then by tag in byte order
+// (records.ByteOrder).
 func (p *Plugin) Counts(ctx context.Context, s *records.Store, scope string) ([]Count, error) {
 	var c Count
 	var out []Count
@@ -355,7 +357,7 @@ func (p *Plugin) Counts(ctx context.Context, s *records.Store, scope string) ([]
 	q := sqlb.NewSelect(s.Dialect()).Columns(sqlb.Bind(Tag, &c.Tag), sqlb.Bind(n, &c.Files)).From(Table).
 		Join(sqlb.Join{Type: sqlb.JoinInner, Table: records.TableFiles, On: []sqlb.Predicate{sqlb.EqExpr(records.FileID, FileID), sqlb.EqExpr(records.FileScope, Scope)}}).
 		Where(sqlb.Eq(Scope, scope), sqlb.IsNull(records.FileDeletedAt)).
-		GroupBy(Tag).Order(sqlb.OrderBy(n, sqlb.SortDesc), sqlb.OrderBy(Tag, sqlb.SortAsc))
+		GroupBy(Tag).Order(sqlb.OrderBy(n, sqlb.SortDesc), sqlb.OrderBy(records.ByteOrder(s.Dialect(), Tag), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, c); return nil }); err != nil {
 		return nil, err
 	}

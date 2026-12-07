@@ -506,12 +506,12 @@ func (p *Plugin) Create(ctx context.Context, s *records.Store, scope, parent, na
 }
 
 // Children returns the folders directly inside parent (RootID for the top
-// level), by name.
+// level), by name in byte order (records.ByteOrder).
 func (p *Plugin) Children(ctx context.Context, s *records.Store, scope, parent string) ([]Folder, error) {
 	var f Folder
 	var out []Folder
 	q := sqlb.NewSelect(s.Dialect()).Columns(bindings(&f)...).From(Folders).
-		Where(sqlb.Eq(Scope, scope), sqlb.Eq(ParentID, parent)).Order(sqlb.OrderBy(Name, sqlb.SortAsc))
+		Where(sqlb.Eq(Scope, scope), sqlb.Eq(ParentID, parent)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), Name), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, f); return nil }); err != nil {
 		return nil, err
 	}

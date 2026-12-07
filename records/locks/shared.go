@@ -108,8 +108,8 @@ func (p *Plugin) UnlockShared(ctx context.Context, s *records.Store, scope, file
 	})
 }
 
-// SharedLocksOf returns a file's live shared locks, by owner: who has it
-// open together.
+// SharedLocksOf returns a file's live shared locks, by owner in byte
+// order (records.ByteOrder): who has it open together.
 func (p *Plugin) SharedLocksOf(ctx context.Context, s *records.Store, scope, fileID string) ([]Lock, error) {
 	return p.sharedRead(ctx, s, scope, fileID, p.clock(s), s.Each)
 }
@@ -134,7 +134,7 @@ func (p *Plugin) sharedRead(ctx context.Context, s *records.Store, scope, fileID
 	var out []Lock
 	q := sqlb.NewSelect(s.Dialect()).Columns(sharedBindings(&l)...).From(SharedTable).
 		Where(sqlb.Eq(SharedScope, scope), sqlb.Eq(SharedFileID, fileID), sqlb.Greater(SharedExpiresAt, now)).
-		Order(sqlb.OrderBy(SharedOwner, sqlb.SortAsc))
+		Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), SharedOwner), sqlb.SortAsc))
 	err := each(ctx, q, func() error {
 		l.ExpiresAt, l.LockedAt, l.Mode = l.ExpiresAt.UTC(), l.LockedAt.UTC(), Shared
 		out = append(out, l)
@@ -149,7 +149,7 @@ func (p *Plugin) removeShared(ctx context.Context, s *records.Store, scope, file
 	var owner string
 	var owners []string
 	q := sqlb.NewSelect(s.Dialect()).Columns(sqlb.Bind(SharedOwner, &owner)).From(SharedTable).
-		Where(sqlb.Eq(SharedScope, scope), sqlb.Eq(SharedFileID, fileID)).Order(sqlb.OrderBy(SharedOwner, sqlb.SortAsc))
+		Where(sqlb.Eq(SharedScope, scope), sqlb.Eq(SharedFileID, fileID)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), SharedOwner), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { owners = append(owners, owner); return nil }); err != nil {
 		return err
 	}
