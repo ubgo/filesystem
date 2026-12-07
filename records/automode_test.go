@@ -963,3 +963,74 @@ func TestAutoMode_ANumberedReleaseStartingBeside(t *testing.T) {
 		}
 	}
 }
+
+// TestMaxTablePrefixFitsEveryName: the longest table or index name the
+// core and every plugin of the module declare, under the longest
+// WithTablePrefix, is within MaxObjectNameBytes. records v0.1.0 to v0.1.5
+// allowed a 32-byte prefix, which made the folders plugin's 33-byte index
+// name 65 bytes and refused every Migrate.
+func TestMaxTablePrefixFitsEveryName(t *testing.T) {
+	cs, err := generationsStore(t, sqlb.PostgresDialect{}, allPlugins(t)).Contributions()
+	must(t, err)
+	longest := ""
+	for _, c := range cs {
+		for _, tbl := range c.Tables {
+			d, err := tbl.Describe()
+			must(t, err)
+			names := []string{d.Name}
+			for _, ix := range d.Indexes {
+				names = append(names, ix.Name)
+			}
+			for _, n := range names {
+				if len(n) > len(longest) {
+					longest = n
+				}
+			}
+		}
+	}
+	if got := records.MaxTablePrefixBytes + len(longest); got > records.MaxObjectNameBytes {
+		t.Fatalf("%s under a %d-byte prefix is %d bytes, more than %d", longest, records.MaxTablePrefixBytes, got, records.MaxObjectNameBytes)
+	}
+	if _, err := records.New(openDB(t), testDialect(), mustManager(t), records.WithTablePrefix(strings.Repeat("p", records.MaxTablePrefixBytes+1))); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Fatalf("a prefix past the limit = %v", err)
+	}
+}
+
+// TestAutoMode_TheLongestPrefix: under the longest WithTablePrefix the
+// longest index name is 63 bytes, the most Postgres keeps, and its
+// replacement's temporary name is longer still; a database a numbered release made
+// under that prefix adopts with no change, a fresh one is created, and an
+// index that drifted is replaced in place.
+func TestAutoMode_TheLongestPrefix(t *testing.T) {
+	prefix := strings.Repeat("p", records.MaxTablePrefixBytes-1) + "_"
+	longest := prefix + "fs_folder_folder_shortcuts_target"
+	if len(longest) != records.MaxObjectNameBytes {
+		t.Fatalf("the longest index name is %d bytes", len(longest))
+	}
+	db := openDB(t)
+	s := autoStore(t, db, records.WithTablePrefix(prefix))
+	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
+	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
+
+	fresh := openDB(t)
+	fs := autoStore(t, fresh, records.WithTablePrefix(prefix))
+	if res, err := fs.Migrate(t.Context()); err != nil || len(res.Applied) == 0 {
+		t.Fatalf("fresh Migrate under the longest prefix = %d applied, %v", len(res.Applied), err)
+	}
+	// The index drifts to one column; the next start puts it back.
+	table := prefix + "fs_folder_folder_shortcuts"
+	q := func(n string) string { return testDialect().QuoteIdent(n) }
+	if engine() == records.EngineMySQL {
+		exec(t, fresh, "DROP INDEX "+q(longest)+" ON "+q(table))
+	} else {
+		exec(t, fresh, "DROP INDEX "+q(longest))
+	}
+	exec(t, fresh, "CREATE INDEX "+q(longest)+" ON "+q(table)+" ("+q("target_id")+")")
+	res, err := fs.Migrate(t.Context())
+	if err != nil || len(res.Applied) != 1 || !strings.Contains(res.Applied[0].Object, longest) {
+		t.Fatalf("Migrate over the drifted index = %v, %v", res.Applied.Text(), err)
+	}
+	if again, err := fs.Migrate(t.Context()); err != nil || len(again.Applied) != 0 {
+		t.Fatalf("the next start = %v, %v", again.Applied.Text(), err)
+	}
+}

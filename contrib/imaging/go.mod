@@ -7,7 +7,7 @@ require github.com/ubgo/filesystem v0.1.0
 require (
 	github.com/ubgo/filesystem/records v0.1.1
 	github.com/ubgo/sqlb v0.1.10
-	github.com/ubgo/sqlb/contrib/migrate v0.1.16
+	github.com/ubgo/sqlb/contrib/migrate v0.1.17
 	golang.org/x/image v0.46.0
 )
 

@@ -22,9 +22,11 @@ const ObjectPrefix = "fs_"
 const MaxObjectNameBytes = 63
 
 // MaxTablePrefixBytes is the longest WithTablePrefix: the longest name
-// the module ships (fs_webhook_deliveries_endpoint, 30 bytes) plus the
-// prefix stays within MaxObjectNameBytes.
-const MaxTablePrefixBytes = 32
+// the module ships (the folders plugin's fs_folder_folder_shortcuts_target,
+// 33 bytes) plus the prefix stays within MaxObjectNameBytes.
+// TestMaxTablePrefixFitsEveryName derives the bound from every declared
+// table and index.
+const MaxTablePrefixBytes = 30
 
 // TableNamer maps the name of a table or index of this module or a plugin
 // (always starting with ObjectPrefix: "fs_files", "fs_acl_grants") to the
