@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,8 +30,13 @@ import (
 // TableNameMigrations, which auto mode only reads: each row is checked once
 // against the numbered migration it names (frozen in numbered.go and in
 // each plugin) and copied into the auto-mode ledger as a baseline row, so
-// nothing runs again. Those ledgers are never written, so a numbered
-// release still starts beside this one during a rolling deploy.
+// nothing runs again. On a database a numbered release made those ledgers
+// are only read, so a numbered release still starts beside this one during
+// a rolling deploy. On one this release made, or brought forward from an
+// earlier numbered release, Auto writes each numbered migration they lack
+// into both, as the numbered releases wrote it (LegacyLedger.Complete), so
+// a numbered release started there afterwards, a rollback, finds every
+// migration done and runs none over the tables auto mode made.
 
 // Engine names, as sqlb reports them.
 const (
@@ -98,6 +104,14 @@ type Contribution struct {
 	// each against its statements; nothing runs. Empty for a plugin that
 	// never had numbered migrations.
 	Numbered []Migration
+	// NotMade names the numbered migrations of Numbered this configuration
+	// does not make: one only an option added, such as acl's
+	// 0004_grants_level_key without WithLevelsPerSubject. The Store does not
+	// record them in the earlier ledgers for the numbered releases
+	// (LegacyLedger.Complete), so a numbered release with the same
+	// configuration, which does not list them, reads its ledger as one it
+	// made itself.
+	NotMade []string
 }
 
 // Migration is one numbered migration as records' Migrate ran it before
@@ -334,6 +348,8 @@ func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 		byName[m.Name] = m
 		known[i] = migrate.Migration{Owner: to, Name: m.Name, Script: m.script()}
 	}
+	// made is whether this configuration makes what m made.
+	made := func(m migrate.Migration) bool { return !slices.Contains(p.c.NotMade, m.Name) }
 	var lock migrate.LockConfig
 	if from == CoreOwner {
 		// The core's entry carries the numbered releases' lock, so it is
@@ -349,6 +365,11 @@ func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 				}
 				return r, nil
 			},
+			// The row v0.1.3 to v0.1.5's Ledger.Apply wrote, under the old
+			// owner; the table as Ledger.Apply creates it.
+			Complete: &migrate.LegacyCompletion{Made: made, Row: func(m migrate.Migration, at time.Time) (migrate.LegacyRow, error) {
+				return migrate.LegacyRow{Owner: from, Name: m.Name, Checksum: migrate.Checksum(m.Script), AppliedAt: at.UTC().Format(time.RFC3339Nano)}, nil
+			}},
 		},
 		{
 			Table: s.TableName(TableNameMigrations), Owner: to, Known: known,
@@ -373,8 +394,39 @@ func (s *Store) legacyFor(p part) []migrate.LegacyLedger {
 				r.AppliedAt = at.UTC().Format(time.RFC3339Nano)
 				return r, nil
 			},
+			// The row v0.1.0 to v0.1.2 wrote: the old owner, their
+			// checksum of the frozen statements, applied_at as SQLite's
+			// CURRENT_TIMESTAMP text, which every engine's column takes;
+			// the table as they created it.
+			Complete: &migrate.LegacyCompletion{
+				Made: made,
+				Row: func(m migrate.Migration, at time.Time) (migrate.LegacyRow, error) {
+					old, ok := byName[m.Name]
+					if !ok {
+						return migrate.LegacyRow{}, fmt.Errorf("records: %s/%s is not a numbered migration of %s", from, m.Name, to)
+					}
+					return migrate.LegacyRow{Owner: from, Name: m.Name, Checksum: old.Checksum(), AppliedAt: at.UTC().Format(time.DateTime)}, nil
+				},
+				Create: []string{s.earlierLedgerDDL()},
+			},
 		},
 	}
+}
+
+// earlierLedgerDDL is the CREATE TABLE of TableNameMigrations, the ledger
+// of records v0.1.0 to v0.1.2, as those releases rendered it on the
+// Store's engine, under the Store's name for it: what Complete creates
+// when a database has no such table, so those releases read it as their
+// own. Frozen; never edit it.
+func (s *Store) earlierLedgerDDL() string {
+	table := s.TableName(TableNameMigrations)
+	switch s.Engine() {
+	case EnginePostgres:
+		return `CREATE TABLE IF NOT EXISTS "` + table + `" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("owner", "name"))`
+	case EngineMySQL:
+		return "CREATE TABLE IF NOT EXISTS `" + table + "` (`owner` VARCHAR(64) NOT NULL, `name` VARCHAR(191) NOT NULL, `checksum` VARCHAR(64) NOT NULL, `applied_at` DATETIME(6) NOT NULL, PRIMARY KEY (`owner`, `name`)) ENGINE = InnoDB DEFAULT CHARSET = `utf8mb4` COLLATE = `utf8mb4_bin`"
+	}
+	return `CREATE TABLE IF NOT EXISTS "` + table + `" ("owner" TEXT NOT NULL, "name" TEXT NOT NULL, "checksum" TEXT NOT NULL, "applied_at" TIMESTAMP NOT NULL, PRIMARY KEY ("owner", "name"))`
 }
 
 // numberedLockName is the name the Postgres advisory key of the numbered

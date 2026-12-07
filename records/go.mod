@@ -7,7 +7,7 @@ require (
 	github.com/jackc/pgx/v5 v5.7.5
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/sqlb v0.1.10
-	github.com/ubgo/sqlb/contrib/migrate v0.1.17
+	github.com/ubgo/sqlb/contrib/migrate v0.1.19
 	modernc.org/sqlite v1.60.1
 )
 

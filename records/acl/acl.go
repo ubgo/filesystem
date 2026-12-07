@@ -539,6 +539,9 @@ func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 	})
 	if p.perLevel {
 		c.Statements = []migrate.Statement{dropLevelKey(s)}
+	} else {
+		// Only releases with the option ran 0004.
+		c.NotMade = []string{migrationLevelKey}
 	}
 	return c, err
 }
@@ -556,8 +559,12 @@ func dropLevelKey(s *records.Store) migrate.Statement {
 		migrate.Postgres(pg.DropIndex(pg.Index{Name: name}).IfExists()),
 		migrate.SQLite(sqlite.DropIndex(sqlite.Index{Name: name}).IfExists()),
 		migrate.MySQL(mysql.DropIndex(mysql.Index{Name: name}, tbl).IfExists()),
-	).IsMigration("0004_grants_level_key").Idempotent()
+	).IsMigration(migrationLevelKey).Idempotent()
 }
+
+// migrationLevelKey is the numbered migration WithLevelsPerSubject added,
+// which only releases with the option ran.
+const migrationLevelKey = "0004_grants_level_key"
 
 // Index names of fs_acl_grants: the unique key of migration 0001, and the
 // wider one WithLevelsPerSubject's migration 0004 replaces it with.

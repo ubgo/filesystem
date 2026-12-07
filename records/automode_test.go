@@ -928,41 +928,108 @@ func TestAutoMode_TheNumberedReleasesLock(t *testing.T) {
 }
 
 // TestAutoMode_ANumberedReleaseStartingBeside: a numbered release and this
-// one starting together on a fresh database, ten times: both succeed (on
-// MySQL, whose DDL commits at once, they failed each other every round
-// before the numbered releases' lock was named), and the next start writes
-// nothing.
+// one on a fresh database, in both orders, one after the other, never
+// raced: v0.1.3 to v0.1.5's Ledger.Apply on TableNameLedger under their
+// lock, and v0.1.0 to v0.1.2's own runner on TableNameMigrations. Started
+// first, the numbered release makes the database and this release adopts it
+// with no change. Started after this release made the database, it finds
+// every migration recorded (LegacyLedger.Complete) and runs none: before,
+// its plain ADD COLUMN failed on SQLite on the column Migrate had made
+// (about one round in thirty of the race this test used to be). The
+// exclusion of a numbered release running at the same moment is
+// TestAutoMode_TheNumberedReleasesLock's.
 func TestAutoMode_ANumberedReleaseStartingBeside(t *testing.T) {
-	for round := range 10 {
-		db := openDB(t)
-		s := autoStore(t, db)
-		var lms []migrate.Migration
-		for _, r := range numberedOf(t, s) {
-			if r.m.Name == "0004_grants_level_key" {
-				continue
+	for _, old := range []struct {
+		name  string
+		start func(t *testing.T, db *sql.DB, s *records.Store) []string
+	}{{"v0.1.5", v015Start}, {"v0.1.2", v012Start}} {
+		t.Run(old.name+" first", func(t *testing.T) {
+			db := openDB(t)
+			s := autoStore(t, db)
+			if ran := old.start(t, db, s); len(ran) == 0 {
+				t.Fatal("the numbered release ran nothing on a fresh database")
 			}
-			script := make(ddl.Script, len(r.m.Statements))
-			for i, st := range r.m.Statements {
-				script[i] = ddl.Statement{SQL: st, Transactional: true}
+			res, err := s.Migrate(t.Context())
+			if err != nil || len(res.Applied) != 0 || len(res.Adopted) == 0 {
+				t.Fatalf("Migrate after the numbered release = adopted %d, applied %v, %v", len(res.Adopted), res.Applied.Text(), err)
 			}
-			lms = append(lms, migrate.Migration{Owner: r.owner, Name: r.m.Name, Script: script})
-		}
-		l, err := migrate.NewLedger(s.Dialect(), records.TableNameLedger, numberedReleaseLock{d: s.Dialect()})
-		must(t, err)
-		var wg sync.WaitGroup
-		var errOld, errNew error
-		wg.Add(2)
-		go func() { defer wg.Done(); _, errOld = l.ApplyDB(context.Background(), db, lms...) }()
-		go func() { defer wg.Done(); _, errNew = autoStore(t, db).Migrate(context.Background()) }()
-		wg.Wait()
-		if errOld != nil || errNew != nil {
-			t.Fatalf("round %d: numbered release = %v; this release = %v", round, errOld, errNew)
-		}
-		again, err := s.Migrate(t.Context())
-		if err != nil || len(again.Applied) != 0 {
-			t.Fatalf("round %d: the next start = %v, %v", round, again.Applied.Text(), err)
-		}
+			if ran := old.start(t, db, s); len(ran) != 0 {
+				t.Fatalf("the numbered release started again ran %v", ran)
+			}
+		})
+		t.Run("this release first, then "+old.name, func(t *testing.T) {
+			db := openDB(t)
+			s := autoStore(t, db)
+			res, err := s.Migrate(t.Context())
+			if err != nil || len(res.Applied) == 0 || len(res.Completed) == 0 {
+				t.Fatalf("Migrate on a fresh database = %d applied, %d completed, %v", len(res.Applied), len(res.Completed), err)
+			}
+			if ran := old.start(t, db, s); len(ran) != 0 {
+				t.Fatalf("the numbered release after Migrate ran %v", ran)
+			}
+			again, err := s.Migrate(t.Context())
+			if err != nil || len(again.Applied)+len(again.Adopted)+len(again.Completed) != 0 {
+				t.Fatalf("the next start = applied %v, adopted %d, completed %d, %v", again.Applied.Text(), len(again.Adopted), len(again.Completed), err)
+			}
+		})
 	}
+}
+
+// startable is every numbered migration a numbered release ran on a fresh
+// database: all but 0004_grants_level_key, as releaseMigrate's callers pick.
+func startable(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" }
+
+// v015Start is records v0.1.3 to v0.1.5 starting: Ledger.Apply on
+// TableNameLedger under the numbered releases' lock, which runs each
+// migration that ledger does not record and returns what it ran.
+func v015Start(t *testing.T, db *sql.DB, s *records.Store) []string {
+	t.Helper()
+	var lms []migrate.Migration
+	for _, r := range numberedOf(t, s) {
+		if !startable(r) {
+			continue
+		}
+		script := make(ddl.Script, len(r.m.Statements))
+		for i, st := range r.m.Statements {
+			script[i] = ddl.Statement{SQL: st, Transactional: true}
+		}
+		lms = append(lms, migrate.Migration{Owner: r.owner, Name: r.m.Name, Script: script})
+	}
+	l, err := migrate.NewLedger(s.Dialect(), s.TableName(records.TableNameLedger), numberedReleaseLock{d: s.Dialect()})
+	must(t, err)
+	ran, err := l.WithClock(func() time.Time { return releaseTime }).ApplyDB(t.Context(), db, lms...)
+	if err != nil {
+		t.Fatalf("v0.1.5 starting: %v", err)
+	}
+	return ran
+}
+
+// v012Start is records v0.1.0 to v0.1.2 starting: TableNameMigrations
+// created if it is not there, then each migration it does not record run
+// and recorded, as v012Migrate builds; it returns what it ran.
+func v012Start(t *testing.T, db *sql.DB, s *records.Store) []string {
+	t.Helper()
+	table := s.TableName(records.TableNameMigrations)
+	exec(t, db, strings.ReplaceAll(earlierLedgerDDL[engine()], records.TableNameMigrations, table))
+	rows, err := db.QueryContext(t.Context(), "SELECT owner, name FROM "+table)
+	must(t, err)
+	done := map[string]bool{}
+	for rows.Next() {
+		var owner, name string
+		must(t, rows.Scan(&owner, &name))
+		done[owner+"/"+name] = true
+	}
+	must(t, rows.Err())
+	must(t, rows.Close())
+	var ran []string
+	v012Migrate(t, db, s, func(r numberedRun) bool {
+		if !startable(r) || done[r.owner+"/"+r.m.Name] {
+			return false
+		}
+		ran = append(ran, r.owner+"/"+r.m.Name)
+		return true
+	}, func(int) time.Time { return releaseTime })
+	return ran
 }
 
 // TestMaxTablePrefixFitsEveryName: the longest table or index name the
