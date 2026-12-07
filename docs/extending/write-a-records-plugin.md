@@ -252,6 +252,7 @@ after release: trashed and swept 1 file(s), <nil>
 - **Keep hooks to reads and your own tables.** A hook runs inside the operation it hooks; reading with `Store.File` is fine, and writing your own tables with `Store.Exec` is what hooks are for. Starting another change to the same file from its own hook (trashing it from `OnEvent` of its creation) nests one change inside another and emits events for both.
 - **Use `Store.Conn(ctx)`, never your own `*sql.DB`.** A statement on another connection is outside the transaction: it commits when the operation rolls back, and on SQLite with a single connection it waits for the transaction that is waiting for it.
 - **Time columns in UTC with microseconds.** The library stores instants truncated to microseconds in UTC (`TypesFor` gives `DATETIME(6)` on MySQL); do the same, or equality checks differ between engines.
+- **Order text with `records.ByteOrder`.** An `ORDER BY` on a text column sorts in the database's collation, which on Postgres follows the locale the database was created with, so two deployments list your rows in two orders. `sqlb.OrderBy(records.ByteOrder(s.Dialect(), Name), sqlb.SortAsc)` sorts in byte order on every engine, as the bundled plugins do; use the same expression in a keyset cursor's comparison, so a page continues where the last one stopped.
 - **Test on all three engines.** The library's own plugins run their suites on SQLite, Postgres and MySQL (`task test:engines`); a migration that works on SQLite can fail on MySQL's index-length limit.
 
 ## Next

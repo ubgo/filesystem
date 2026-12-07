@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-07T09:04:27.868Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "fix/records-order-any-locale",
+      "commit": "343119fe5a992f872a93d52aca50df522d19445e",
+      "state": "branch"
+    },
+    "project": "prj_01a0fce71a637e11a34cc611de7d86bb",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "body": "Decision (2026-12-07, records v0.1.9): every records listing that sorts text (Files name orders and every keyset's ID tie-break, Facets, folders Children and FolderShortcutsIn, tags Tags and Counts, locks SharedLocksOf) sorts in byte order, Go's string order, through records.ByteOrder(dialect, expr). Why: Postgres sorts an uncollated text column in the database's locale, so an en_US database listed a2.png before a.png and a before B while a C database, MySQL (utf8mb4_bin) and SQLite (BINARY) listed byte order; TestFileOrders and TestWithFileOrder failed on en_US. Chosen: a query-level COLLATE \"C\" on Postgres (sqlb pg.Collate), identity on MySQL and SQLite, on both the ORDER BY and the keyset comparison. Rejected: declaring the columns COLLATE \"C\" in the DDL (what sqlblob does for its key): it is a schema change that auto mode would have to make on every existing Postgres deployment, rebuilding the primary key and the scope index. Measured on Postgres 17 en_US: the newest-first listing with id COLLATE \"C\" still reads the (scope, created_at, id) index, with an incremental sort over the rows sharing a created_at. MySQL caveat: utf8mb4_bin is PAD SPACE, so 'a' equals 'a '; filenames are trimmed by upload.SafeFilename. A WithFileOrder key keeps its own collation (the application may want a language order); its ID tie-break is byte order. Tests run on Postgres 17 en_US.utf8 and C, MySQL 8.4 and SQLite, each break-verified on en_US.",
+  "created_at": "2026-12-07T09:04:27.868000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_6e81bc337dca7961af62b7039b1026cf",
+  "project_id": "prj_01a0fce71a637e11a34cc611de7d86bb",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "records orders text in byte order on every engine and locale (ByteOrder)",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-07T09:04:27.868000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

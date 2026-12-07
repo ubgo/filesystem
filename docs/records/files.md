@@ -199,7 +199,7 @@ func listAll(ctx context.Context, s *records.Store) ([]records.File, int, error)
 | `Limit` | Page size; 0 means `records.DefaultPageSize` (50). Above `records.MaxPageSize` (1000) or negative is `invalid_argument`. |
 | `Cursor` | `FilePage.NextCursor` of the previous page; empty for the first. A malformed cursor is `invalid_argument`. |
 | `Filters` | Extra `sqlb.Predicate`s on `fs_files` (`records.TableFiles`). |
-| `Order` | `records.OrderNewest` (`""`, the default), `OrderOldest`, `OrderName`, `OrderNameDesc`, `OrderLargest` or `OrderSmallest` (`records.FileOrderValues`), or a name the Store added with `records.WithFileOrder`. Every order is a keyset on (key, id). A cursor works only with the order that issued it; another order's cursor is `invalid_argument`. Names sort in the database's collation. |
+| `Order` | `records.OrderNewest` (`""`, the default), `OrderOldest`, `OrderName`, `OrderNameDesc`, `OrderLargest` or `OrderSmallest` (`records.FileOrderValues`), or a name the Store added with `records.WithFileOrder`. Every order is a keyset on (key, id). A cursor works only with the order that issued it; another order's cursor is `invalid_argument`. Names, and the ID that breaks a tie, sort in byte order on every engine and in every database locale. |
 
 `FilePage.NextCursor` is empty on the last page. Cursors are opaque base64url strings; hand them to clients as they are.
 
@@ -222,14 +222,16 @@ for {
 }
 ```
 
-The newest and oldest orders read the `(scope, created_at, id)` index; the name and size orders narrow by scope and let the database sort, which is fine for a tenant's thousands of files and worth an index of your own (on `(scope, filename, id)` or `(scope, size, id)`) for millions.
+The newest and oldest orders read the `(scope, created_at, id)` index; the name and size orders narrow by scope and let the database sort, which is fine for a tenant's thousands of files and worth an index of your own (on `(scope, filename, id)` or `(scope, size, id)`) for millions. On Postgres such an index must compare the way the order does: `(scope, filename COLLATE "C", id COLLATE "C")`.
 
-Names sort in the database's collation: byte order on SQLite, case-sensitive under most Postgres collations. For another sort, add an order of your own to the Store with `records.WithFileOrder(name, records.KeysetOrder(key, dir, parse, format))`: `key` is any expression over `fs_files` (`sqlb.Lower(records.FileFilename)`, a natural-sort column of your own, a `COLLATE` expression), and the cursor holds the last row's key as the database computed it, written with `format` and read back with `parse`. A case-insensitive name sort:
+Names sort in byte order, Go's own string order, the same on SQLite, Postgres and MySQL and whatever locale the database was created with: capitals before lower case, `a.png` before `a2.png`. Until `records` v0.1.9 a Postgres database sorted them in its own collation, so an `en_US.UTF-8` database and a `C` one listed the same files in two orders. `records.ByteOrder(dialect, expr)` gives any text expression that order (on Postgres it adds `COLLATE "C"`; MySQL's `utf8mb4_bin` tables and SQLite already compare bytes), and the bundled plugins use it for their name listings too: folders' `Children` and `FolderShortcutsIn`, tags' `Tags` and `Counts`, locks' `SharedLocksOf`, and `Facets`.
+
+For another sort, add an order of your own to the Store with `records.WithFileOrder(name, records.KeysetOrder(key, dir, parse, format))`: `key` is any expression over `fs_files` (`sqlb.Lower(records.FileFilename)`, a natural-sort column of your own, a `COLLATE` expression), and the cursor holds the last row's key as the database computed it, written with `format` and read back with `parse`. The key sorts in its own collation, which on Postgres is the database's locale unless the expression names one, so wrap a text key in `records.ByteOrder` for one order everywhere; the ID that breaks a tie is always byte order. A case-insensitive name sort:
 
 ```go
 same := func(v string) (string, error) { return v, nil }
 s, err := records.New(db, dialect, mgr,
-	records.WithFileOrder("name_ci", records.KeysetOrder(sqlb.Lower(records.FileFilename), sqlb.SortAsc, same, func(v string) string { return v })),
+	records.WithFileOrder("name_ci", records.KeysetOrder(records.ByteOrder(dialect, sqlb.Lower(records.FileFilename)), sqlb.SortAsc, same, func(v string) string { return v })),
 )
 page, err := s.Files(ctx, records.FileQuery{Scope: tenant, Order: "name_ci"})
 ```

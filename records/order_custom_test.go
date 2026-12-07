@@ -12,9 +12,10 @@ import (
 )
 
 // nameFold is a case-insensitive name order: LOWER(filename) as the
-// database computes it, the cursor holding that value as it is.
+// database computes it, in byte order (records.ByteOrder) so it is one
+// order in every database locale, the cursor holding that value as it is.
 func nameFold(dir sqlb.SortDirection) records.Ordering {
-	return records.KeysetOrder(sqlb.Lower(records.FileFilename), dir,
+	return records.KeysetOrder(records.ByteOrder(testDialect(), sqlb.Lower(records.FileFilename)), dir,
 		func(v string) (string, error) { return v, nil }, func(v string) string { return v })
 }
 
@@ -58,8 +59,8 @@ func TestWithFileOrder(t *testing.T) {
 			t.Fatalf("name_ci_desc limit %d: %v", limit, got)
 		}
 	}
-	// The built-in order still sorts in the database's collation.
-	if got := names(records.OrderName, 1); engine() == records.EngineSQLite && !slices.Equal(got, []string{"A.png", "B2.png", "b.png", "c.png"}) {
+	// The built-in order is unchanged beside it: byte order.
+	if got := names(records.OrderName, 1); !slices.Equal(got, []string{"A.png", "B2.png", "b.png", "c.png"}) {
 		t.Fatalf("OrderName changed: %v", got)
 	}
 	custom, _ := e.store.Files(t.Context(), records.FileQuery{Scope: "t", Order: "name_ci", Limit: 1})

@@ -147,10 +147,11 @@ type FacetCount struct {
 
 // Facets counts the files FileQuery selects (its Scope, Trashed and
 // Filters; Limit and Cursor must be unset, as a count has no pages) by
-// facet, most files first, then by value: the sidebar of a media library
-// ("images 120, PDFs 14"). Content types are counted as stored, with any
-// parameters ("text/plain; charset=utf-8"). An unknown facet, or a query
-// with Limit or Cursor, is CodeInvalidArgument.
+// facet, most files first, then by value in byte order (ByteOrder): the
+// sidebar of a media library ("images 120, PDFs 14"). Content types are
+// counted as stored, with any parameters ("text/plain; charset=utf-8").
+// An unknown facet, or a query with Limit or Cursor, is
+// CodeInvalidArgument.
 func (s *Store) Facets(ctx context.Context, fq FileQuery, facet Facet) ([]FacetCount, error) {
 	var col sqlb.Expr[string]
 	switch facet {
@@ -170,7 +171,7 @@ func (s *Store) Facets(ctx context.Context, fq FileQuery, facet Facet) ([]FacetC
 	bytes := sqlb.Coalesce(sqlb.Sum(FileSize), sqlb.Param[int64](0))
 	q := sqlb.NewSelect(s.dialect).Columns(sqlb.Bind(col, &c.Value), sqlb.Bind(n, &c.Files), sqlb.Bind(bytes, &c.Bytes)).
 		From(TableFiles).Where(fileWhere(fq)...).
-		GroupBy(col).Order(sqlb.OrderBy(n, sqlb.SortDesc), sqlb.OrderBy(col, sqlb.SortAsc))
+		GroupBy(col).Order(sqlb.OrderBy(n, sqlb.SortDesc), sqlb.OrderBy(ByteOrder(s.dialect, col), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, c); return nil }); err != nil {
 		return nil, err
 	}

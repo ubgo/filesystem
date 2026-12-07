@@ -315,6 +315,7 @@ Every `Event` also carries an `ID`: `evt_` and random from the Store, or a deter
 | `records.TypesFor`, `records.Table`, `Store.Contribute` | A plugin's tables declared from typed columns, spelled for every engine; see [Migrations](migrations.md#step-6--tables-for-your-own-plugin). |
 | `records.IsUniqueViolation(err)` | Recognise a unique-constraint failure on every engine. |
 | `records.EncodeCursor`, `records.DecodeCursor` | Keyset pagination like `Files`. |
+| `records.ByteOrder(dialect, expr)` | A text expression in byte order on every engine and database locale, for an `ORDER BY` or a keyset comparison. |
 | `Actor(ctx)` | Who the request acts for: `records.WithActorFunc`'s lookup, else the actor set with `records.WithActor` (`records.ActorFrom`). Read it here rather than with `ActorFrom`, so an application's own lookup rules your plugin too. |
 | `Hold(ctx, o)`, `Release(ctx, o)`, `HeldBytes(ctx, scope)` | Report an object the plugin keeps beside a file (`records.HeldObject`: `Plugin`, `Scope`, `FileID`, `Disk`, `Key`, `Size`) to every `UsageHooks` plugin in install order, first error wins; call them inside the transaction that adds or removes the object's row. `HeldBytes` sums every `HeldCounter`. |
 | `Served(ctx, Served)` | Report a read to every `ServeHooks` plugin; see [Reads](#reads-served-and-servehooks). |
