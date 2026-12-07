@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## records v0.1.8 (2026-12-07)
+
 **[bug fix]** records: a numbered release (`v0.1.0` to `v0.1.5`) started on a database that `v0.1.6` or later set up, a rollback or a replica not yet replaced, found its ledger empty and ran every numbered migration again over the tables auto mode had made; on SQLite the first plain `ADD COLUMN` (`0002_files_uploaded_by`) failed on the column already there (Postgres and MySQL survived only because their statements are guarded), which made `TestAutoMode_ANumberedReleaseStartingBeside` fail about one round in thirty. `Store.LegacyLedgers` now sets sqlb's `LegacyLedger.Complete` on both earlier ledgers, so `Migrate` (and an application's `Auto` with those entries) writes into `fs_sqlb_migrations` and `fs_migrations` every numbered migration they lack, in the form each release wrote it, creating them when they are not there: a numbered release started afterwards finds every migration done and runs none. A database an earlier auto-mode release set up is completed on the first start, with nothing pending. A numbered migration only an option added is left out while the option is off: `records.Contribution.NotMade`, which acl sets to `0004_grants_level_key` without `WithLevelsPerSubject`. The test now runs both start orders one after the other, for `v0.1.3` to `v0.1.5` and for `v0.1.0` to `v0.1.2`, on SQLite, Postgres 17 and MySQL 8.4. Requires `github.com/ubgo/sqlb/contrib/migrate` v0.1.19 (`LegacyLedger.Complete` and `LegacyCompletion.Made`).
 
 ## records v0.1.7 (2026-12-07)
