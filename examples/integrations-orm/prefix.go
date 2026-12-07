@@ -115,11 +115,12 @@ func tablePrefixes(ctx context.Context, out io.Writer, db *sql.DB) error {
 	fmt.Fprintf(out, "prefix: gorm reads %d live file(s) from %s, the default namer %d from %s\n", len(mapped), store.TableName(records.TableNameFiles), len(plain), records.TableNameFiles)
 	fmt.Fprintf(out, "prefix: sqlc queries name %s: %t, any fs_ name left: %t\n", appNames(records.TableNameFiles), strings.Contains(queries, appNames(records.TableNameFiles)), defaultName.MatchString(queries))
 	fmt.Fprintf(out, "prefix: ent schema table %s\n", entTable)
+	// A mapping that breaks the core's names is refused by New, one that
+	// breaks only a plugin's by Migrate.
 	clash, err := records.New(db, sqlb.SQLiteDialect{}, store.Disks(), records.WithTableNames(func(string) string { return "files" }))
-	if err != nil {
-		return err
+	if err == nil {
+		_, err = clash.Migrate(ctx)
 	}
-	_, err = clash.Migrate(ctx)
 	fmt.Fprintf(out, "prefix: a mapping giving two names one table: %s\n", filesystem.CodeOf(err))
 	return nil
 }

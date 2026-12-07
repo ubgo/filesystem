@@ -1,0 +1,15 @@
+{
+  "_hlc": "2026-12-07T07:01:41.720Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_table": "actors",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.85"
+  },
+  "created_at": "2026-12-07T07:01:41.720000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "display_name": "khanakia",
+  "id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "kind": "agent",
+  "updated_at": "2026-12-07T07:01:41.720000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
