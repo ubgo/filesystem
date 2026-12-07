@@ -16,25 +16,60 @@ import (
 // any mapping).
 const ObjectPrefix = "fs_"
 
-// MaxObjectNameBytes is the longest table or index name a mapping may
-// produce: Postgres keeps 63 bytes of an identifier and cuts the rest
-// silently, which would make two long names one.
+// MaxObjectNameBytes is the longest table or index name every engine
+// keeps: Postgres keeps 63 bytes of an identifier and cuts the rest
+// silently, which would make two long names one. A Store checks each name
+// it creates against its own engine's limit (objectNameLimit): Postgres 63
+// bytes, MySQL 64 characters, SQLite none, the limits sqlb's auto mode
+// applies. A mapping whose names stay within MaxObjectNameBytes fits every
+// engine.
 const MaxObjectNameBytes = 63
 
-// MaxTablePrefixBytes is the longest WithTablePrefix: the longest name
-// the module ships (the folders plugin's fs_folder_folder_shortcuts_target,
-// 33 bytes) plus the prefix stays within MaxObjectNameBytes.
-// TestMaxTablePrefixFitsEveryName derives the bound from every declared
-// table and index.
+// MaxTablePrefixBytes is the longest WithTablePrefix that fits whatever
+// plugins are installed, on every engine: the longest name the module
+// ships (the folders plugin's fs_folder_folder_shortcuts_target, 33 bytes)
+// plus the prefix stays within MaxObjectNameBytes. It is the bound to pick
+// a prefix by, not a rule: a longer prefix is refused only when a name the
+// Store actually creates passes its engine's limit, so a Store without the
+// folders plugin keeps working under the 31- and 32-byte prefixes records
+// v0.1.0 to v0.1.5 accepted. TestMaxTablePrefixFitsEveryName derives the
+// bound from every declared table and index.
 const MaxTablePrefixBytes = 30
+
+// objectNameLimit is the longest table or index name engine keeps, in
+// bytes, zero for none: Postgres 63 bytes, MySQL 64 characters (a mapped
+// name is an ASCII identifier, so as many bytes), SQLite no limit. These
+// are the limits contrib/migrate checks a declaration against.
+func objectNameLimit(engine string) int {
+	switch engine {
+	case EnginePostgres:
+		return MaxObjectNameBytes
+	case EngineMySQL:
+		return 64
+	}
+	return 0
+}
+
+// engineTitle is engine as a sentence names it.
+func engineTitle(engine string) string {
+	switch engine {
+	case EnginePostgres:
+		return "Postgres"
+	case EngineMySQL:
+		return "MySQL"
+	}
+	return "SQLite"
+}
 
 // TableNamer maps the name of a table or index of this module or a plugin
 // (always starting with ObjectPrefix: "fs_files", "fs_acl_grants") to the
 // name it has in the application's database. It must be pure and
 // injective (two names never map to one), and return an identifier of
-// letters, digits and "_" not starting with a digit, of at most
-// MaxObjectNameBytes; Migrate checks every name it creates against these
-// rules (CodeInvalidArgument).
+// letters, digits and "_" not starting with a digit, within the engine's
+// limit (Postgres 63 bytes, MySQL 64, SQLite none; MaxObjectNameBytes fits
+// every engine). New checks the names of the core's tables and ledgers
+// against these rules, and Migrate (Contributions, MigrationSQL) those of
+// every installed plugin (CodeInvalidArgument).
 type TableNamer func(name string) string
 
 // objectNamePattern finds the names a TableNamer maps in rendered SQL:
@@ -86,12 +121,17 @@ func WithTableNames(fn TableNamer) Option {
 
 // WithTablePrefix is WithTableNames putting prefix before every name:
 // WithTablePrefix("app_") makes fs_files app_fs_files and every index
-// app_fs_…. prefix is 1 to MaxTablePrefixBytes of [a-z0-9_], not starting
-// with a digit (CodeInvalidArgument otherwise).
+// app_fs_…. prefix is at least one of [a-z0-9_], not starting with a
+// digit (CodeInvalidArgument otherwise). Its length is limited by the
+// names it makes, as any mapping's: New refuses a prefix that makes a name
+// of the core's tables or ledgers longer than the engine keeps, and
+// Migrate one that does so to a plugin's, naming that name
+// (CodeInvalidArgument). Up to MaxTablePrefixBytes fits every plugin on
+// every engine.
 func WithTablePrefix(prefix string) Option {
 	return func(s *Store) error {
-		if len(prefix) > MaxTablePrefixBytes || !tablePrefixPattern.MatchString(prefix) {
-			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table prefix %q must match %s, at most %d bytes", prefix, tablePrefixPattern, MaxTablePrefixBytes)
+		if !tablePrefixPattern.MatchString(prefix) {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table prefix %q must match %s", prefix, tablePrefixPattern)
 		}
 		return WithTableNames(func(name string) string { return prefix + name })(s)
 	}
@@ -118,23 +158,29 @@ func (s *Store) rename(sql string) string {
 }
 
 // checkMapped verifies, for a Store with WithTableNames, the mapping of
-// every object name in names: each maps to a valid identifier of at most
-// MaxObjectNameBytes, and no two map to one. Contributions calls it on every name it declares, and the legacy
-// ledgers it reads, so a bad TableNamer fails before any table is created.
-// names are already mapped where they start with something else than
-// ObjectPrefix (a declared table under the Store's names); those are
-// checked as they are.
+// every object name in names: each maps to a valid identifier within the
+// engine's limit (objectNameLimit), and no two map to one. New calls it
+// (through checkDeclaredNames) on the core's names and Contributions on
+// every name the owners declare, with the legacy ledgers the Store reads,
+// so a bad TableNamer fails before any table is created. names are already
+// mapped where they start with something else than ObjectPrefix (a
+// declared table under the Store's names); those are checked as they are.
 func (s *Store) checkMapped(names []string) error {
+	engine := s.Engine()
+	limit := objectNameLimit(engine)
 	seen := map[string]bool{}
 	for _, to := range names {
 		if strings.HasPrefix(to, ObjectPrefix) && s.TableName(to) != to {
 			to = s.TableName(to)
 		}
-		if len(to) > MaxObjectNameBytes || !identifierPattern.MatchString(to) {
-			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table name %q is not an identifier of at most %d bytes (WithTableNames)", to, MaxObjectNameBytes)
+		if !identifierPattern.MatchString(to) {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table name %q is not an identifier of letters, digits and _ (WithTablePrefix, WithTableNames)", to)
+		}
+		if limit > 0 && len(to) > limit {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: table or index name %q is %d bytes, more than the %d %s keeps (WithTablePrefix, WithTableNames)", to, len(to), limit, engineTitle(engine))
 		}
 		if seen[to] {
-			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: two table names map to %q (WithTableNames)", to)
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "records: two table names map to %q (WithTablePrefix, WithTableNames)", to)
 		}
 		seen[to] = true
 	}

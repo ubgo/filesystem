@@ -21,6 +21,7 @@ import (
 	"github.com/ubgo/filesystem/memory"
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/records/acl"
+	"github.com/ubgo/filesystem/records/folders"
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/contrib/migrate/migratetest"
@@ -988,11 +989,80 @@ func TestMaxTablePrefixFitsEveryName(t *testing.T) {
 			}
 		}
 	}
-	if got := records.MaxTablePrefixBytes + len(longest); got > records.MaxObjectNameBytes {
-		t.Fatalf("%s under a %d-byte prefix is %d bytes, more than %d", longest, records.MaxTablePrefixBytes, got, records.MaxObjectNameBytes)
+	if got := records.MaxTablePrefixBytes + len(longest); got != records.MaxObjectNameBytes {
+		t.Fatalf("%s under a %d-byte prefix is %d bytes, want exactly %d: MaxTablePrefixBytes is not the bound the names give", longest, records.MaxTablePrefixBytes, got, records.MaxObjectNameBytes)
 	}
-	if _, err := records.New(openDB(t), testDialect(), mustManager(t), records.WithTablePrefix(strings.Repeat("p", records.MaxTablePrefixBytes+1))); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
-		t.Fatalf("a prefix past the limit = %v", err)
+}
+
+// TestTablePrefixByTheNamesItMakes: a prefix is refused by the names it
+// makes on the Store's engine, not by MaxTablePrefixBytes. records v0.1.6
+// refused every prefix past 30 bytes in New, so an application without the
+// folders plugin that ran under a 31- or 32-byte prefix on v0.1.0 to
+// v0.1.5 could no longer start. Here a 32-byte prefix without folders
+// adopts what a numbered release made and creates a fresh database; with
+// folders, Postgres and MySQL refuse it naming the index past their limit,
+// before anything is created, and SQLite, which has no limit, takes it;
+// and a prefix that makes a core name too long is refused by New.
+func TestTablePrefixByTheNamesItMakes(t *testing.T) {
+	prefix := strings.Repeat("p", 31) + "_" // the longest v0.1.0 to v0.1.5 took
+	var withoutFolders []records.Plugin
+	for _, p := range allPlugins(t) {
+		if p.Name() != folders.PluginName {
+			withoutFolders = append(withoutFolders, p)
+		}
+	}
+
+	db := openDB(t)
+	s := autoStoreWith(t, db, withoutFolders, records.WithTablePrefix(prefix))
+	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
+	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
+
+	fresh := openDB(t)
+	fs := autoStoreWith(t, fresh, withoutFolders, records.WithTablePrefix(prefix))
+	if res, err := fs.Migrate(t.Context()); err != nil || len(res.Applied) == 0 {
+		t.Fatalf("fresh Migrate under a 32-byte prefix without folders = %d applied, %v", len(res.Applied), err)
+	}
+	if again, err := fs.Migrate(t.Context()); err != nil || len(again.Applied) != 0 {
+		t.Fatalf("the next start = %v, %v", again.Applied.Text(), err)
+	}
+
+	// With folders: New takes the prefix, as it does not know the plugin's
+	// names; Migrate and MigrationSQL refuse it where the engine cuts.
+	other := openDB(t)
+	wf := autoStore(t, other, records.WithTablePrefix(prefix))
+	longest := prefix + "fs_folder_folder_shortcuts_target"
+	_, migrateErr := wf.Migrate(t.Context())
+	_, sqlErr := wf.MigrationSQL()
+	switch engine() {
+	case records.EngineSQLite:
+		if migrateErr != nil || sqlErr != nil {
+			t.Fatalf("SQLite under a 32-byte prefix with folders: Migrate = %v, MigrationSQL = %v", migrateErr, sqlErr)
+		}
+		if !slices.Contains(catalogue(t, other), longest) {
+			t.Fatalf("%s was not created", longest)
+		}
+	default:
+		limit := map[string]string{records.EnginePostgres: "the 63 Postgres keeps", records.EngineMySQL: "the 64 MySQL keeps"}[engine()]
+		for what, err := range map[string]error{"Migrate": migrateErr, "MigrationSQL": sqlErr} {
+			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !strings.Contains(err.Error(), strconv.Quote(longest)+" is 65 bytes, more than "+limit) {
+				t.Fatalf("%s under a 32-byte prefix with folders = %v, want the folders index named with its length and %s", what, err, limit)
+			}
+		}
+		if readCentral(t, other) != nil {
+			t.Fatal("a refused prefix created the ledger")
+		}
+	}
+
+	// A prefix that makes the core's own longest name pass the limit fails
+	// at New on Postgres and MySQL, naming it; SQLite takes any length.
+	long := strings.Repeat("p", 63) + "_"
+	_, err := records.New(openDB(t), testDialect(), mustManager(t), records.WithTablePrefix(long))
+	if engine() == records.EngineSQLite {
+		if err != nil {
+			t.Fatalf("SQLite New under a %d-byte prefix = %v", len(long), err)
+		}
+	} else if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !strings.Contains(err.Error(), long+"fs_") || !strings.Contains(err.Error(), "more than the") {
+		t.Fatalf("New under a %d-byte prefix = %v, want a core name refused with its length", len(long), err)
 	}
 }
 

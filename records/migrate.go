@@ -246,13 +246,18 @@ func (s *Store) parts() ([]part, error) {
 }
 
 // checkDeclaredNames verifies WithTableNames over every name the owners
-// declare and every legacy ledger the Store reads: each maps to a valid
-// identifier of at most MaxObjectNameBytes, and no two map to one.
+// of ps declare and every legacy ledger and lock table the Store reads:
+// each maps to a valid identifier within the engine's limit
+// (objectNameLimit), and no two map to one. The lock table is a name only
+// on SQLite, the one engine whose numbered releases' lock is a table.
 func (s *Store) checkDeclaredNames(ps []part) error {
 	if s.names == nil {
 		return nil
 	}
 	names := []string{TableNameLedger, TableNameMigrations}
+	if s.Engine() == EngineSQLite {
+		names = append(names, TableNameMigrationLock)
+	}
 	for _, p := range ps {
 		for _, t := range p.c.Tables {
 			d, err := t.Describe()

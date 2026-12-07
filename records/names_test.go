@@ -182,11 +182,13 @@ func TestTableNamesFunction(t *testing.T) {
 }
 
 // TestTableNamesRefused: a prefix or a mapping that would not make valid,
-// distinct identifiers is refused before any table is created.
+// distinct identifiers within the engine's limit is refused before any
+// table is created: by New when a name of the core's is wrong, else by
+// Migrate and MigrationSQL.
 func TestTableNamesRefused(t *testing.T) {
 	db := openDB(t)
 	mgr, _ := filesystem.NewManager()
-	for _, prefix := range []string{"", "9a_", "App_", "a-b", strings.Repeat("a", records.MaxTablePrefixBytes+1)} {
+	for _, prefix := range []string{"", "9a_", "App_", "a-b"} {
 		if _, err := records.New(db, testDialect(), mgr, records.WithTablePrefix(prefix)); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 			t.Errorf("WithTablePrefix(%q) = %v, want CodeInvalidArgument", prefix, err)
 		}
@@ -194,13 +196,39 @@ func TestTableNamesRefused(t *testing.T) {
 	if _, err := records.New(db, testDialect(), mgr, records.WithTableNames(nil)); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 		t.Errorf("WithTableNames(nil) = %v", err)
 	}
-	for name, fn := range map[string]records.TableNamer{
+	refusals := map[string]records.TableNamer{
 		"not injective":  func(string) string { return "files" },
 		"not identifier": func(n string) string { return n + "-x" },
-		"too long":       func(n string) string { return strings.Repeat("x", records.MaxObjectNameBytes) + n },
-	} {
+		// Only a plugin's table is wrong, which New cannot see.
+		"a plugin's two tables in one": func(n string) string {
+			if strings.HasPrefix(n, "fs_acl_") {
+				return "acl"
+			}
+			return n
+		},
+	}
+	if engine() == testdb.SQLite {
+		// The numbered releases' lock is a table only on SQLite.
+		refusals["the lock table as the ledger"] = func(n string) string {
+			if n == records.TableNameMigrationLock {
+				return records.TableNameLedger
+			}
+			return n
+		}
+	} else { // SQLite keeps a name of any length
+		refusals["too long"] = func(n string) string { return strings.Repeat("x", records.MaxObjectNameBytes) + n }
+	}
+	for name, fn := range refusals {
 		s, err := records.New(db, testDialect(), mgr, records.WithTableNames(fn), records.WithPlugins(allPlugins(t)...))
-		must(t, err)
+		if err != nil {
+			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+				t.Errorf("%s: New = %v, want CodeInvalidArgument", name, err)
+			}
+			continue
+		}
+		if name != "a plugin's two tables in one" {
+			t.Errorf("%s: New accepted a mapping that breaks the core's names", name)
+		}
 		if _, err := s.Migrate(t.Context()); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 			t.Errorf("%s: Migrate = %v, want CodeInvalidArgument", name, err)
 		}

@@ -251,7 +251,11 @@ func defaultID(prefix string) string { return prefix + strings.ToLower(rand.Text
 
 // New returns a Store over db, rendering SQL for dialect (one of
 // sqlb.PostgresDialect{}, sqlb.SQLiteDialect{}, sqlb.MySQLDialect{}) and
-// reaching bytes through disks. Run Migrate before first use.
+// reaching bytes through disks. Run Migrate before first use. Under
+// WithTablePrefix or WithTableNames it refuses (CodeInvalidArgument) a
+// mapping that makes a name of the core's tables, indexes or ledgers
+// invalid, too long for the engine, or the same as another; plugins'
+// names are checked by Migrate.
 func New(db *sql.DB, dialect sqlb.Dialect, disks *filesystem.Manager, opts ...Option) (*Store, error) {
 	if db == nil || dialect == nil || disks == nil {
 		return nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "records: db, dialect and disks are required")
@@ -282,6 +286,19 @@ func New(db *sql.DB, dialect sqlb.Dialect, disks *filesystem.Manager, opts ...Op
 	for _, name := range s.visibilityDisks {
 		if _, err := disks.Disk(name); err != nil {
 			return nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "records: WithVisibilityDisks names disk %q, which the manager does not have", name)
+		}
+	}
+	// The core's tables, indexes and ledgers under WithTablePrefix or
+	// WithTableNames are known now; each plugin's are checked when its
+	// contribution is built (Contributions, Migrate, MigrationSQL), so a
+	// prefix is refused by the names it makes, not by a fixed length.
+	if s.names != nil {
+		core, err := s.coreContribution()
+		if err != nil {
+			return nil, err
+		}
+		if err := s.checkDeclaredNames([]part{{legacyOwner: CoreOwner, c: core}}); err != nil {
+			return nil, err
 		}
 	}
 	return s, nil
