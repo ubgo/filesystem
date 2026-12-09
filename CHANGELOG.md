@@ -13,6 +13,7 @@ Every module that names `github.com/ubgo/sqlb` now requires its newest releases:
 - contrib/ent, contrib/gorm, contrib/gqlgen, contrib/pdf, contrib/video, contrib/ocr, contrib/internal/fwtest, jobs: `sqlb` v0.1.3 to v0.1.10.
 - contrib/audio, contrib/chi, contrib/echo, contrib/fiber, contrib/gin, contrib/office, contrib/vision: `sqlb` v0.1.3 to v0.1.10 (indirect, through records).
 - adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc (from records v0.1.6) and contrib/ent, contrib/gorm, contrib/gqlgen, contrib/pdf, contrib/video, contrib/vision, contrib/internal/fwtest, jobs, contrib/ocr, contrib/office, contrib/audio, contrib/chi, contrib/echo, contrib/fiber, contrib/gin (from records v0.1.1): require records v0.1.10, the release on sqlb v0.1.10 and contrib/migrate v0.1.21, so each is tested with it. An application that took records only through one of these modules now gets at least records v0.1.10, with the records changes listed below since the version it had, notably v0.1.9's byte-order name listings on Postgres.
+- contrib/chi, contrib/echo, contrib/fiber, contrib/gin require contrib/internal/fwtest v0.1.2 (from v0.1.1); contrib/ocr and contrib/office require contrib/pdf v0.1.2 (from v0.1.1); contrib/audio requires contrib/video v0.1.3 (from v0.1.1): the releases of this list, so each module is tested with them.
 - examples (`examples`, `examples/documents`, `examples/frameworks`, `examples/gqlgen`, `examples/media`, not released): `contrib/migrate` v0.1.19 to v0.1.21.
 
 ## records v0.1.9 (2026-12-07)
