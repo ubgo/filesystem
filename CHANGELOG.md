@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## records v0.1.10, adapters/sqlblob v0.1.3, contrib/imaging v0.1.4, contrib/videoplatform v0.1.3, contrib/sqlc v0.1.3, contrib/ent v0.1.2, contrib/gorm v0.1.2, contrib/gqlgen v0.1.2, contrib/pdf v0.1.2, contrib/video v0.1.3, contrib/vision v0.1.3, contrib/internal/fwtest v0.1.2, jobs v0.1.2, contrib/ocr v0.1.2, contrib/office v0.1.2, contrib/audio v0.1.3, contrib/chi v0.1.2, contrib/echo v0.1.2, contrib/fiber v0.1.2, contrib/gin v0.1.2 (2026-12-09)
+
 Every module that names `github.com/ubgo/sqlb` now requires its newest releases: `sqlb` v0.1.10 and `contrib/migrate` v0.1.21. Use case: an application already builds with these releases (Go picks the newest any module asks for), so each module's own tests now run on the versions applications get; nothing in any module's API or behaviour changes.
 
 - records, adapters/sqlblob, contrib/imaging, contrib/videoplatform: `contrib/migrate` v0.1.17 or v0.1.19 to v0.1.21. Their `Migrate` gets contrib/migrate's fixes since then: the three that were on v0.1.17 now have the `LegacyLedger.Complete` fix records already required (v0.1.19: only the numbered migrations the configuration makes are recorded), and an application none of whose databases ran a numbered release can set `Config.NoHistory` (v0.1.21) in its own `migrate.Auto` call.
