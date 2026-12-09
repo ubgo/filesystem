@@ -98,10 +98,12 @@ github.com/stretchr/testify v1.8.4 h1:CcVxjf3Q8PM0mHUKJCdn+eZZtm5yQwehR5yeSVQQcU
 github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
 github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
 github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
-github.com/ubgo/filesystem/records v0.1.1 h1:5QZBOW2sl/VX2pbG13pTo9sHH+GR1S1LTIYHYfIwTug=
-github.com/ubgo/filesystem/records v0.1.1/go.mod h1:PuED9zSH8UsMWm0S21zNMrnBBmall584gExcM2RPqyA=
+github.com/ubgo/filesystem/records v0.1.10 h1:hdXDJCRWZpfXywSuIbf4TyWIEED3CtJAWMEnM8qAfUs=
+github.com/ubgo/filesystem/records v0.1.10/go.mod h1:aeaJQmwo5s3ysDrkIyG4FdlYTAqcLefsoNRnpoDVO8w=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
 github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21 h1:c37amUiMlrGFLMcVJplKx0MOLxIlYHvuQ940VL8aPZc=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21/go.mod h1:C0tG+oif6f8yomt789cs0Aw6u01RZFl2FRpMPcTnXP8=
 github.com/zclconf/go-cty v1.14.4 h1:uXXczd9QDGsgu0i/QFR/hzI5NYCHLf6NQw/atrbnhq8=
 github.com/zclconf/go-cty v1.14.4/go.mod h1:VvMs5i0vgZdhYawQNq5kePSpLAoz8u1xvZgrPIxfnZE=
 github.com/zclconf/go-cty-yaml v1.1.0 h1:nP+jp0qPHv2IhUVqmQSzjvqAWcObN0KBkUl2rWBdig0=

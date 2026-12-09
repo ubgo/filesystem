@@ -8,7 +8,7 @@ require (
 	github.com/labstack/echo/v4 v4.15.4
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.1
-	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/filesystem/records v0.1.10
 )
 
 require (
@@ -20,6 +20,7 @@ require (
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/ubgo/sqlb v0.1.10 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasttemplate v1.2.2 // indirect
 	golang.org/x/crypto v0.53.0 // indirect
