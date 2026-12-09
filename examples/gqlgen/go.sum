@@ -50,8 +50,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
 github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
-github.com/ubgo/sqlb/contrib/migrate v0.1.19 h1:XcRyyBSL0pUcaHRag2gPUFZk+Rvuk9+kxhe9Y3US0RY=
-github.com/ubgo/sqlb/contrib/migrate v0.1.19/go.mod h1:C0tG+oif6f8yomt789cs0Aw6u01RZFl2FRpMPcTnXP8=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21 h1:c37amUiMlrGFLMcVJplKx0MOLxIlYHvuQ940VL8aPZc=
+github.com/ubgo/sqlb/contrib/migrate v0.1.21/go.mod h1:C0tG+oif6f8yomt789cs0Aw6u01RZFl2FRpMPcTnXP8=
 github.com/urfave/cli/v3 v3.10.1 h1:7Kx9H50hrHbRbyxgO1KP6/BcbiGRz0uYh5YyQ30JEEY=
 github.com/urfave/cli/v3 v3.10.1/go.mod h1:ysVLtOEmg2tOy6PknnYVhDoouyC/6N42TMeoMzskhso=
 github.com/vektah/gqlparser/v2 v2.5.36 h1:CN9mKVHgMkc+XftdOWIhb4HEL8wKSYkFAqhf8booa7s=

@@ -6,7 +6,7 @@ require (
 	entgo.io/ent v0.14.6
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.3
+	github.com/ubgo/sqlb v0.1.10
 )
 
 require (

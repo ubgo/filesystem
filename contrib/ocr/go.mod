@@ -8,7 +8,7 @@ require (
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/pdf v0.1.1
 	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.3
+	github.com/ubgo/sqlb v0.1.10
 )
 
 require (

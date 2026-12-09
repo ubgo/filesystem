@@ -94,8 +94,8 @@ github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.1 h1:X/prqx5AoHwIuOrTCaF
 github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.1/go.mod h1:3tyr3JCvIZkloFqxooI3OlXuT7M7SMZn5hXXIlgv6Y8=
 github.com/ubgo/filesystem/records v0.1.1 h1:5QZBOW2sl/VX2pbG13pTo9sHH+GR1S1LTIYHYfIwTug=
 github.com/ubgo/filesystem/records v0.1.1/go.mod h1:PuED9zSH8UsMWm0S21zNMrnBBmall584gExcM2RPqyA=
-github.com/ubgo/sqlb v0.1.3 h1:3TgPxa97fW5f1fr8kSkC+XEHMM2WQoC32Br4j9wKczI=
-github.com/ubgo/sqlb v0.1.3/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
+github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 github.com/ugorji/go/codec v1.3.1 h1:waO7eEiFDwidsBN6agj1vJQ4AG7lh2yqXyOXqhgQuyY=
 github.com/ugorji/go/codec v1.3.1/go.mod h1:pRBVtBSKl77K30Bv8R2P+cLSGaTtex6fsA2Wjqmfxj4=
 go.mongodb.org/mongo-driver/v2 v2.5.0 h1:yXUhImUjjAInNcpTcAlPHiT7bIXhshCTL3jVBkF3xaE=

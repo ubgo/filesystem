@@ -40,8 +40,8 @@ github.com/ubgo/filesystem/contrib/pdf v0.1.1 h1:lsxc9MyKZarFriep5AXl0E8K+/7sHs2
 github.com/ubgo/filesystem/contrib/pdf v0.1.1/go.mod h1:wkh/gyaMz4Cd1nIQ0/x8CTpd4jE5qLLn3+FW6u6UcQs=
 github.com/ubgo/filesystem/records v0.1.1 h1:5QZBOW2sl/VX2pbG13pTo9sHH+GR1S1LTIYHYfIwTug=
 github.com/ubgo/filesystem/records v0.1.1/go.mod h1:PuED9zSH8UsMWm0S21zNMrnBBmall584gExcM2RPqyA=
-github.com/ubgo/sqlb v0.1.3 h1:3TgPxa97fW5f1fr8kSkC+XEHMM2WQoC32Br4j9wKczI=
-github.com/ubgo/sqlb v0.1.3/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
+github.com/ubgo/sqlb v0.1.10 h1:lZI05qRqcjjQHp7xTtbzMIjDGh4qYDJfaSxQi6+mRbI=
+github.com/ubgo/sqlb v0.1.10/go.mod h1:OD0l9pgY+j8GjpFMHcN364SKaFnNXIuZk3FAzJHG71U=
 golang.org/x/crypto v0.37.0 h1:kJNSjF/Xp7kU0iB2Z+9viTPMW4EqqsrywMXLJOOsXSE=
 golang.org/x/crypto v0.37.0/go.mod h1:vg+k43peMZ0pUMhYmVAWysMK35e6ioLh3wB8ZCAfbVc=
 golang.org/x/mod v0.41.0 h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c=
