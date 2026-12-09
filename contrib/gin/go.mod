@@ -8,7 +8,7 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.1
-	github.com/ubgo/filesystem/records v0.1.1
+	github.com/ubgo/filesystem/records v0.1.10
 )
 
 require (
@@ -38,6 +38,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/ubgo/sqlb v0.1.10 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
 	github.com/ugorji/go/codec v1.3.1 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.5.0 // indirect
 	golang.org/x/arch v0.22.0 // indirect
