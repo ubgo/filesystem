@@ -55,6 +55,8 @@ type File struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// ViewOnce holds the value of the "view_once" field.
 	ViewOnce int64 `json:"view_once,omitempty"`
+	// Checksums holds the value of the "checksums" field.
+	Checksums *string `json:"checksums,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the FileQuery when eager-loading is set.
 	Edges        FileEdges `json:"edges"`
@@ -86,7 +88,7 @@ func (*File) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case file.FieldSize, file.FieldViewOnce:
 			values[i] = new(sql.NullInt64)
-		case file.FieldID, file.FieldScope, file.FieldDisk, file.FieldStorageKey, file.FieldFilename, file.FieldContentType, file.FieldSha256, file.FieldVisibility, file.FieldMetadata, file.FieldUploadedBy, file.FieldStatus, file.FieldStatusDetail, file.FieldSourceChannel, file.FieldSourceClient, file.FieldSourceIP:
+		case file.FieldID, file.FieldScope, file.FieldDisk, file.FieldStorageKey, file.FieldFilename, file.FieldContentType, file.FieldSha256, file.FieldVisibility, file.FieldMetadata, file.FieldUploadedBy, file.FieldStatus, file.FieldStatusDetail, file.FieldSourceChannel, file.FieldSourceClient, file.FieldSourceIP, file.FieldChecksums:
 			values[i] = new(sql.NullString)
 		case file.FieldCreatedAt, file.FieldDeletedAt, file.FieldExpiresAt:
 			values[i] = new(sql.NullTime)
@@ -227,6 +229,13 @@ func (_m *File) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ViewOnce = value.Int64
 			}
+		case file.FieldChecksums:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field checksums", values[i])
+			} else if value.Valid {
+				_m.Checksums = new(string)
+				*_m.Checksums = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -328,6 +337,11 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("view_once=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ViewOnce))
+	builder.WriteString(", ")
+	if v := _m.Checksums; v != nil {
+		builder.WriteString("checksums=")
+		builder.WriteString(*v)
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

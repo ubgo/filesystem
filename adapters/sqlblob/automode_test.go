@@ -146,7 +146,8 @@ func TestAutoMode_UpperCaseTableOnPostgres(t *testing.T) {
 // sqlblob disk passes both modules' contributions, and records' legacy
 // ledgers, in its one Auto call; on a database the last numbered release
 // of records and a release of sqlblob made, it adopts everything with no
-// change, and a second call writes nothing.
+// change but records' renames to the convention's names, and a second call writes
+// nothing.
 func TestAutoMode_TheAppsOneAuto(t *testing.T) {
 	db, d := recordstest.Open(t)
 	released(t, db, d, sqlblob.DefaultTable)
@@ -172,8 +173,15 @@ func TestAutoMode_TheAppsOneAuto(t *testing.T) {
 	cfg := migrate.Config{Dialect: d, Legacy: legacy}
 	all := append(slices.Clone(cs), drv.Contribution())
 	res, err := migrate.Auto(t.Context(), db, cfg, all...)
-	if err != nil || len(res.Applied) != 0 || len(res.Adopted) != 7 {
-		t.Fatalf("the app's Auto = %v, %d adopted, %v; want 7 adopted and nothing changed", res.Applied.Text(), len(res.Adopted), err)
+	if err != nil || len(res.Adopted) != 7 {
+		t.Fatalf("the app's Auto = %v, %d adopted, %v; want 7 adopted", res.Applied.Text(), len(res.Adopted), err)
+	}
+	// records from the release with the naming convention.s names renames its own
+	// indexes; nothing else changes, sqlblob's table least of all.
+	for _, c := range res.Applied {
+		if c.Owner != records.MigrationOwner || (c.Kind != migrate.ChangeRenameTable && c.Kind != migrate.ChangeRenameIndex) {
+			t.Errorf("the app's Auto changed %s %s", c.Owner, c.Object)
+		}
 	}
 	if n := stateRows(t, db, sqlblob.MigrationOwner) + stateRows(t, db, records.MigrationOwner); n != 2 {
 		t.Fatalf("%d state rows, want one per owner", n)

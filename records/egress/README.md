@@ -25,10 +25,10 @@ Part of the records module; no dependency of its own.
 | `WithPerSubject(kinds...)`, `(*Plugin).SubjectDays(ctx, s, scope, kind, subject, from, to)`, `SubjectBucket` | Also meters each read of those `records.ServeKind`s per subject: `WithPerSubject(records.ServeShare)` gives each share link's bytes per bucket (the share handler reports the link's ID as `Served.Subject`), `records.ServeVariant` each image variant's. A read without a subject counts per scope only; an invalid kind fails every read's metering, a subject over `MaxSubjectBytes` (191) its own. For display and per-link limits; `Report` stays per scope. Default off |
 | `WithSubjectFunc(fn SubjectFunc)` | Breaks reads down by `fn(ctx, served)`'s subject (`""` for none) instead of `Served.Subject`; `fn` sees every kind, so plain links can be metered per file (`sv.FileID`) or per API key from `ctx`. An error fails the read's metering after the scope was charged. Default: `Served.Subject` for the `WithPerSubject` kinds |
 | `EventDailyTotal` | `"egress.daily_total"`; `Detail` keys `DetailDay`, `DetailBytes`, `DetailRequests` (the growth), `DetailTotalBytes`, `DetailTotalRequests` |
-| `PluginName`, `TableNameDaily`, `TableNameSubjects`, `DayLayout` | `"egress"`, `"fs_egress_daily"`, `"fs_egress_subjects"`, `time.DateOnly` |
+| `PluginName`, `TableNameDaily`, `TableNameSubjects`, `DayLayout` | `"egress"`, `"fs_egress_dailies"`, `"fs_egress_subjects"`, `time.DateOnly` |
 
 ## Table
 
-`fs_egress_daily`, migration `egress/0001_egress_daily`: `scope`, `day` (primary key together), `bytes`, `requests`, `reported_bytes`, `reported_requests`, `updated_at`. Typed columns: `egress.Table`, `Scope`, `Day`, `Bytes`, `Requests`, `ReportedBytes`, `ReportedRequests`, `UpdatedAt`.
+`fs_egress_dailies`, migration `egress/0001_egress_daily`: `scope`, `day` (primary key together), `bytes`, `requests`, `reported_bytes`, `reported_requests`, `updated_at`. Typed columns: `egress.Table`, `Scope`, `Day`, `Bytes`, `Requests`, `ReportedBytes`, `ReportedRequests`, `UpdatedAt`.
 
 `fs_egress_subjects`, migration `egress/0002_egress_subjects` (written only with `WithPerSubject` or `WithSubjectFunc`): `scope`, `kind`, `subject`, `day` (primary key together), `bytes`, `requests`, `updated_at`; index on `day`. Typed columns: `egress.SubjectTable`, `SubjectScope`, `SubjectKind`, `SubjectID`, `SubjectDay`, `SubjectBytes`, `SubjectRequests`, `SubjectUpdatedAt`.

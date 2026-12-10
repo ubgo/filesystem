@@ -8,12 +8,14 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// ObjectPrefix starts the name of every table and index this module and
-// its plugins create (fs_files, fs_acl_grants, fs_files_scope_created),
-// and no other word of the SQL they write: no column, alias or keyword
-// starts with it. WithTableNames relies on that invariant, so a plugin's
-// own tables follow it too (a table named otherwise keeps its name under
-// any mapping).
+// ObjectPrefix starts the name of every table this module and its plugins
+// create (fs_files, fs_acl_grants), and of every index a plugin names
+// itself (Index.Name), and no other word of the SQL they write: no column,
+// alias or keyword starts with it. WithTableNames relies on that
+// invariant, so a plugin's own tables follow it too (a table named
+// otherwise keeps its name under any mapping). An index named by the convention's rule
+// (IndexName: fsfile_scope_created_at_id) follows its table's mapped name
+// instead.
 const ObjectPrefix = "fs_"
 
 // MaxObjectNameBytes is the longest table or index name every engine
@@ -26,15 +28,15 @@ const ObjectPrefix = "fs_"
 const MaxObjectNameBytes = 63
 
 // MaxTablePrefixBytes is the longest WithTablePrefix that fits whatever
-// plugins are installed, on every engine: the longest name the module
-// ships (the folders plugin's fs_folder_folder_shortcuts_target, 33 bytes)
-// plus the prefix stays within MaxObjectNameBytes. It is the bound to pick
-// a prefix by, not a rule: a longer prefix is refused only when a name the
-// Store actually creates passes its engine's limit, so a Store without the
-// folders plugin keeps working under the 31- and 32-byte prefixes records
-// v0.1.0 to v0.1.5 accepted. TestMaxTablePrefixFitsEveryName derives the
-// bound from every declared table and index.
-const MaxTablePrefixBytes = 30
+// plugins are installed, on every engine: the longest table name the
+// module ships (the folders plugin's fs_folder_folder_shortcuts, 26 bytes)
+// plus the prefix stays within MaxObjectNameBytes. Index names do not
+// bound it: an index name a prefix makes longer than MaxObjectNameBytes is
+// shortened (IndexName). It is the bound to pick a prefix by, not a rule: a
+// longer prefix is refused only when a name the Store actually creates
+// passes its engine's limit. TestMaxTablePrefixFitsEveryName derives the
+// bound from every declared table.
+const MaxTablePrefixBytes = 37
 
 // objectNameLimit is the longest table or index name engine keeps, in
 // bytes, zero for none: Postgres 63 bytes, MySQL 64 characters (a mapped
@@ -61,9 +63,12 @@ func engineTitle(engine string) string {
 	return "SQLite"
 }
 
-// TableNamer maps the name of a table or index of this module or a plugin
-// (always starting with ObjectPrefix: "fs_files", "fs_acl_grants") to the
-// name it has in the application's database. It must be pure and
+// TableNamer maps the name of a table of this module or a plugin, or of an
+// index a plugin names itself (always starting with ObjectPrefix:
+// "fs_files", "fs_acl_grants") to the name it has in the application's
+// database. An index named by the convention's rule follows its table (IndexName):
+// the prefix of a prefixing mapping, or the table's mapped name without
+// its underscores. It must be pure and
 // injective (two names never map to one), and return an identifier of
 // letters, digits and "_" not starting with a digit, within the engine's
 // limit (Postgres 63 bytes, MySQL 64, SQLite none; MaxObjectNameBytes fits
@@ -121,7 +126,8 @@ func WithTableNames(fn TableNamer) Option {
 
 // WithTablePrefix is WithTableNames putting prefix before every name:
 // WithTablePrefix("app_") makes fs_files app_fs_files and every index
-// app_fs_…. prefix is at least one of [a-z0-9_], not starting with a
+// app_<type>_<columns> (app_fsfile_scope_created_at_id, IndexName). prefix
+// is at least one of [a-z0-9_], not starting with a
 // digit (CodeInvalidArgument otherwise). Its length is limited by the
 // names it makes, as any mapping's: New refuses a prefix that makes a name
 // of the core's tables or ledgers longer than the engine keeps, and

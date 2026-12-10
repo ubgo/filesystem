@@ -502,9 +502,11 @@ func (p *Plugin) Name() string { return PluginName }
 const MigrationOwner = "ubgo/filesystem/records/acl"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left. Raise it with every change to them;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for the naming convention.s names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to them; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
 // Contribution implements records.Contributor: fs_acl_grants in the shape
 // migrations 0001 to 0003 left it, and under WithLevelsPerSubject the one
@@ -521,7 +523,7 @@ func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 		grantsTable(records.TypesFor(s.Engine()), p.perLevel),
 	)
 	if p.perLevel {
-		c.Statements = []migrate.Statement{dropLevelKey(s)}
+		c.Statements = []migrate.Statement{dropLevelKey(s), dropConventionLevelKey(s)}
 	} else {
 		// Only releases with the option ran 0004.
 		c.NotMade = []string{migrationLevelKey}
@@ -545,12 +547,31 @@ func dropLevelKey(s *records.Store) migrate.Statement {
 	).IsMigration(migrationLevelKey).Idempotent()
 }
 
+// dropConventionLevelKey is dropLevelKey for the narrower key under its convention name
+// (records.IndexName), the name a database made or renamed by a release
+// with the naming convention gives it while WithLevelsPerSubject is off: it drops it
+// once the option is turned on there. dropLevelKey keeps its text, so where
+// it ran it is not run again; on a database whose narrower key still has
+// its earlier name (turned on in the same start that renames the rest)
+// dropLevelKey drops that, and this finds nothing.
+func dropConventionLevelKey(s *records.Store) migrate.Statement {
+	name := s.IndexName(TableNameGrants, grantsType, Scope.Name(), Kind.Name(), Resource.Name(), Subject.Name())
+	tbl := sqlb.Table{Name: s.TableName(TableNameGrants)}
+	return migrate.Once("acl_grants_drop_named_resource_key",
+		migrate.Postgres(pg.DropIndex(pg.Index{Name: name}).IfExists()),
+		migrate.SQLite(sqlite.DropIndex(sqlite.Index{Name: name}).IfExists()),
+		migrate.MySQL(mysql.DropIndex(mysql.Index{Name: name}, tbl).IfExists()),
+	).Idempotent()
+}
+
 // migrationLevelKey is the numbered migration WithLevelsPerSubject added,
 // which only releases with the option ran.
 const migrationLevelKey = "0004_grants_level_key"
 
-// Index names of fs_acl_grants: the unique key of migration 0001, and the
-// wider one WithLevelsPerSubject's migration 0004 replaces it with.
+// Index names of fs_acl_grants before the naming convention: the unique key of
+// migration 0001, and the wider one WithLevelsPerSubject's migration 0004
+// replaces it with. Each is renamed to its convention name (Index.Was), and
+// dropLevelKey drops the first by this name.
 const (
 	indexResource      = "fs_acl_grants_resource"
 	indexResourceLevel = "fs_acl_grants_resource_level"

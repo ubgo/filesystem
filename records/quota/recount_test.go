@@ -41,7 +41,7 @@ func TestRecountDimensionsFor(t *testing.T) {
 		}
 	}
 	dir.move("w2", "beta")
-	exec("UPDATE fs_quota_dimension_usage SET bytes = 999 WHERE dimension LIKE 'ws:%'")
+	exec("UPDATE fs_quota_dimension_usages SET bytes = 999 WHERE dimension LIKE 'ws:%'")
 	ctx := t.Context()
 	if err := e.plugin.RecountDimensionsFor(ctx, e.store, quota.RecountFilter{Keys: []string{"org:acme", "org:beta"}, Scopes: []string{"w1", "w2", "w3"}}); err != nil {
 		t.Fatal(err)

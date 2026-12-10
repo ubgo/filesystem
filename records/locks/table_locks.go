@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func locksTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsLock",
 		Columns: []records.ColumnSpec{
 			records.Column(Scope, types.Key),
 			records.Column(FileID, types.Key),
@@ -20,7 +21,7 @@ func locksTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
 		Indexes: []records.Index{
 			// Sweep deletes expired locks across every scope.
-			{Name: "fs_locks_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}},
+			{Was: "fs_locks_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}},
 		},
 	}
 }

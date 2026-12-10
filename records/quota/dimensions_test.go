@@ -83,7 +83,7 @@ func TestDimensionsCapAcrossScopes(t *testing.T) {
 	}
 
 	// Drift repaired from the files.
-	exec("UPDATE fs_quota_dimension_usage SET bytes = 999")
+	exec("UPDATE fs_quota_dimension_usages SET bytes = 999")
 	if err := e.plugin.RecountDimensions(t.Context(), e.store); err != nil {
 		t.Fatal(err)
 	}

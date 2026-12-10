@@ -7,6 +7,7 @@ package records
 func attachmentsTable(types SQLTypes) Table {
 	return Table{
 		Table: TableAttachments,
+		Type:  "FsAttachment",
 		Columns: []ColumnSpec{
 			Column(AttachmentID, types.Key),
 			Column(AttachmentScope, types.Key),
@@ -21,7 +22,7 @@ func attachmentsTable(types SQLTypes) Table {
 		Indexes: []Index{
 			// A file is attached to an owner under a role once; the
 			// leading columns list an owner's files of a role.
-			{Name: "fs_attachments_owner", Unique: true, Columns: []IndexColumn{
+			{Was: "fs_attachments_owner", Unique: true, Columns: []IndexColumn{
 				Key(AttachmentScope),
 				Key(AttachmentOwnerType),
 				Key(AttachmentOwnerID),
@@ -29,7 +30,7 @@ func attachmentsTable(types SQLTypes) Table {
 				Key(AttachmentFileID),
 			}},
 			// A file's attachments (its owners, Usage, purging a file).
-			{Name: "fs_attachments_file", Columns: []IndexColumn{Key(AttachmentFileID)}},
+			{Was: "fs_attachments_file", Columns: []IndexColumn{Key(AttachmentFileID)}},
 		},
 	}
 }

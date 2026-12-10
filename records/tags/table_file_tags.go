@@ -8,6 +8,7 @@ import "github.com/ubgo/filesystem/records"
 func tagsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsFileTag",
 		Columns: []records.ColumnSpec{
 			records.Column(Scope, types.Key),
 			records.Column(FileID, types.Key),
@@ -16,7 +17,7 @@ func tagsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(FileID), records.Key(Tag)},
 		Indexes: []records.Index{
 			// A scope's files with a tag.
-			{Name: "fs_file_tags_tag", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Tag), records.Key(FileID)}},
+			{Was: "fs_file_tags_tag", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Tag), records.Key(FileID)}},
 		},
 	}
 }

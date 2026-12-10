@@ -10,6 +10,7 @@ import "github.com/ubgo/filesystem/records"
 func assetsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsVideoAsset",
 		Columns: []records.ColumnSpec{
 			records.Column(Scope, types.Key),
 			records.Column(FileID, types.Key),
@@ -26,7 +27,7 @@ func assetsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
 		Indexes: []records.Index{
 			// A platform's webhook names its asset: one file per asset.
-			{Name: "fs_video_assets_asset", Unique: true, Columns: []records.IndexColumn{records.Key(AssetPlatform), records.Key(AssetID)}},
+			{Was: "fs_video_assets_asset", Unique: true, Columns: []records.IndexColumn{records.Key(AssetPlatform), records.Key(AssetID)}},
 		},
 	}
 }

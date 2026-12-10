@@ -151,6 +151,20 @@ func (_c *FileCreate) SetViewOnce(v int64) *FileCreate {
 	return _c
 }
 
+// SetChecksums sets the "checksums" field.
+func (_c *FileCreate) SetChecksums(v string) *FileCreate {
+	_c.mutation.SetChecksums(v)
+	return _c
+}
+
+// SetNillableChecksums sets the "checksums" field if the given value is not nil.
+func (_c *FileCreate) SetNillableChecksums(v *string) *FileCreate {
+	if v != nil {
+		_c.SetChecksums(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *FileCreate) SetID(v string) *FileCreate {
 	_c.mutation.SetID(v)
@@ -367,6 +381,10 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ViewOnce(); ok {
 		_spec.SetField(file.FieldViewOnce, field.TypeInt64, value)
 		_node.ViewOnce = value
+	}
+	if value, ok := _c.mutation.Checksums(); ok {
+		_spec.SetField(file.FieldChecksums, field.TypeString, value)
+		_node.Checksums = &value
 	}
 	if nodes := _c.mutation.AttachmentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

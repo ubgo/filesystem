@@ -44,6 +44,6 @@ func TestEntryDetail(t *testing.T) {
 		t.Fatalf("a nil hook map added detail: %v", bare.Detail)
 	}
 	mustVerify(t, e, 3)
-	testdb.Exec(t, e.db, `UPDATE fs_audit SET detail = REPLACE(detail, 'req_42', 'req_43') WHERE seq = 1`)
+	testdb.Exec(t, e.db, `UPDATE fs_audits SET detail = REPLACE(detail, 'req_42', 'req_43') WHERE seq = 1`)
 	mustBreak(t, e.p, e, "entry 1")
 }

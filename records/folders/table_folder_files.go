@@ -8,6 +8,7 @@ import "github.com/ubgo/filesystem/records"
 func placesTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Places,
+		Type:  "FsFolderFile",
 		Columns: []records.ColumnSpec{
 			records.Column(PlaceFileID, types.Key),
 			records.Column(PlaceScope, types.Key),
@@ -16,7 +17,7 @@ func placesTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(PlaceFileID)},
 		Indexes: []records.Index{
 			// A folder's files.
-			{Name: "fs_folder_files_folder", Columns: []records.IndexColumn{records.Key(PlaceScope), records.Key(PlaceFolderID)}},
+			{Was: "fs_folder_files_folder", Columns: []records.IndexColumn{records.Key(PlaceScope), records.Key(PlaceFolderID)}},
 		},
 	}
 }

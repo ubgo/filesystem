@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func shortcutsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Shortcuts,
+		Type:  "FsFolderShortcut",
 		Columns: []records.ColumnSpec{
 			records.Column(ShortcutScope, types.Key),
 			records.Column(ShortcutFolderID, types.Key),
@@ -18,7 +19,7 @@ func shortcutsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFolderID), records.Key(ShortcutFileID)},
 		Indexes: []records.Index{
 			// A file's shortcuts, removed with the file.
-			{Name: "fs_folder_shortcuts_file", Columns: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFileID)}},
+			{Was: "fs_folder_shortcuts_file", Columns: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFileID)}},
 		},
 	}
 }

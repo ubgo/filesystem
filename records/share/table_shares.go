@@ -11,6 +11,7 @@ import "github.com/ubgo/filesystem/records"
 func sharesTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsShare",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -30,9 +31,9 @@ func sharesTable(types records.SQLTypes) records.Table {
 		Indexes: []records.Index{
 			// A request finds its link by the token's hash, which is
 			// unique.
-			{Name: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
+			{Was: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
 			// A file's links (listing them, removing them with the file).
-			{Name: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
+			{Was: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
 		},
 	}
 }

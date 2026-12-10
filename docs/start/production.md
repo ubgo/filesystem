@@ -257,12 +257,12 @@ start-production migrate
 ```text
 applied ubgo/filesystem/records: table "fs_attachments"
 applied ubgo/filesystem/records: table "fs_files"
-applied ubgo/filesystem/records/audit: table "fs_audit"
-applied ubgo/filesystem/records/audit: table "fs_audit_chain"
-applied ubgo/filesystem/records/quota: table "fs_quota_dimension_usage"
+applied ubgo/filesystem/records/audit: table "fs_audit_chains"
+applied ubgo/filesystem/records/audit: table "fs_audits"
+applied ubgo/filesystem/records/quota: table "fs_quota_dimension_usages"
 applied ubgo/filesystem/records/quota: table "fs_quota_reservations"
-applied ubgo/filesystem/records/quota: table "fs_quota_uploader_usage"
-applied ubgo/filesystem/records/quota: table "fs_quota_usage"
+applied ubgo/filesystem/records/quota: table "fs_quota_uploader_usages"
+applied ubgo/filesystem/records/quota: table "fs_quota_usages"
 schema is up to date
 ```
 

@@ -44,14 +44,14 @@ import (
 const PluginName = "quota"
 
 // TableNameUsage is the table of scope totals: one row per scope.
-const TableNameUsage = "fs_quota_usage"
+const TableNameUsage = "fs_quota_usages"
 
 // TableNameUploaderUsage is the table of per-uploader totals: one row per
 // scope and uploader (records.File.UploadedBy, "" for files recorded
 // without an actor). It is filled only with WithUploaderLimits.
-const TableNameUploaderUsage = "fs_quota_uploader_usage"
+const TableNameUploaderUsage = "fs_quota_uploader_usages"
 
-// Column names of fs_quota_usage, and of fs_quota_uploader_usage, which
+// Column names of fs_quota_usages, and of fs_quota_uploader_usages, which
 // has the same columns plus ColUploader.
 const (
 	ColScope     = "scope"
@@ -59,12 +59,12 @@ const (
 	ColFiles     = "files"
 	ColUpdatedAt = "updated_at"
 	ColUploader  = "uploader"
-	// ColReserved is fs_quota_usage's bytes held by open reservations
+	// ColReserved is fs_quota_usages's bytes held by open reservations
 	// (Reserve); the uploader table has no such column.
 	ColReserved = "reserved"
 )
 
-// Table and typed columns of fs_quota_usage.
+// Table and typed columns of fs_quota_usages.
 var (
 	Table     = sqlb.Table{Name: TableNameUsage, Alias: "q"}
 	Scope     = sqlb.Col[string](Table, ColScope)
@@ -74,7 +74,7 @@ var (
 	Reserved  = sqlb.Col[int64](Table, ColReserved)
 )
 
-// Table and typed columns of fs_quota_uploader_usage.
+// Table and typed columns of fs_quota_uploader_usages.
 var (
 	UploaderTable     = sqlb.Table{Name: TableNameUploaderUsage, Alias: "qu"}
 	UploaderScope     = sqlb.Col[string](UploaderTable, ColScope)
@@ -197,9 +197,11 @@ func (p *Plugin) Name() string { return PluginName }
 const MigrationOwner = "ubgo/filesystem/records/quota"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left. Raise it with every change to them;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for the naming convention.s names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to them; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
 // Contribution implements records.Contributor: the usage, uploader usage,
 // reservation and dimension usage tables, one file each (table_*.go), in
@@ -226,8 +228,8 @@ func (p *Plugin) stamp(s *records.Store) time.Time {
 	return p.now().UTC().Truncate(time.Microsecond)
 }
 
-// counter is one usage row: a scope's in fs_quota_usage, or an uploader's
-// in fs_quota_uploader_usage. Every charge, release and read goes through
+// counter is one usage row: a scope's in fs_quota_usages, or an uploader's
+// in fs_quota_uploader_usages. Every charge, release and read goes through
 // it, so both kinds of row follow the same rules.
 type counter struct {
 	table   sqlb.Table

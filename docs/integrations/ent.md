@@ -149,7 +149,7 @@ The delete fails with `fsent.ErrReadOnly` before any statement runs, so all thre
 - ent's migration wants to change `fs_` tables — `client.Schema.Create` was run on the Store's database; let `Store.Migrate` own them.
 - **`WithFile()` loads trashed files.** Eager loading ignores trash; filter the attachment query with `HasFileWith(file.DeletedAtIsNil())` (Step 3), or drop attachments whose `Edges.File.DeletedAt` is set.
 - **The generated client is a snapshot.** When a records release declares a new column, upgrade `contrib/ent` (its mixin gains the field) and regenerate; a client generated from an older mixin simply does not see the new column.
-- Plugin tables (`fs_audit`, `fs_file_versions`, `fs_quota_usage`, …) have no mixin; read them through their plugins' Go API.
+- Plugin tables (`fs_audits`, `fs_file_versions`, `fs_quota_usages`, …) have no mixin; read them through their plugins' Go API.
 
 ## Next
 

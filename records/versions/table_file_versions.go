@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func versionsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsFileVersion",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -25,12 +26,13 @@ func versionsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		Indexes: []records.Index{
 			// A file's versions by number, each number once.
-			{Name: "fs_file_versions_number", Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Number)}},
+			{Was: "fs_file_versions_number", Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Number)}},
 			// HeldBytes totals a scope's versions.
-			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
+			{Was: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
 		},
 	}
 }
 
-// indexByScope is the index HeldBytes reads by.
+// indexByScope is the earlier name of the index HeldBytes reads by
+// (fsfileversion_scope since the naming convention).
 const indexByScope = "fs_file_versions_scope"

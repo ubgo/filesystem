@@ -16,7 +16,7 @@ import (
 	"github.com/ubgo/sqlb"
 )
 
-// Column names fs_audit gains for the chain (migration 0003_audit_chain).
+// Column names fs_audits gains for the chain (migration 0003_audit_chain).
 // Entries written without WithHashChain hold 0 and "".
 const (
 	ColSeq      = "seq"
@@ -24,7 +24,7 @@ const (
 	ColHash     = "hash"
 )
 
-// Typed chain columns of fs_audit.
+// Typed chain columns of fs_audits.
 var (
 	Seq      = sqlb.Col[int64](Table, ColSeq)
 	PrevHash = sqlb.Col[string](Table, ColPrevHash)
@@ -36,9 +36,9 @@ var (
 // sequence number, hash and time of the last entry it deleted), and a MAC
 // over all of it under the chain key, so the row cannot be rewritten (a
 // cut-off tail, a faked prune) without the key.
-const TableNameChain = "fs_audit_chain"
+const TableNameChain = "fs_audit_chains"
 
-// Column names of fs_audit_chain.
+// Column names of fs_audit_chains.
 const (
 	ColChainScope      = "scope"
 	ColChainSeq        = "seq"
@@ -53,7 +53,7 @@ const (
 	ColChainKeyID = "key_id"
 )
 
-// Table and typed columns of fs_audit_chain. Since is when the scope's
+// Table and typed columns of fs_audit_chains. Since is when the scope's
 // chain began; Verify refuses an unchained entry written after it.
 var (
 	ChainTable      = sqlb.Table{Name: TableNameChain, Alias: "auc"}
@@ -398,7 +398,7 @@ func encodeFields(fields []string) []byte {
 	return b
 }
 
-// chainHead is one fs_audit_chain row.
+// chainHead is one fs_audit_chains row.
 type chainHead struct {
 	scope                 string
 	seq, anchorSeq        int64

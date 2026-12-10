@@ -203,7 +203,7 @@ func TestDatabaseFailures(t *testing.T) {
 
 	// A concurrent first upload won the INSERT: retryable.
 	e, exec = newEnv(t, fixed(quota.Limit{}))
-	exec("CREATE TRIGGER race BEFORE INSERT ON " + quota.TableNameUsage + " BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: fs_quota_usage.scope'); END")
+	exec("CREATE TRIGGER race BEFORE INSERT ON " + quota.TableNameUsage + " BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: fs_quota_usages.scope'); END")
 	if _, err := e.add(t, "t", "a", 1); filesystem.CodeOf(err) != filesystem.CodeUnavailable {
 		t.Errorf("racing first upload = %v", err)
 	}

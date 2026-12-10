@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func sharedTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: SharedTable,
+		Type:  "FsSharedLock",
 		Columns: []records.ColumnSpec{
 			records.Column(SharedScope, types.Key),
 			records.Column(SharedFileID, types.Key),
@@ -20,7 +21,7 @@ func sharedTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(SharedScope), records.Key(SharedFileID), records.Key(SharedOwner)},
 		Indexes: []records.Index{
 			// Sweep deletes expired shared locks across every scope.
-			{Name: "fs_shared_locks_expires", Columns: []records.IndexColumn{records.Key(SharedExpiresAt)}},
+			{Was: "fs_shared_locks_expires", Columns: []records.IndexColumn{records.Key(SharedExpiresAt)}},
 		},
 	}
 }

@@ -15,13 +15,13 @@ import (
 // (WithDimensions): one row per dimension key, across every scope. It is
 // created by migration 0004_dimension_usage whether or not the option is
 // on, and filled only with it.
-const TableNameDimensionUsage = "fs_quota_dimension_usage"
+const TableNameDimensionUsage = "fs_quota_dimension_usages"
 
-// ColDimension is fs_quota_dimension_usage's key column; its other columns
+// ColDimension is fs_quota_dimension_usages's key column; its other columns
 // are ColBytes, ColFiles and ColUpdatedAt.
 const ColDimension = "dimension"
 
-// Table and typed columns of fs_quota_dimension_usage.
+// Table and typed columns of fs_quota_dimension_usages.
 var (
 	DimensionTable     = sqlb.Table{Name: TableNameDimensionUsage, Alias: "qd"}
 	DimensionKey       = sqlb.Col[string](DimensionTable, ColDimension)
