@@ -1,0 +1,10 @@
+func (c *Changelog) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	return s.Contribute("acme/changelog", 1, nil, records.Table{
+		Table: changes,
+		Columns: []records.ColumnSpec{
+			records.Column(changeScope, t.Key), records.Column(changeKind, t.Short),
+			records.Column(changeFileID, t.Key), records.Column(changeAt, t.Timestamp),
+		},
+	})
+}

@@ -238,28 +238,13 @@ const MigrationOwner = "ubgo/filesystem/records/versions"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_file_versions in the
-// shape migrations 0001 and 0002 left it.
+// Contribution implements records.Contributor: fs_file_versions
+// (table_file_versions.go) in the shape migrations 0001 and 0002 left it.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table: Table,
-		Columns: []records.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Number, t.Int),
-			records.Column(Disk, t.Short), records.Column(Key, t.Long), records.Column(Filename, t.Text), records.Column(ContentType, t.Text),
-			records.Column(Size, t.Int), records.Column(SHA256, t.Short), records.Column(ReplacedAt, t.Timestamp),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(ID)},
-		Indexes: []records.Index{
-			{Name: "fs_file_versions_number", Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Number)}},
-			// HeldBytes totals a scope's versions.
-			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
-		},
-	})
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		versionsTable(records.TypesFor(s.Engine())),
+	)
 }
-
-// indexByScope is the index HeldBytes reads by.
-const indexByScope = "fs_file_versions_scope"
 
 // KeepVersion implements records.Versioner: it records prev as the
 // file's newest version, holds its object (records.Store.Hold, so a usage

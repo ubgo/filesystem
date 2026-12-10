@@ -282,44 +282,18 @@ const Generation = 1
 
 // Contribution implements records.Contributor: fs_folders,
 // fs_folder_files, fs_folder_locks, fs_folder_shortcuts and
-// fs_folder_folder_shortcuts in the shape migrations 0001 to 0004 left
-// them. The shortcut tables exist whether or not the options that use them
-// are on, so turning one on later needs no change.
+// fs_folder_folder_shortcuts, one file each (table_*.go), in the shape
+// migrations 0001 to 0004 left them. The shortcut tables exist whether or
+// not the options that use them are on, so turning one on later needs no
+// change.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Folders,
-			Columns: []records.ColumnSpec{
-				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(ParentID, t.Key),
-				records.Column(Name, t.Text), records.Column(CreatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(ID)},
-			Indexes: []records.Index{{Name: "fs_folders_sibling", Unique: true, Columns: []records.IndexColumn{
-				records.Key(Scope), records.Key(ParentID), records.Key(Name),
-			}}},
-		},
-		records.Table{
-			Table:      Places,
-			Columns:    []records.ColumnSpec{records.Column(PlaceFileID, t.Key), records.Column(PlaceScope, t.Key), records.Column(PlaceFolderID, t.Key)},
-			PrimaryKey: []records.IndexColumn{records.Key(PlaceFileID)},
-			Indexes:    []records.Index{{Name: "fs_folder_files_folder", Columns: []records.IndexColumn{records.Key(PlaceScope), records.Key(PlaceFolderID)}}},
-		},
-		records.Table{
-			Table:      Locks,
-			Columns:    []records.ColumnSpec{records.Column(LockScope, t.Key), records.Column(LockVersion, t.Int)},
-			PrimaryKey: []records.IndexColumn{records.Key(LockScope)},
-		},
-		records.Table{
-			Table: Shortcuts,
-			Columns: []records.ColumnSpec{
-				records.Column(ShortcutScope, t.Key), records.Column(ShortcutFolderID, t.Key), records.Column(ShortcutFileID, t.Key),
-				records.Column(ShortcutCreatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFolderID), records.Key(ShortcutFileID)},
-			Indexes:    []records.Index{{Name: "fs_folder_shortcuts_file", Columns: []records.IndexColumn{records.Key(ShortcutScope), records.Key(ShortcutFileID)}}},
-		},
-		folderShortcutsTable(t),
+		foldersTable(types),
+		placesTable(types),
+		locksTable(types),
+		shortcutsTable(types),
+		folderShortcutsTable(types),
 	)
 }
 

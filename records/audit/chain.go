@@ -203,20 +203,6 @@ func (p *Plugin) mac(ctx context.Context, id string, msg []byte) (string, error)
 	return hex.EncodeToString(tag), nil
 }
 
-// chainTable is fs_audit_chain as migrations 0003 and 0004 left it: one
-// row per scope, its chain's head and prune anchor under a MAC.
-func chainTable(t records.SQLTypes) records.Table {
-	return records.Table{
-		Table: ChainTable,
-		Columns: []records.ColumnSpec{
-			records.Column(ChainScope, t.Key), records.Column(ChainSeq, t.Int), records.Column(ChainHead, t.Key),
-			records.Column(ChainAnchorSeq, t.Int), records.Column(ChainAnchorHash, t.Key), records.Column(ChainSince, t.Timestamp),
-			records.Column(ChainAnchorAt, t.Timestamp), records.Column(ChainMAC, t.Key), records.Column(ChainKeyID, t.Short).Default(""),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(ChainScope)},
-	}
-}
-
 // WithHashChain numbers every entry of a scope in commit order (Entry.Seq)
 // and chains it to the one before by an HMAC-SHA256 of its fields and the
 // previous hash, keyed with key. Verify then detects an entry edited,

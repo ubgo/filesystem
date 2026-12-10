@@ -115,12 +115,18 @@ const Generation = 1
 // Generation, never a hand-written migration.
 // ds:def id=plugin-migrations-e4sm8uz8
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
+	// fs_legal_holds: one row is one file of a scope under a legal hold,
+	// who placed it, when and why. Every column is NOT NULL (none is a
+	// pointer). One column per line, in the table's order.
 	return s.Contribute(MigrationOwner, Generation, nil, records.Table{
 		Table: Table,
 		Columns: []records.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Reason, t.Text),
-			records.Column(HeldBy, t.Key), records.Column(HeldAt, t.Timestamp),
+			records.Column(Scope, types.Key),
+			records.Column(FileID, types.Key),
+			records.Column(Reason, types.Text),
+			records.Column(HeldBy, types.Key),
+			records.Column(HeldAt, types.Timestamp),
 		},
 		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
 	})

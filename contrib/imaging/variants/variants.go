@@ -297,25 +297,12 @@ const MigrationOwner = "ubgo/filesystem/contrib/imaging/variants"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_variants in the
-// shape migrations 0001 and 0002 left it.
+// Contribution implements records.Contributor: fs_variants
+// (table_variants.go) in the shape migrations 0001 and 0002 left it.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table: Table,
-		Columns: []records.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key),
-			records.Column(Name, t.Short), records.Column(Digest, t.Short), records.Column(Disk, t.Short),
-			records.Column(Key, t.Long), records.Column(ContentType, t.Text), records.Column(Size, t.Int),
-			records.Column(Width, t.Int), records.Column(Height, t.Int), records.Column(CreatedAt, t.Timestamp),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(ID)},
-		Indexes: []records.Index{
-			{Name: indexFileNameDigest, Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Name), records.Key(Digest)}},
-			// HeldBytes totals a scope's variants.
-			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
-		},
-	})
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		variantsTable(records.TypesFor(s.Engine())),
+	)
 }
 
 // Variant rows name their disk, so a disk rename must reach them.

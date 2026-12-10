@@ -81,20 +81,12 @@ const MigrationOwner = "ubgo/filesystem/records/uploadsessions"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_upload_sessions in the
-// shape migration 0001 left it.
+// Contribution implements records.Contributor: fs_upload_sessions
+// (table_upload_sessions.go) in the shape migration 0001 left it.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table: Table,
-		Columns: []records.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(SecretHash, t.Short), records.Column(Key, t.Long), records.Column(Prefix, t.Long),
-			records.Column(MaxSize, t.Int), records.Column(Allowed, t.Doc), records.Column(CreatedAt, t.Timestamp), records.Column(ExpiresAt, t.Timestamp),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(ID)},
-		// Sweep deletes by expiry.
-		Indexes: []records.Index{{Name: "fs_upload_sessions_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}}},
-	})
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		sessionsTable(records.TypesFor(s.Engine())),
+	)
 }
 
 // Store returns the upload.SessionStore over s's database. The plugin

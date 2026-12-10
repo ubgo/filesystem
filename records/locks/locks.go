@@ -390,28 +390,13 @@ const MigrationOwner = "ubgo/filesystem/records/locks"
 const Generation = 1
 
 // Contribution implements records.Contributor: fs_locks and
-// fs_shared_locks in the shape migrations 0001 to 0003 left them.
+// fs_shared_locks, one file each (table_*.go), in the shape migrations 0001
+// to 0003 left them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Table,
-			Columns: []records.ColumnSpec{
-				records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Owner, t.Key),
-				records.Column(ExpiresAt, t.Timestamp), records.Column(LockedAt, t.Timestamp), records.Column(Token, t.Key).Default(""),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
-			Indexes:    []records.Index{{Name: "fs_locks_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}}},
-		},
-		records.Table{
-			Table: SharedTable,
-			Columns: []records.ColumnSpec{
-				records.Column(SharedScope, t.Key), records.Column(SharedFileID, t.Key), records.Column(SharedOwner, t.Key),
-				records.Column(SharedExpiresAt, t.Timestamp), records.Column(SharedLockedAt, t.Timestamp), records.Column(SharedToken, t.Key),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(SharedScope), records.Key(SharedFileID), records.Key(SharedOwner)},
-			Indexes:    []records.Index{{Name: "fs_shared_locks_expires", Columns: []records.IndexColumn{records.Key(SharedExpiresAt)}}},
-		},
+		locksTable(types),
+		sharedTable(types),
 	)
 }
 

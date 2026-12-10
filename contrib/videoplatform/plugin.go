@@ -155,20 +155,12 @@ const MigrationOwner = "ubgo/filesystem/contrib/videoplatform"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_video_assets in the shape
-// migrations 0001 and 0002 left it.
+// Contribution implements records.Contributor: fs_video_assets
+// (table_video_assets.go) in the shape migrations 0001 and 0002 left it.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table: Table,
-		Columns: []records.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(AssetPlatform, t.Short), records.Column(AssetID, t.Key),
-			records.Column(AssetStatus, t.Short), records.Column(PlaybackID, t.Text), records.Column(HLS, t.Long), records.Column(Thumbnail, t.Long),
-			records.Column(DurationMS, t.Int), records.Column(Detail, t.Text), records.Column(StateAt, t.Int).Default(0),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
-		Indexes:    []records.Index{{Name: "fs_video_assets_asset", Unique: true, Columns: []records.IndexColumn{records.Key(AssetPlatform), records.Key(AssetID)}}},
-	})
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		assetsTable(records.TypesFor(s.Engine())),
+	)
 }
 
 // Published is a file's asset as recorded.

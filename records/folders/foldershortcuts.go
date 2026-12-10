@@ -59,22 +59,6 @@ const (
 // stored stay listed and keep being removed with their folders.
 func WithFolderShortcuts() Option { return func(p *Plugin) { p.folderShortcuts = true } }
 
-// folderShortcutsTable is fs_folder_folder_shortcuts as migration 0004
-// created it.
-func folderShortcutsTable(t records.SQLTypes) records.Table {
-	return records.Table{
-		Table: FolderShortcuts,
-		Columns: []records.ColumnSpec{
-			records.Column(FolderShortcutScope, t.Key), records.Column(FolderShortcutFolderID, t.Key),
-			records.Column(FolderShortcutTargetID, t.Key), records.Column(FolderShortcutCreatedAt, t.Timestamp),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(FolderShortcutScope), records.Key(FolderShortcutFolderID), records.Key(FolderShortcutTargetID)},
-		Indexes: []records.Index{{Name: "fs_folder_folder_shortcuts_target", Columns: []records.IndexColumn{
-			records.Key(FolderShortcutScope), records.Key(FolderShortcutTargetID),
-		}}},
-	}
-}
-
 // AddFolderShortcut shows folder target of scope inside folder into
 // (RootID for the top level) too, besides its parent (WithFolderShortcuts;
 // see it for what it means). Adding one that exists does nothing. The

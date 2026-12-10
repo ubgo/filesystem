@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=filesystem commit=796ee78 scanned_at=2026-12-06T18:24:42Z
+# docsync ledger format=2 extract=6 repo=filesystem commit=9821286 scanned_at=2026-12-10T09:27:05Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 abandoned-hkvv4ks7	filesystem	func	examples/concepts-uploads/more.go	abandoned	255-277	f34cc8765553e050c3db47a03789c7f0b0fae3d2b15bab0a963de4029fd00f2e		stable		id=abandoned-hkvv4ks7
 acceptfaststorelater-ezzbbkyu	filesystem	func	examples/concepts-jobs/main.go	acceptFastStoreLater	81-111	b08f76986dff06dc0a0b4186c54d3b3d580c324f50acc71bb5bfa4a9c6e64a3a		stable		id=acceptfaststorelater-ezzbbkyu
@@ -516,7 +516,7 @@ newstore-q3g7kahh	filesystem	func	examples/records-folders/main.go	newStore	72-8
 newstore-q787sz3p	filesystem	func	examples/media/video/main.go	newStore	94-117	25a2b472954ade93d5cbf73b372496129cda709cfd181548aebe3c7aa3fd8e10		stable		id=newstore-q787sz3p
 newstore-r8m3x6tj	filesystem	func	examples/media/audio/main.go	newStore	67-90	347b59604bc8913b99391b2e4502699fcbdc5e9ae9c39e7f3732f795fe772bdb		stable		id=newstore-r8m3x6tj
 newstore-seats-6m2kq9xa	filesystem	func	examples/records-quota-seats/main.go	newStore	73-94	cfe5215ff72b6c25c393cca2e7991bb8a1489ac8a59e6cf8f796a384855af4b0		stable		id=newstore-seats-6m2kq9xa
-newstore-ubxccq5d	filesystem	func	examples/extending-records-plugin/main.go	newStore	242-266	011be5a97c1eab1a2b7b113541aff66f69dd3e5b696de7551beb947451f8aa86		stable		id=newstore-ubxccq5d
+newstore-ubxccq5d	filesystem	func	examples/extending-records-plugin/main.go	newStore	248-272	011be5a97c1eab1a2b7b113541aff66f69dd3e5b696de7551beb947451f8aa86		stable		id=newstore-ubxccq5d
 newstore-uc78dg7p	filesystem	func	examples/records-tags/main.go	newStore	70-79	07a2f23dadceed492bb212b2bae26be735104b4a108dd38d096e3d800412384d		stable		id=newstore-uc78dg7p
 newstore-wknhtt4d	filesystem	func	examples/records-attachments/main.go	newStore	60-80	17ce67287f68f091c5e455f928b60374341fa6bab0c3d9ed6cecf5b2c7982432		stable		id=newstore-wknhtt4d
 newstore-z3k9w5tf	filesystem	func	examples/media/streaming/main.go	newStore	72-99	f3cc02279629460e1a15530422e7f74bb44963f7576f1405b693eeced5c7c8f1		stable		id=newstore-z3k9w5tf
@@ -607,14 +607,14 @@ plankeep-x3n7q2vd	filesystem	func	examples/records-versions/plans.go	planKeep	40
 planlimit-cfcrukp2	filesystem	func	examples/recipe-team-drive/main.go	planLimit	95-100	f078ebc04405d199af99e390066a876ae9cbdde2dcb6d46432e0d35345fdc42f		stable		id=planlimit-cfcrukp2
 planlimits-wfzvqwrx	filesystem	const	examples/recipe-saas-tenants/main.go	planLimits	90-93	213ca3b70ea5c755564b4e1fea46f4bf58a6f4444dad8a0400a594b6370b1ce4		stable		id=planlimits-wfzvqwrx
 plans-mjbvbvf8	filesystem	const	examples/recipe-team-drive/main.go	plans	83-86	a8d3b9a575e5b808231cb794d291898fc8f2dc2b89902a338cb78a481f7d76ac		stable		id=plans-mjbvbvf8
-plugin-beforepurge-az88amcp	filesystem	func	examples/extending-records-plugin/main.go	Plugin.BeforePurge	199-208	40ff36f8de47dbd5f2e50961f983006410b4e6b486061ff2ea59a921503f9dfe		stable		id=plugin-beforepurge-az88amcp
-plugin-contribution-anb3vku9	filesystem	func	records/share/share.go	Plugin.Contribution	301-334	e6aff64d314191417d62b53de933ac3f2419f95fc22daa1b2abc8a6419db26bb		stable		id=plugin-contribution-anb3vku9
-plugin-hold-mg4j96bw	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Hold	152-173	fad90e4e7741f570535676cc2679492cfe52a9778cc2b432843ad6ab6721f080		stable		id=plugin-hold-mg4j96bw
-plugin-isheld-cews2uet	filesystem	func	examples/extending-records-plugin/main.go	Plugin.isHeld	135-144	a48a8520b4a78a49244f4e28475883463b61651d63dc1b1173dc7b66ca4aaeec		stable		id=plugin-isheld-cews2uet
-plugin-migrations-e4sm8uz8	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Contribution	117-127	5c230d0609dee8a0715728fa272c3a21d0880262f69f6fcf3de152f75291b714		stable		id=plugin-migrations-e4sm8uz8
+plugin-beforepurge-az88amcp	filesystem	func	examples/extending-records-plugin/main.go	Plugin.BeforePurge	205-214	40ff36f8de47dbd5f2e50961f983006410b4e6b486061ff2ea59a921503f9dfe		stable		id=plugin-beforepurge-az88amcp
+plugin-contribution-anb3vku9	filesystem	func	records/share/table_shares.go	sharesTable	11-38	d86c076e95f4b21cfa6575eab6b73beda66ca7fa7155bc327525943aa35dadc9		stable		id=plugin-contribution-anb3vku9
+plugin-hold-mg4j96bw	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Hold	158-179	fad90e4e7741f570535676cc2679492cfe52a9778cc2b432843ad6ab6721f080		stable		id=plugin-hold-mg4j96bw
+plugin-isheld-cews2uet	filesystem	func	examples/extending-records-plugin/main.go	Plugin.isHeld	141-150	a48a8520b4a78a49244f4e28475883463b61651d63dc1b1173dc7b66ca4aaeec		stable		id=plugin-isheld-cews2uet
+plugin-migrations-e4sm8uz8	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Contribution	117-133	a418cce70c816ff25f04ea88e5779d9107e650e43cceb29bbc90ff0f93cc33be		stable		id=plugin-migrations-e4sm8uz8
 plugin-name-2xqe7aq8	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Name	96	9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e		stable		id=plugin-name-2xqe7aq8
-plugin-onevent-7x79zumk	filesystem	func	examples/extending-records-plugin/main.go	Plugin.OnEvent	214-226	c1cd325ef8578533c84763101fa7b6e64d66557cf5c2bf735b06fd3c6aef2643		stable		id=plugin-onevent-7x79zumk
-plugin-release-ce86gtzx	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Release	177-187	198306b6e2c6ab41b33aeba462017c8e67304df7e2fa28693bebbd61234ec77b		stable		id=plugin-release-ce86gtzx
+plugin-onevent-7x79zumk	filesystem	func	examples/extending-records-plugin/main.go	Plugin.OnEvent	220-232	c1cd325ef8578533c84763101fa7b6e64d66557cf5c2bf735b06fd3c6aef2643		stable		id=plugin-onevent-7x79zumk
+plugin-release-ce86gtzx	filesystem	func	examples/extending-records-plugin/main.go	Plugin.Release	183-193	198306b6e2c6ab41b33aeba462017c8e67304df7e2fa28693bebbd61234ec77b		stable		id=plugin-release-ce86gtzx
 plugins-vbctunwf	filesystem	func	examples/documents/search/main.go	plugins	56-64	52f924ade57779e6e0eb7c34e081278356a7f65132858ba9a5fd76b5ee478aa2		stable		id=plugins-vbctunwf
 policies-n3qm6xw3	filesystem	func	examples/recipe-tenant-branding/main.go	policies	118-130	e209bd82f19556ff17db422ea918157de793244a7a02c8957064f1e2a20395a6		stable		id=policies-n3qm6xw3
 policy-6uud9sgf	filesystem	const	examples/media/video/main.go	policy	48-54	1d601667326a0b48a6d14863136833762c8a874e5cfd30e4971594ee9a229750		stable		id=policy-6uud9sgf

@@ -9,9 +9,6 @@ import (
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/ddl"
-	"github.com/ubgo/sqlb/mysql"
-	"github.com/ubgo/sqlb/pg"
-	"github.com/ubgo/sqlb/sqlite"
 
 	"github.com/ubgo/filesystem"
 )
@@ -107,38 +104,6 @@ func typesFor(engine string) sqlTypes {
 
 func column[T any](col sqlb.Expr[T], sqlType string) ddl.ColumnDef[T] {
 	return ddl.Column(col).As(ddl.RawType[T](sqlType))
-}
-
-// table is the driver's table as its engine creates it: the CREATE TABLE
-// auto mode compares with the database (Contribution). The key column is
-// the primary key and holds MaxKeyLength (1024) bytes. It says IF NOT
-// EXISTS, as every release wrote it.
-func (d *Driver) table() migrate.Table {
-	c, ty := d.cols, typesFor(d.engine)
-	defs := []ddl.ColumnSpec{
-		column(c.key, ty.key),
-		column(c.data, ty.blob),
-		column(c.size, ty.integer),
-		column(c.sha256, ty.text),
-		column(c.contentType, ty.text),
-		column(c.visibility, ty.text),
-		column(c.metadata, ty.text),
-		column(c.cacheControl, ty.text),
-		column(c.contentDisposition, ty.text),
-		column(c.contentEncoding, ty.text),
-		column(c.modified, ty.integer),
-	}
-	switch d.engine {
-	case sqlb.DialectPostgres:
-		// The key's "C" collation is a clause of its own, so the
-		// declaration states the collation and the type apart, as the
-		// catalogue reports them.
-		return pg.CreateTable(c.table).IfNotExists().Column(defs[0], defs[1:]...).Clause(pg.ColumnCollate(c.key, postgresKeyCollation), pg.PrimaryKey(c.key))
-	case sqlb.DialectMySQL:
-		return mysql.CreateTable(c.table).IfNotExists().Column(defs[0], defs[1:]...).
-			Clause(mysql.PrimaryKey(c.key), mysql.InnoDB(), mysql.DefaultCharset(mysqlCharset), mysql.TableCollate(mysqlCollation))
-	}
-	return sqlite.CreateTable(c.table).IfNotExists().Column(defs[0], defs[1:]...).Clause(sqlite.PrimaryKey(c.key))
 }
 
 // MigrationOwner is the driver's owner in the migration ledger. A driver

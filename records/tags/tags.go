@@ -138,16 +138,12 @@ const MigrationOwner = "ubgo/filesystem/records/tags"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_file_tags in the shape
-// migration 0001 left it.
+// Contribution implements records.Contributor: fs_file_tags
+// (table_file_tags.go) in the shape migration 0001 left it.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table:      Table,
-		Columns:    []records.ColumnSpec{records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Tag, t.Short)},
-		PrimaryKey: []records.IndexColumn{records.Key(FileID), records.Key(Tag)},
-		Indexes:    []records.Index{{Name: "fs_file_tags_tag", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Tag), records.Key(FileID)}}},
-	})
+	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		tagsTable(records.TypesFor(s.Engine())),
+	)
 }
 
 // BeforeCreate implements records.FileHooks.
