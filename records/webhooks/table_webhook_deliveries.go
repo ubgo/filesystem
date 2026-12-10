@@ -17,6 +17,7 @@ func deliveriesTable(types records.SQLTypes, engine string) records.Table {
 	}
 	return records.Table{
 		Table: DeliveryTable,
+		Type:  "FsWebhookDelivery",
 		Columns: []records.ColumnSpec{
 			records.Column(DeliveryID, types.Key),
 			records.Column(DeliveryEndpointID, types.Key),
@@ -36,10 +37,10 @@ func deliveriesTable(types records.SQLTypes, engine string) records.Table {
 		Indexes: []records.Index{
 			// Deliver picks the pending deliveries that are due; Prune
 			// reads the delivered and failed ones.
-			{Name: "fs_webhook_deliveries_due", Columns: []records.IndexColumn{records.Key(DeliveryState), records.Key(DeliveryNextAt)}},
+			{Was: "fs_webhook_deliveries_due", Columns: []records.IndexColumn{records.Key(DeliveryState), records.Key(DeliveryNextAt)}},
 			// An endpoint's deliveries, oldest first. No query of this
 			// release filters by endpoint; kept as migration 0001 made it.
-			{Name: "fs_webhook_deliveries_endpoint", Columns: []records.IndexColumn{records.Key(DeliveryEndpointID), records.Key(DeliveryCreatedAt)}},
+			{Was: "fs_webhook_deliveries_endpoint", Columns: []records.IndexColumn{records.Key(DeliveryEndpointID), records.Key(DeliveryCreatedAt)}},
 		},
 	}
 }

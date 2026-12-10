@@ -1,6 +1,6 @@
 # An audit log of file changes
 
-The audit plugin of the records layer: every change to a file or an attachment writes an entry in `fs_audit`, inside the same transaction, with the actor who made it. That gives a file page its history, a user page its activity feed, and compliance its trail, and it never logs a change that rolled back. This program installs the plugin, names the actor of each request, makes one change of every kind, reads a file's history and an actor's activity page by page, shows the rollback guarantee, refuses an oversized actor, and prunes old entries. It uses `github.com/ubgo/filesystem/records` and `records/audit` on SQLite over an in-memory disk. The guide [Audit log](../../docs/plugins/audit.md) explains each step.
+The audit plugin of the records layer: every change to a file or an attachment writes an entry in `fs_audits`, inside the same transaction, with the actor who made it. That gives a file page its history, a user page its activity feed, and compliance its trail, and it never logs a change that rolled back. This program installs the plugin, names the actor of each request, makes one change of every kind, reads a file's history and an actor's activity page by page, shows the rollback guarantee, refuses an oversized actor, and prunes old entries. It uses `github.com/ubgo/filesystem/records` and `records/audit` on SQLite over an in-memory disk. The guide [Audit log](../../docs/plugins/audit.md) explains each step.
 
 ## Run it
 
@@ -60,7 +60,7 @@ verify across the rotation: 2 entries, err=<nil>
 
 ## The code
 
-Installing the plugin; `Migrate` creates `fs_audit` next to the core tables:
+Installing the plugin; `Migrate` creates `fs_audits` next to the core tables:
 
 <!-- ds:block id=newstore-4az2gwj7 -->
 **newStore** · [`examples/records-audit/main.go:97-107`](main.go#L97-L107)

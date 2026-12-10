@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=filesystem commit=9821286 scanned_at=2026-12-10T09:27:05Z
+# docsync refs format=2 extract=6 repo=filesystem commit=52ae7a5 scanned_at=2026-12-10T10:00:01Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 newpolicy-3jkc4cve	filesystem	contrib/archive/README.md	11	block	block		efd50c954bb0a11eca718a7bb12c6db88b0e70bc8312e46e54d39bb71be7d7f5			id=newpolicy-3jkc4cve
 newrouter-h2hv55wp	filesystem	contrib/chi/README.md	11	block	block		562b4622af9f3f511f3acb96e5aa00c8160e5e473133ecee173a411d48a26bd7			id=newrouter-h2hv55wp
@@ -338,7 +338,7 @@ opener-yetbbr5h	filesystem	docs/extending/write-a-driver.md	271	block	block		c6e
 driver-native-p84djt65	filesystem	docs/extending/write-a-driver.md	286	block	block		1f9e6315e6b4f217189271d66e9eabf56ca1e2c0a1c39b22f801dea4fe043de4			id=driver-native-p84djt65
 testconformance-7wqaf78d	filesystem	docs/extending/write-a-driver.md	309	block	block		949a9314a0e6b5324b338f5f522fb9f9d304e644b0f30c63c553f4ac153a93ea			id=testconformance-7wqaf78d
 plugin-name-2xqe7aq8	filesystem	docs/extending/write-a-records-plugin.md	33	block	block		9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e			id=plugin-name-2xqe7aq8
-plugin-migrations-e4sm8uz8	filesystem	docs/extending/write-a-records-plugin.md	47	block	block	5c230d0609dee8a0715728fa272c3a21d0880262f69f6fcf3de152f75291b714	d7f9171bae04715698b63047ae08591abba6289a7280bf12f928e6f167bdc54f			id=plugin-migrations-e4sm8uz8
+plugin-migrations-e4sm8uz8	filesystem	docs/extending/write-a-records-plugin.md	47	block	block	a418cce70c816ff25f04ea88e5779d9107e650e43cceb29bbc90ff0f93cc33be	d7f9171bae04715698b63047ae08591abba6289a7280bf12f928e6f167bdc54f			id=plugin-migrations-e4sm8uz8
 plugin-isheld-cews2uet	filesystem	docs/extending/write-a-records-plugin.md	94	block	block		a48a8520b4a78a49244f4e28475883463b61651d63dc1b1173dc7b66ca4aaeec			id=plugin-isheld-cews2uet
 plugin-hold-mg4j96bw	filesystem	docs/extending/write-a-records-plugin.md	113	block	block	fad90e4e7741f570535676cc2679492cfe52a9778cc2b432843ad6ab6721f080	56e442a39f1a1e9ca7950156d8af973de73f1c7c313d5d81081cec39df8e0526			id=plugin-hold-mg4j96bw
 plugin-release-ce86gtzx	filesystem	docs/extending/write-a-records-plugin.md	144	block	block		198306b6e2c6ab41b33aeba462017c8e67304df7e2fa28693bebbd61234ec77b			id=plugin-release-ce86gtzx
@@ -872,9 +872,9 @@ appstart-rveiwcfo	filesystem	docs/records/migrations.md	75	block	block		10bfb656
 script-54jkpwk3	filesystem	docs/records/migrations.md	105	block	block		9307cd07deb03418c68472bac16e28978f5e018e26904e78c2a717d61b9609fa			id=script-54jkpwk3
 notes-contribution-p67p2143	filesystem	docs/records/migrations.md	135	block	block		3f8fa60771bbd53d28570a1fda02374938edb0f4e48c7b579fb77820cbed4770			id=notes-contribution-p67p2143
 plugin-contribution-anb3vku9	filesystem	docs/records/migrations.md	173	block	block	d86c076e95f4b21cfa6575eab6b73beda66ca7fa7155bc327525943aa35dadc9	e6aff64d314191417d62b53de933ac3f2419f95fc22daa1b2abc8a6419db26bb			id=plugin-contribution-anb3vku9
-keytypes-rwytdkrm	filesystem	docs/records/migrations.md	210	block	block	26764bccf13b959d71ed14e49f0f48c2839d0bc64a8168450647ef2b5d368c91	e936a72ba0e3cc0fb8a186dd4053cb7a0874874a9c8b7db3939ce36ed1b66269			id=keytypes-rwytdkrm
-openprefixedstore-g4t8w2nc	filesystem	docs/records/migrations.md	272	block	link		89841a5d0e36b27707ed5d92b86e0328e47225964b62a244ce02d23107467a1d	ec8cab458fa080980f5327f285b3d29c38d3ef834f9209a4f460ab0f66ac7aae		id=openprefixedstore-g4t8w2nc
-prefixedreaders-u6m3x9kd	filesystem	docs/records/migrations.md	272	block	link		39228f1206dbbe4ec41e1d7072b7caa4f697ef5106afd9b6fae67612955df7d7	ec8cab458fa080980f5327f285b3d29c38d3ef834f9209a4f460ab0f66ac7aae		id=prefixedreaders-u6m3x9kd
+keytypes-rwytdkrm	filesystem	docs/records/migrations.md	211	block	block	26764bccf13b959d71ed14e49f0f48c2839d0bc64a8168450647ef2b5d368c91	e936a72ba0e3cc0fb8a186dd4053cb7a0874874a9c8b7db3939ce36ed1b66269			id=keytypes-rwytdkrm
+openprefixedstore-g4t8w2nc	filesystem	docs/records/migrations.md	273	block	link		89841a5d0e36b27707ed5d92b86e0328e47225964b62a244ce02d23107467a1d	ec8cab458fa080980f5327f285b3d29c38d3ef834f9209a4f460ab0f66ac7aae		id=openprefixedstore-g4t8w2nc
+prefixedreaders-u6m3x9kd	filesystem	docs/records/migrations.md	273	block	link		39228f1206dbbe4ec41e1d7072b7caa4f697ef5106afd9b6fae67612955df7d7	ec8cab458fa080980f5327f285b3d29c38d3ef834f9209a4f460ab0f66ac7aae		id=prefixedreaders-u6m3x9kd
 recordforprocessing-p8xeh35t	filesystem	docs/records/processing-status.md	30	block	block		959f6128fa15d117dad758447f604a1cd0cc55518fd9e052a3f7edd96ee46bf2			id=recordforprocessing-p8xeh35t
 process-jpk92ygd	filesystem	docs/records/processing-status.md	54	block	block		1158ec4b0f012be81a8d9075b611a16d6fdae34e477510090407f0070ab92d84			id=process-jpk92ygd
 statuslog-5xm5mey6	filesystem	docs/records/processing-status.md	76	block	block		0cba14337f5141088e74f785da5030d9cf7c0e7889e9cc09e1719571465c8178			id=statuslog-5xm5mey6
@@ -1242,7 +1242,7 @@ reportslow-5tsfe2t7	filesystem	examples/extending-interceptor/README.md	55	block
 budget-ezqw4enw	filesystem	examples/extending-interceptor/README.md	74	block	block	36175ba4c761a6e27f26ca0a29954b76c8913ef106f6dadd0fff903330f4cd34	ce3a7333f1dc995b3d8ab5cff5f0e64dbf9c59dd2ed6c62e1deca7f757caa2d2			id=budget-ezqw4enw
 newdisk-hyypbpf7	filesystem	examples/extending-interceptor/README.md	96	block	block		90f24c6182e0a75329da057db891a1d312edb1b58f2b04d12b5717b6d41c8d1b			id=newdisk-hyypbpf7
 plugin-name-2xqe7aq8	filesystem	examples/extending-records-plugin/README.md	36	block	block		9fd92cd69d64c9d2375f63a6178c93457abe42593642a3e7dc1e39fc6ac0238e			id=plugin-name-2xqe7aq8
-plugin-migrations-e4sm8uz8	filesystem	examples/extending-records-plugin/README.md	46	block	block	5c230d0609dee8a0715728fa272c3a21d0880262f69f6fcf3de152f75291b714	d7f9171bae04715698b63047ae08591abba6289a7280bf12f928e6f167bdc54f			id=plugin-migrations-e4sm8uz8
+plugin-migrations-e4sm8uz8	filesystem	examples/extending-records-plugin/README.md	46	block	block	a418cce70c816ff25f04ea88e5779d9107e650e43cceb29bbc90ff0f93cc33be	d7f9171bae04715698b63047ae08591abba6289a7280bf12f928e6f167bdc54f			id=plugin-migrations-e4sm8uz8
 plugin-isheld-cews2uet	filesystem	examples/extending-records-plugin/README.md	72	block	block		a48a8520b4a78a49244f4e28475883463b61651d63dc1b1173dc7b66ca4aaeec			id=plugin-isheld-cews2uet
 plugin-hold-mg4j96bw	filesystem	examples/extending-records-plugin/README.md	91	block	block	fad90e4e7741f570535676cc2679492cfe52a9778cc2b432843ad6ab6721f080	56e442a39f1a1e9ca7950156d8af973de73f1c7c313d5d81081cec39df8e0526			id=plugin-hold-mg4j96bw
 plugin-release-ce86gtzx	filesystem	examples/extending-records-plugin/README.md	120	block	block		198306b6e2c6ab41b33aeba462017c8e67304df7e2fa28693bebbd61234ec77b			id=plugin-release-ce86gtzx

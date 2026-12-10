@@ -53,9 +53,9 @@ A runnable version is [`examples/records-quota`](../../examples/records-quota).
 
 ## Table
 
-`fs_quota_reservations` (`TableNameReservations`), migration `quota/0003_reservations`: `id` (primary key, `qrs_`), `scope`, `bytes`, `expires_at`, `created_at`; the same migration adds `reserved` (`ColReserved`, the bytes open reservations hold, counted against the limit) to `fs_quota_usage`. `Usage.Reserved` reads it.
+`fs_quota_reservations` (`TableNameReservations`), migration `quota/0003_reservations`: `id` (primary key, `qrs_`), `scope`, `bytes`, `expires_at`, `created_at`; the same migration adds `reserved` (`ColReserved`, the bytes open reservations hold, counted against the limit) to `fs_quota_usages`. `Usage.Reserved` reads it.
 
-`fs_quota_usage` (constant `TableNameUsage`), migration `quota/0001_usage`:
+`fs_quota_usages` (constant `TableNameUsage`), migration `quota/0001_usage`:
 
 | Column | Constant | Type | Notes |
 |---|---|---|---|
@@ -66,7 +66,7 @@ A runnable version is [`examples/records-quota`](../../examples/records-quota).
 
 Typed columns for queries of your own: `quota.Table`, `quota.Scope`, `quota.Bytes`, `quota.Files`, `quota.UpdatedAt`.
 
-`fs_quota_uploader_usage` (constant `TableNameUploaderUsage`), migration `quota/0002_uploader_usage`, filled only with `WithUploaderLimits`: the same columns plus `uploader` (`ColUploader`, key, `""` for files recorded without an actor), primary key `(scope, uploader)`. Typed columns: `quota.UploaderTable`, `quota.UploaderScope`, `quota.Uploader`, `quota.UploaderBytes`, `quota.UploaderFiles`, `quota.UploaderUpdatedAt`.
+`fs_quota_uploader_usages` (constant `TableNameUploaderUsage`), migration `quota/0002_uploader_usage`, filled only with `WithUploaderLimits`: the same columns plus `uploader` (`ColUploader`, key, `""` for files recorded without an actor), primary key `(scope, uploader)`. Typed columns: `quota.UploaderTable`, `quota.UploaderScope`, `quota.Uploader`, `quota.UploaderBytes`, `quota.UploaderFiles`, `quota.UploaderUpdatedAt`.
 
 ## Go API
 
@@ -83,7 +83,7 @@ Typed columns for queries of your own: `quota.Table`, `quota.Scope`, `quota.Byte
 | `(*Plugin).Sweep(ctx, s, now)` | Releases the reservations expired at `now`; schedule `jobs.QuotaSweepReservations` |
 | `WithUsageEvents()` | Every change to a scope's usage emits `quota.usage_changed` (`EventUsageChanged`, `Detail` keys `bytes`, `files`, `delta_bytes`, `delta_files`) inside the change's transaction, with the Store's event ID. Off by default |
 | `WithClock(now)` | The time usage rows are stamped with (`updated_at`), for tests; without it the Store's clock (`records.WithClock`). Reservations always expire by the Store's clock |
-| `WithDimensions(fn DimensionFunc)` | Charges every file to the `Dimension{Key, Limit}`s `fn(ctx, file)` returns as well as to its scope, in the same transaction, refusing it past any of their limits with `CodeQuotaExceeded`: an organisation's cap across workspaces, an owner type's, a content class's. One key over several scopes is one counter (`fs_quota_dimension_usage`, migration `0004_dimension_usage`). Fails closed: an error, an empty, too long (`MaxDimensionBytes`, 191) or repeated key refuses the change. Off by default; `RecountDimensions` when turning it on |
+| `WithDimensions(fn DimensionFunc)` | Charges every file to the `Dimension{Key, Limit}`s `fn(ctx, file)` returns as well as to its scope, in the same transaction, refusing it past any of their limits with `CodeQuotaExceeded`: an organisation's cap across workspaces, an owner type's, a content class's. One key over several scopes is one counter (`fs_quota_dimension_usages`, migration `0004_dimension_usage`). Fails closed: an error, an empty, too long (`MaxDimensionBytes`, 191) or repeated key refuses the change. Off by default; `RecountDimensions` when turning it on |
 | `(*Plugin).DimensionUsage(ctx, s, key)`, `(*Plugin).RecountDimensions(ctx, s)` | One dimension's usage; rebuilding every dimension row from every file |
 | `(*Plugin).RecountDimensionsFor(ctx, s, RecountFilter{Keys, Scopes})` | Rebuilds only the rows `Keys` from the files of `Scopes` (every scope when empty), in a transaction holding only those rows: the repair after one organisation changes plan or a workspace moves (list the old key and the new). Every file charged to a listed key must be in a listed scope. `Scopes` without `Keys` is `invalid_argument`; the zero filter is `RecountDimensions` |
 | `WithHeldObjects()` | Counts objects other plugins hold (kept versions, image variants) toward the scope's bytes, refusing a hold past the byte limit with `CodeQuotaExceeded`. Off by default; `Recount` every scope when turning it on |

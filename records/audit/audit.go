@@ -41,9 +41,9 @@ import (
 const PluginName = "audit"
 
 // TableNameAudit is the table the plugin owns.
-const TableNameAudit = "fs_audit"
+const TableNameAudit = "fs_audits"
 
-// Column names of fs_audit.
+// Column names of fs_audits.
 const (
 	ColID           = "id"
 	ColScope        = "scope"
@@ -147,7 +147,7 @@ type Plugin struct {
 // Option configures a Plugin.
 type Option func(*Plugin)
 
-// Column names fs_audit gains in migration 0004_audit_keys_source, all ""
+// Column names fs_audits gains in migration 0004_audit_keys_source, all ""
 // in rows written before it or without the options that fill them.
 const (
 	// ColKeyID is the chain key's ID (WithHashChainKeyring).
@@ -241,11 +241,13 @@ func (p *Plugin) Name() string { return PluginName }
 const MigrationOwner = "ubgo/filesystem/records/audit"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left. Raise it with every change to them;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for entgo.io/ent's names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to them; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
-// Contribution implements records.Contributor: fs_audit and fs_audit_chain,
+// Contribution implements records.Contributor: fs_audits and fs_audit_chains,
 // one file each (table_*.go), in the shape migrations 0001 to 0004 left
 // them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
@@ -303,7 +305,7 @@ func (p *Plugin) OnEvent(ctx context.Context, s *records.Store, e records.Event)
 	return p.write(ctx, s, &r)
 }
 
-// row is one fs_audit row as written and as Verify hashes it.
+// row is one fs_audits row as written and as Verify hashes it.
 type row struct {
 	id, scope, actor, kind, fileID, attachmentID, ownerType, ownerID, role, subject, detail string
 	at                                                                                      time.Time

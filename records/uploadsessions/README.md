@@ -43,6 +43,6 @@ Schedule `sessions.Sweep(ctx)`; an expired session is refused whether or not it 
 | `max_size` | `ColMaxSize` | 64-bit integer | 0 keeps the policy's |
 | `allowed` | `ColAllowed` | doc | JSON array of type patterns; a row that does not parse is an error, never a session without type limits |
 | `created_at` | `ColCreatedAt` | timestamp | UTC |
-| `expires_at` | `ColExpiresAt` | timestamp | UTC; index `fs_upload_sessions_expires` for the sweep |
+| `expires_at` | `ColExpiresAt` | timestamp | UTC; index `fsuploadsession_expires_at` for the sweep |
 
 Sessions belong to no scope, so `PurgeScope` leaves them; they expire within `upload.MaxSessionLifetime` (7 days) and the sweep deletes them.

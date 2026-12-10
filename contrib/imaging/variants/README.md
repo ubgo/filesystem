@@ -95,7 +95,7 @@ func newHandler(s *records.Store, p *variants.Plugin) http.Handler {
 
 ## Table
 
-`fs_variants` (`variants.TableNameVariants`): `id` (`var_…`, primary key), `scope`, `file_id`, `name`, `digest`, `disk`, `storage_key`, `content_type`, `size`, `width`, `height`, `created_at`. Unique index `fs_variants_file_name_digest` on `(file_id, name, digest)`; index `fs_variants_scope` on `scope` (migration `0002_variants_scope`, guarded on MySQL so a rerun after a crash succeeds). Typed columns (`variants.FileID`, `variants.Name`, …) are exported for queries of your own.
+`fs_variants` (`variants.TableNameVariants`): `id` (`var_…`, primary key), `scope`, `file_id`, `name`, `digest`, `disk`, `storage_key`, `content_type`, `size`, `width`, `height`, `created_at`. Unique index `fsvariant_file_id_name_digest` on `(file_id, name, digest)`; index `fsvariant_scope` on `scope` (migration `0002_variants_scope`, guarded on MySQL so a rerun after a crash succeeds). Typed columns (`variants.FileID`, `variants.Name`, …) are exported for queries of your own.
 
 ## Storage
 

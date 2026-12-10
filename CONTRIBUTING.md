@@ -21,7 +21,7 @@ That runs gofmt, vet (on the host and for linux, windows, freebsd, netbsd, openb
 A change that touches SQL, a driver or a handler also runs against the real backends. Each of these tasks starts a throwaway container from `compose.yml`, runs, and removes it with its data afterwards, even when a test fails; run them one at a time:
 
 ```sh
-task test:engines   # records and the imaging plugins on SQLite, Postgres and MySQL
+task test:engines   # records and the modules with tables on SQLite, Postgres 17 and 18 and MySQL
 task cover:records  # records coverage merged across the three engines
 task test:rustfs    # the S3 conformance suite against RustFS
 task test:s3        # the same against SeaweedFS, with prune_prefixes=true
@@ -44,6 +44,8 @@ task test:clamav    # the scan package against a real clamd
 **Records keep the object-first ordering.** Object first, row second when a file is created; row first, object last (after the commit) when it goes; an upload whose transaction rolls back deletes its object. Plugins reach the tables through the records hook interfaces, never by writing another plugin's rows.
 
 **One file per table.** Every table the core, a plugin or an adapter declares lives in its own `table_<name>.go` beside its package (`records/table_files.go`, `records/share/table_share_events.go`, `adapters/sqlblob/table_blobs.go`): a comment saying what one row is, the columns one per line in the table's real order with their spelling (`types.Key`, `types.Timestamp`) and any default on the line, a `// NULL` comment on a pointer column (the only kind that allows NULL), the primary key, and each index with a one-line comment naming the query or rule it serves. A `Contribution` is a short list, one line per table. A table's shape changes only with a higher `Generation` and the golden files (`testdata/install_*.sql`, `testdata/generations*.txt`) updated in the same change.
+
+**Names are ent's.** A table is named as entgo.io/ent names its type's table (snake_case of the plural: `fs_audits`), its `records.Table` sets `Type` (`FsAudit`), and its indexes give no `Name`, so they take ent's (`fsaudit_scope_seq`, `records.IndexName`). A rename sets `Was` on the table or index, raises the owner's `Generation`, and ships with an upgrade test from a database the previous release made (`records/testdata/upgrade/README.md`).
 
 **Every closed-set value is a named constant, every export has a doc comment** that says why it exists and what stays true, and no diagnostic is suppressed: no `//nolint`, no skipped test, no loosened assertion. A lint finding is fixed at its cause; an unchecked error that is truly right to ignore (a best-effort clean-up) is written `_ =` with a one-line reason. The only exclusions are the rules in `.golangci.yml`, each with the reason it is correct.
 

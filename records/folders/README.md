@@ -118,11 +118,11 @@ Every change emits a `records.Event` through `Store.Emit` inside its transaction
 
 | Table | Columns | Indexes |
 |---|---|---|
-| `fs_folders` | `id` (primary key, `fld_…`), `scope`, `parent_id` (`""` for top level), `name`, `created_at` | `fs_folders_sibling` unique `(scope, parent_id, name)` |
-| `fs_folder_files` | `file_id` (primary key), `scope`, `folder_id` | `fs_folder_files_folder (scope, folder_id)` |
+| `fs_folders` | `id` (primary key, `fld_…`), `scope`, `parent_id` (`""` for top level), `name`, `created_at` | `fsfolder_scope_parent_id_name` unique `(scope, parent_id, name)` |
+| `fs_folder_files` | `file_id` (primary key), `scope`, `folder_id` | `fsfolderfile_scope_folder_id (scope, folder_id)` |
 | `fs_folder_locks` | `scope` (primary key), `version` (migration `0002_folder_locks`) | |
-| `fs_folder_shortcuts` | `scope`, `folder_id`, `file_id` (primary key together), `created_at` (migration `0003_folder_shortcuts`) | `fs_folder_shortcuts_file (scope, file_id)` |
-| `fs_folder_folder_shortcuts` | `scope`, `folder_id` (where it is shown), `target_id` (the folder shown) (primary key together), `created_at` (migration `0004_folder_folder_shortcuts`) | `fs_folder_folder_shortcuts_target (scope, target_id)` |
+| `fs_folder_shortcuts` | `scope`, `folder_id`, `file_id` (primary key together), `created_at` (migration `0003_folder_shortcuts`) | `fsfoldershortcut_scope_file_id (scope, file_id)` |
+| `fs_folder_folder_shortcuts` | `scope`, `folder_id` (where it is shown), `target_id` (the folder shown) (primary key together), `created_at` (migration `0004_folder_folder_shortcuts`) | `fsfolderfoldershortcut_scope_target_id (scope, target_id)` |
 
 Typed columns for queries of your own: `folders.Folders`, `ID`, `Scope`, `ParentID`, `Name`, `CreatedAt`; `folders.Places`, `PlaceScope`, `PlaceFileID`, `PlaceFolderID`.
 

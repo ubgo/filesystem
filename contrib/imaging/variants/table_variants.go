@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func variantsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsVariant",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -27,9 +28,9 @@ func variantsTable(types records.SQLTypes) records.Table {
 		Indexes: []records.Index{
 			// A file has one variant per name and settings digest; the
 			// leading column lists a file's variants.
-			{Name: indexFileNameDigest, Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Name), records.Key(Digest)}},
+			{Was: indexFileNameDigest, Unique: true, Columns: []records.IndexColumn{records.Key(FileID), records.Key(Name), records.Key(Digest)}},
 			// HeldBytes totals a scope's variants.
-			{Name: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
+			{Was: indexByScope, Columns: []records.IndexColumn{records.Key(Scope)}},
 		},
 	}
 }

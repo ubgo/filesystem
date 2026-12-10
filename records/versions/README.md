@@ -53,13 +53,13 @@ A runnable version is [`examples/records-versions`](../../examples/records-versi
 
 ## Table
 
-`fs_file_versions` (constant `TableNameVersions`), migrations `versions/0001_file_versions` and `versions/0002_file_versions_scope` (the `fs_file_versions_scope (scope)` index for `HeldBytes`), the shape the plugin declares:
+`fs_file_versions` (constant `TableNameVersions`), migrations `versions/0001_file_versions` and `versions/0002_file_versions_scope` (the `fsfileversion_scope (scope)` index for `HeldBytes`), the shape the plugin declares:
 
 | Column | Constant | Type | Notes |
 |---|---|---|---|
 | `id` | `ColID` | key | primary key, `ver_…` |
 | `scope` | `ColScope` | key | |
-| `file_id` | `ColFileID` | key | unique with `number` (`fs_file_versions_number`) |
+| `file_id` | `ColFileID` | key | unique with `number` (`fsfileversion_file_id_number`) |
 | `number` | `ColNumber` | 64-bit integer | 1, 2, 3… per file |
 | `disk` | `ColDisk` | short | |
 | `object_key` | `ColKey` | long | |

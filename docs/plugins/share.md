@@ -390,8 +390,8 @@ Bytes per link: every download is reported to `records.Store.Served` as `records
 |---|---|---|
 | `id` | key, primary key | `shr_` plus 128 random bits |
 | `scope` | key | the file's scope |
-| `file_id` | key, indexed (`fs_shares_file`) | the shared file |
-| `token_hash` | short, unique (`fs_shares_token`) | hex SHA-256 of the token |
+| `file_id` | key, indexed (`fsshare_file_id`) | the shared file |
+| `token_hash` | short, unique (`fsshare_token_hash`) | hex SHA-256 of the token |
 | `expires_at` | timestamp (UTC) | when the link stops working |
 | `max_downloads` | 64-bit integer | the limit; 0 is unlimited |
 | `downloads` | 64-bit integer | downloads spent |

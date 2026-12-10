@@ -212,7 +212,7 @@ cloud after renaming paid to invoice and deleting 2026: invoice(2)
 | `file_id` | the file |
 | `tag` | the normalized tag, up to 64 characters |
 
-Primary key `(file_id, tag)`; index `fs_file_tags_tag (scope, tag, file_id)` for listings by tag and counts. On MySQL the table uses `utf8mb4_bin`, so with a case-sensitive normalization `Tag` and `tag` stay two tags.
+Primary key `(file_id, tag)`; index `fsfiletag_scope_tag_file_id (scope, tag, file_id)` for listings by tag and counts. On MySQL the table uses `utf8mb4_bin`, so with a case-sensitive normalization `Tag` and `tag` stay two tags.
 
 ## With other plugins and the core
 

@@ -272,12 +272,13 @@ func TestLevelsPerSubject(t *testing.T) {
 		t.Fatal("without the option a second grant must replace the first")
 	}
 	// The default plugin declares the narrower key and no statement; with
-	// the option, the wider key and the statement that drops the narrower
-	// one (migration 0004's work). Both keep 0004 in their history.
+	// the option, the wider key and the statements that drop the narrower
+	// one (migration 0004's work), under its earlier name and under its ent
+	// name. Both keep 0004 in their history.
 	for _, tc := range []struct {
 		p     *acl.Plugin
 		stmts int
-	}{{acl.New(), 0}, {acl.New(acl.WithLevelsPerSubject()), 1}} {
+	}{{acl.New(), 0}, {acl.New(acl.WithLevelsPerSubject()), 2}} {
 		c, err := tc.p.Contribution(d.store)
 		if err != nil || len(c.Statements) != tc.stmts || c.Numbered[len(c.Numbered)-1].Name != "0004_grants_level_key" {
 			t.Fatalf("contribution = %+v, %v", c, err)

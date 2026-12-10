@@ -60,6 +60,25 @@ services:
       timeout: 5s
       retries: 60
 
+  postgres18:
+    profiles: [pg18]
+    # The second Postgres the table modules run on (test:engines); the first
+    # is the host's Postgres 17. Postgres 18 catalogues NOT NULL as named
+    # constraints, which a table rename must carry.
+    image: postgres:18
+    environment:
+      # Trust: the container is throwaway and listens on 127.0.0.1 only, so
+      # the DSN carries no password.
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: filesystem_test
+    # 55418, not 5432 (the host's Postgres) or the shared stack's port.
+    ports: ["127.0.0.1:55418:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
   redis:
     profiles: [redis]
     image: redis:7-alpine

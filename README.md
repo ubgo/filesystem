@@ -372,7 +372,7 @@ A driver you write is checked with `filesystemtest.Run(t, newDisk)`. This is the
 | `task test:s3` | The S3 conformance suite against SeaweedFS (`prune_prefixes=true`) |
 | `task test:azure` | The Azure driver's tests against Azurite |
 | `task test:clamav` | The scan package against a real clamd |
-| `task test:engines` | The records suite and the imaging plugins on SQLite, Postgres and MySQL |
+| `task test:engines` | The records suite and the modules with tables on SQLite, Postgres 17 and 18 and MySQL, the upgrade tests from the previous release included |
 
 Each Docker-backed task starts a throwaway container from `compose.yml`, runs, and removes the container and its data afterwards, even when a test fails; Postgres is the host's.
 | `task cover`, `task cover:records` | Coverage per module, and records merged across the three engines |

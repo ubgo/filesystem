@@ -2,7 +2,7 @@ package audit
 
 import "github.com/ubgo/filesystem/records"
 
-// auditTable is fs_audit: one row is one entry of a scope's audit log, a
+// auditTable is fs_audits: one row is one entry of a scope's audit log, a
 // file or attachment event with who did it, when and from where, and its
 // place in the scope's hash chain (WithHashChain). Every column is NOT
 // NULL; a default is written on its line. Every column exists whether or
@@ -19,6 +19,8 @@ func auditTable(types records.SQLTypes, engine string) records.Table {
 	}
 	return records.Table{
 		Table: Table,
+		Type:  "FsAudit",
+		Was:   "fs_audit",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -47,13 +49,13 @@ func auditTable(types records.SQLTypes, engine string) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		Indexes: []records.Index{
 			// A scope's log, newest first, paged by (at, id).
-			{Name: "fs_audit_scope", Columns: []records.IndexColumn{records.Key(Scope), records.Key(At), records.Key(ID)}},
+			{Was: "fs_audit_scope", Columns: []records.IndexColumn{records.Key(Scope), records.Key(At), records.Key(ID)}},
 			// One file's history in a scope.
-			{Name: "fs_audit_file", Columns: []records.IndexColumn{records.Key(Scope), records.Key(FileID), records.Key(At), records.Key(ID)}},
+			{Was: "fs_audit_file", Columns: []records.IndexColumn{records.Key(Scope), records.Key(FileID), records.Key(At), records.Key(ID)}},
 			// One actor's history in a scope.
-			{Name: "fs_audit_actor", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Actor), records.Key(At), records.Key(ID)}},
+			{Was: "fs_audit_actor", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Actor), records.Key(At), records.Key(ID)}},
 			// The hash chain in commit order: Verify, Changes and pruning.
-			{Name: "fs_audit_seq", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Seq)}},
+			{Was: "fs_audit_seq", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Seq)}},
 		},
 	}
 }

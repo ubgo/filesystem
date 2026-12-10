@@ -121,12 +121,22 @@ func KeyPrefix[T ~string](col sqlb.Expr[T], n int) IndexColumn {
 
 // Index describes a non-primary index of a table.
 type Index struct {
-	// Name is unique in the database (Postgres and SQLite share one index
-	// namespace per schema), so prefix it with the table's name. It starts
+	// Name is the index's name, or empty for the name ent gives it
+	// (IndexName: the table's Type in lower case and the columns), which
+	// the Store maps with the table; empty needs the table's Type. A name
+	// given here is unique in the database (Postgres and SQLite share one
+	// index namespace per schema), so it starts with the table's name, and
 	// with ObjectPrefix, so WithTableNames maps it with the table.
 	Name    string
 	Unique  bool
 	Columns []IndexColumn
+	// Was is the index's default name in an earlier release (before ent
+	// naming), or empty for one that never had another. Migrate renames an
+	// index of that name, under the Store's mapping, to this one in place
+	// (a contrib/migrate rename hint), so a database the earlier release
+	// made keeps it without a rebuild; on a database without it the hint
+	// does nothing.
+	Was string
 }
 
 // Table declares one table in the shape this release needs: its columns,
@@ -134,7 +144,17 @@ type Index struct {
 // that migrate.Auto compares with the database (Store.Declare). Its name
 // starts with ObjectPrefix, so WithTableNames maps it.
 type Table struct {
-	Table      sqlb.Table
+	Table sqlb.Table
+	// Type is the table's entgo.io/ent type (FsFile for fs_files): an
+	// index that names none takes ent's name for an index of that type
+	// (IndexName). Empty for a table whose indexes all have a Name.
+	Type string
+	// Was is the table's default name in an earlier release (fs_audits for
+	// fs_audits), or empty for one that never had another. Migrate renames
+	// a table of that name, under the Store's mapping, to this one in place,
+	// rows and all (a contrib/migrate rename hint), before it compares
+	// anything else; on a database without it the hint does nothing.
+	Was        string
 	Columns    []ColumnSpec
 	PrimaryKey []IndexColumn
 	Indexes    []Index
@@ -159,8 +179,18 @@ const (
 // with utf8mb4 and utf8mb4_bin, as every release made it. A table with no
 // column, or an index with no column, is CodeInvalidArgument.
 func (s *Store) Declare(t Table) (migrate.Table, error) {
+	d, _, err := s.declare(t)
+	return d, err
+}
+
+// declare is Declare, with the contrib/migrate rename hints that move a
+// database an earlier release made to t's names in place: the table from
+// its Was name, and each index from its Was name, both under the Store's
+// mapping. An index of no Name takes ent's name (IndexName), which needs
+// t.Type.
+func (s *Store) declare(t Table) (migrate.Table, []migrate.Rename, error) {
 	if len(t.Columns) == 0 {
-		return nil, invalidf("records: table %s has no column", t.Table.Name)
+		return nil, nil, invalidf("records: table %s has no column", t.Table.Name)
 	}
 	tbl := sqlb.Table{Schema: t.Table.Schema, Name: s.TableName(t.Table.Name)}
 	specs := make([]ddl.ColumnSpec, len(t.Columns))
@@ -169,11 +199,35 @@ func (s *Store) Declare(t Table) (migrate.Table, error) {
 	}
 	pk := bindKeys(tbl, t.PrimaryKey)
 	idx := make([][]boundKey, len(t.Indexes))
+	names := make([]string, len(t.Indexes))
 	for i, ix := range t.Indexes {
 		if len(ix.Columns) == 0 {
-			return nil, invalidf("records: index %s has no column", ix.Name)
+			return nil, nil, invalidf("records: index %s of table %s has no column", ix.Name, t.Table.Name)
 		}
 		idx[i] = bindKeys(tbl, ix.Columns)
+		switch {
+		case ix.Name != "":
+			names[i] = s.TableName(ix.Name)
+		case t.Type == "":
+			return nil, nil, invalidf("records: an index of table %s has no name and the table no Type to name it by", t.Table.Name)
+		default:
+			cols := make([]string, len(ix.Columns))
+			for j, c := range ix.Columns {
+				cols[j] = c.name
+			}
+			names[i] = s.IndexName(t.Table.Name, t.Type, cols...)
+		}
+	}
+	var renames []migrate.Rename
+	if t.Was != "" && s.formerName(t.Was) != tbl.Name {
+		renames = append(renames, migrate.RenameTable(tbl, s.formerName(t.Was)))
+	}
+	// renameIndex adds the hint for index i, built as q, when it had
+	// another name.
+	renameIndex := func(i int, q migrate.NamedIndex) {
+		if was := t.Indexes[i].Was; was != "" && s.formerName(was) != names[i] {
+			renames = append(renames, migrate.RenameIndex(q, s.formerName(was)))
+		}
 	}
 	switch engineOf(s.dialect) {
 	case EngineMySQL:
@@ -188,13 +242,15 @@ func (s *Store) Declare(t Table) (migrate.Table, error) {
 			for j, k := range idx[i] {
 				els[j] = k.my
 			}
-			q := mysql.CreateIndex(mysql.Index{Name: s.TableName(ix.Name)}, tbl)
+			q := mysql.CreateIndex(mysql.Index{Name: names[i]}, tbl)
 			if ix.Unique {
 				q = q.Unique()
 			}
-			ct = ct.Index(q.On(els[0], els[1:]...))
+			built := q.On(els[0], els[1:]...)
+			renameIndex(i, built)
+			ct = ct.Index(built)
 		}
-		return ct, nil
+		return ct, renames, nil
 	case EnginePostgres:
 		ct := pg.CreateTable(tbl).IfNotExists().Columns(specs)
 		if len(pk) > 0 {
@@ -205,13 +261,15 @@ func (s *Store) Declare(t Table) (migrate.Table, error) {
 			for j, k := range idx[i] {
 				els[j] = k.pg
 			}
-			q := pg.CreateIndex(pg.Index{Name: s.TableName(ix.Name)}, tbl).IfNotExists()
+			q := pg.CreateIndex(pg.Index{Name: names[i]}, tbl).IfNotExists()
 			if ix.Unique {
 				q = q.Unique()
 			}
-			ct = ct.Index(q.On(els[0], els[1:]...))
+			built := q.On(els[0], els[1:]...)
+			renameIndex(i, built)
+			ct = ct.Index(built)
 		}
-		return ct, nil
+		return ct, renames, nil
 	}
 	ct := sqlite.CreateTable(tbl).IfNotExists().Columns(specs)
 	if len(pk) > 0 {
@@ -222,13 +280,27 @@ func (s *Store) Declare(t Table) (migrate.Table, error) {
 		for j, k := range idx[i] {
 			els[j] = k.lite
 		}
-		q := sqlite.CreateIndex(sqlite.Index{Name: s.TableName(ix.Name)}, tbl).IfNotExists()
+		q := sqlite.CreateIndex(sqlite.Index{Name: names[i]}, tbl).IfNotExists()
 		if ix.Unique {
 			q = q.Unique()
 		}
-		ct = ct.Index(q.On(els[0], els[1:]...))
+		built := q.On(els[0], els[1:]...)
+		renameIndex(i, built)
+		ct = ct.Index(built)
 	}
-	return ct, nil
+	return ct, renames, nil
+}
+
+// formerName is the name an object of default name was has in a database
+// an earlier release made under the Store's mapping: TableName, cut to the
+// 63 bytes Postgres keeps of an identifier, as Postgres cut it silently
+// when a numbered release under a long WithTablePrefix created it.
+func (s *Store) formerName(was string) string {
+	name := s.TableName(was)
+	if s.Engine() == EnginePostgres && len(name) > MaxObjectNameBytes {
+		name = name[:MaxObjectNameBytes]
+	}
+	return name
 }
 
 // DeclareAll is Declare over every table, in order: a contribution's
@@ -268,17 +340,23 @@ func invalidf(format string, args ...any) error {
 }
 
 // Contribute is the Contribution of a plugin whose tables are tables,
-// declared for s (Declare) under owner (its base owner; the Store adds its
+// declared for s (Declare), with the rename hints of every table and index
+// that had another name (Table.Was, Index.Was), under owner (its base owner; the Store adds its
 // instance suffix) and generation, with numbered, its frozen numbered
 // migrations for s's engine (nil for a plugin that never had any). A
 // plugin adds Statements to the result for data work of its own.
 func (s *Store) Contribute(owner string, generation int, numbered []Migration, tables ...Table) (Contribution, error) {
-	ts, err := s.DeclareAll(tables...)
-	if err != nil {
-		return Contribution{}, err
-	}
-	return Contribution{
-		Contribution: migrate.Contribution{Owner: owner, Generation: generation, Tables: ts},
+	c := Contribution{
+		Contribution: migrate.Contribution{Owner: owner, Generation: generation},
 		Numbered:     numbered,
-	}, nil
+	}
+	for _, t := range tables {
+		d, renames, err := s.declare(t)
+		if err != nil {
+			return Contribution{}, err
+		}
+		c.Tables = append(c.Tables, d)
+		c.Renames = append(c.Renames, renames...)
+	}
+	return c, nil
 }

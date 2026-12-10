@@ -280,11 +280,12 @@ func WithLocation(l Location) Option {
 // Name implements records.Plugin.
 func (p *Plugin) Name() string { return PluginName }
 
-// Index names of fs_variants. They are unique in the database (Postgres
-// and SQLite share one index namespace per schema), hence the prefix.
+// Index names of fs_variants before ent naming, each renamed to its ent
+// name (records.Index.Was): fsvariant_file_id_name_digest and
+// fsvariant_scope.
 const (
 	indexFileNameDigest = "fs_variants_file_name_digest"
-	// indexByScope is the index HeldBytes reads by.
+	// indexByScope is the earlier name of the index HeldBytes reads by.
 	indexByScope = "fs_variants_scope"
 )
 
@@ -293,9 +294,11 @@ const (
 const MigrationOwner = "ubgo/filesystem/contrib/imaging/variants"
 
 // Generation is the generation of the plugin's declared table: 1 for the
-// shape its numbered migrations left. Raise it with every change to it;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for entgo.io/ent's names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to it; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
 // Contribution implements records.Contributor: fs_variants
 // (table_variants.go) in the shape migrations 0001 and 0002 left it.

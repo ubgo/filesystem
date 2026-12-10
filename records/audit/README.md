@@ -30,7 +30,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *au
 ```
 <!-- /ds:block hash=d59042 -->
 
-`Migrate` creates `fs_audit`. Set the actor once per request, in the middleware that authenticates: `ctx = audit.WithActor(ctx, "user:"+userID)` (the same as `records.WithActor`).
+`Migrate` creates `fs_audits`. Set the actor once per request, in the middleware that authenticates: `ctx = audit.WithActor(ctx, "user:"+userID)` (the same as `records.WithActor`).
 
 The plugin depends on no other plugin and serves no route. Read the log from Go with `au.Entries`; expose it over HTTP from your own handler, behind your own authorization.
 
@@ -59,7 +59,7 @@ Every event kind is recorded: the Store's (`file.created`, `file.trashed`, `file
 
 ## Table
 
-`fs_audit` (migrations `audit/0001_audit` and `audit/0002_audit_subject_detail`; the second added `subject` and `detail`, and on MySQL added `detail` nullable, back-filled `""` and made it `NOT NULL`, since MySQL gives a TEXT column no literal default; the plugin declares it that way, with no default on MySQL):
+`fs_audits` (migrations `audit/0001_audit` and `audit/0002_audit_subject_detail`; the second added `subject` and `detail`, and on MySQL added `detail` nullable, back-filled `""` and made it `NOT NULL`, since MySQL gives a TEXT column no literal default; the plugin declares it that way, with no default on MySQL):
 
 | Column | Notes |
 |---|---|
@@ -72,11 +72,11 @@ Every event kind is recorded: the Store's (`file.created`, `file.trashed`, `file
 | `subject` | a plugin event's `Subject` (a folder, a share link), `""` otherwise |
 | `detail` | a plugin event's `Detail` as a JSON object, `""` when none; reads back as `nil` |
 | `seq`, `prev_hash`, `hash` | the entry's place in its scope's chain and its HMAC chain links (`audit/0003_audit_chain`); `0`, `""`, `""` without `WithHashChain` |
-| `key_id`, `source_channel`, `source_client`, `source_ip` | the chain key's ID and the change's source (`audit/0004_audit_keys_source`, which also adds `key_id` to `fs_audit_chain`); `""` without `WithHashChainKeyring` or `WithSource` |
+| `key_id`, `source_channel`, `source_client`, `source_ip` | the chain key's ID and the change's source (`audit/0004_audit_keys_source`, which also adds `key_id` to `fs_audit_chains`); `""` without `WithHashChainKeyring` or `WithSource` |
 
-`fs_audit_chain` (`audit/0003_audit_chain`): one row per chained scope, `scope` (primary key), `seq` and `head` (the last entry), `anchor_seq`, `anchor_hash` and `anchor_at` (the last entry `Prune` deleted), `since` (when the chain began), `mac` (HMAC of the row under the chain key).
+`fs_audit_chains` (`audit/0003_audit_chain`): one row per chained scope, `scope` (primary key), `seq` and `head` (the last entry), `anchor_seq`, `anchor_hash` and `anchor_at` (the last entry `Prune` deleted), `since` (when the chain began), `mac` (HMAC of the row under the chain key).
 
-Indexes: `fs_audit_scope (scope, at, id)`, `fs_audit_file (scope, file_id, at, id)`, `fs_audit_actor (scope, actor, at, id)`. On MySQL they are declared inside `CREATE TABLE`. Typed columns for queries of your own: `audit.Table`, `audit.ID`, `audit.Scope`, `audit.At`, `audit.Actor`, `audit.Kind`, `audit.FileID`, `audit.AttachmentID`, `audit.OwnerType`, `audit.OwnerID`, `audit.Role`, `audit.Subject`, `audit.Detail`.
+Indexes: `fsaudit_scope_at_id (scope, at, id)`, `fsaudit_scope_file_id_at_id (scope, file_id, at, id)`, `fsaudit_scope_actor_at_id (scope, actor, at, id)`. On MySQL they are declared inside `CREATE TABLE`. Typed columns for queries of your own: `audit.Table`, `audit.ID`, `audit.Scope`, `audit.At`, `audit.Actor`, `audit.Kind`, `audit.FileID`, `audit.AttachmentID`, `audit.OwnerType`, `audit.OwnerID`, `audit.Role`, `audit.Subject`, `audit.Detail`.
 
 ## Go API
 
@@ -101,7 +101,7 @@ Indexes: `fs_audit_scope (scope, at, id)`, `fs_audit_file (scope, file_id, at, i
 | Constant | Value |
 |---|---|
 | `PluginName` | `"audit"` |
-| `TableNameAudit` | `"fs_audit"` |
+| `TableNameAudit` | `"fs_audits"` |
 | `IDPrefix` | `"aud_"` |
 | `MaxActorBytes` | 191 |
 | `DefaultPageSize`, `MaxPageSize` | 50, 1000 |

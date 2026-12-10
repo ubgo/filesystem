@@ -13,7 +13,7 @@ import (
 // row per scope, serve kind, subject and bucket.
 const TableNameSubjects = "fs_egress_subjects"
 
-// Column names of fs_egress_subjects that fs_egress_daily does not have.
+// Column names of fs_egress_subjects that fs_egress_dailies does not have.
 const (
 	ColKind    = "kind"
 	ColSubject = "subject"
@@ -24,7 +24,7 @@ const (
 const MaxSubjectBytes = records.MaxActorBytes
 
 // SubjectTable and its typed columns. Day holds the same bucket keys as
-// fs_egress_daily (UTCDay, or WithBucket's).
+// fs_egress_dailies (UTCDay, or WithBucket's).
 var (
 	SubjectTable     = sqlb.Table{Name: TableNameSubjects, Alias: "egs"}
 	SubjectScope     = sqlb.Col[string](SubjectTable, ColScope)

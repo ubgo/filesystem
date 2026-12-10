@@ -11,7 +11,7 @@ You have a records Store ([Files](../records/files.md)). Every link `Store.URL` 
 
 ## Step 1 — Install the plugin
 
-`egress.New()` takes no options. Install it like any plugin; `Migrate` creates `fs_egress_daily`. The example also passes `records.WithClock`, to move the demo from day to day, and a billing consumer of its own as a second plugin:
+`egress.New()` takes no options. Install it like any plugin; `Migrate` creates `fs_egress_dailies`. The example also passes `records.WithClock`, to move the demo from day to day, and a billing consumer of its own as a second plugin:
 
 <!-- ds:block id=newegressstore-n7c3w9kp -->
 **newStore** · [`examples/records-egress/main.go:74-96`](../../examples/records-egress/main.go#L74-L96)
@@ -163,7 +163,7 @@ go test ./records-egress
 
 ## The table
 
-`fs_egress_daily`, migration `egress/0001_egress_daily`: `scope` and `day` (the primary key, `day` as `YYYY-MM-DD` text), `bytes`, `requests`, `reported_bytes`, `reported_requests`, `updated_at`; index `(day, scope)`.
+`fs_egress_dailies`, migration `egress/0001_egress_daily`: `scope` and `day` (the primary key, `day` as `YYYY-MM-DD` text), `bytes`, `requests`, `reported_bytes`, `reported_requests`, `updated_at`; index `(day, scope)`.
 
 `fs_egress_subjects`, migration `egress/0002_egress_subjects`, written only with `WithPerSubject` or `WithSubjectFunc`: `scope`, `kind`, `subject` and `day` (the primary key), `bytes`, `requests`, `updated_at`; index on `day`.
 

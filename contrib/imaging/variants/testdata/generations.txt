@@ -1,5 +1,5 @@
 # Each owner's generation and state checksum, per engine, written by migratetest.Generations.
 # A state that changes needs a higher generation; rewrite this file with SQLB_UPDATE_GENERATIONS=1.
-"ubgo/filesystem/contrib/imaging/variants" mysql 1 d1:0d57210239c79df63ec0f0dded194ffaacdf35e7cd1cbffb79b16fb009a80017
-"ubgo/filesystem/contrib/imaging/variants" postgres 1 d1:9ac6a3659a87025a1347d254e3de659a40569f212ee22cc05eb4d2790c6adab7
-"ubgo/filesystem/contrib/imaging/variants" sqlite 1 d1:5c31e54e100daee0b60a09b7e767eb6e8e33d8332ae4ec9888e3aaca862389f4
+"ubgo/filesystem/contrib/imaging/variants" mysql 2 d1:700112ca702435d3818727f3dbaebd83a2550e6968208628b40cac1876e0bbc3
+"ubgo/filesystem/contrib/imaging/variants" postgres 2 d1:057600ffe27c3243f64d3043461db633e974ebcd55ef3784af0971f8cd914b0f
+"ubgo/filesystem/contrib/imaging/variants" sqlite 2 d1:471826cf49eddc8a40c95ebf0cef8873dc3ad3a13afccf707edefd0527005326

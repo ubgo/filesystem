@@ -58,13 +58,33 @@ const (
 	EdgeFile        = "file"
 )
 
-// mapName is the name of a records table or index under names, the
-// mapping the Store was built with; nil keeps the default name.
+// mapName is the name of a records table under names, the mapping the
+// Store was built with; nil keeps the default name.
 func mapName(names records.TableNamer, name string) string {
 	if names == nil {
 		return name
 	}
 	return names(name)
+}
+
+// The entgo.io/ent types of fs_files and fs_attachments, which name their
+// indexes (records.IndexName).
+const (
+	fileType       = "FsFile"
+	attachmentType = "FsAttachment"
+)
+
+// fileIndex is the name of fs_files' index over cols under names, the
+// Store's mapping (nil for the defaults): records.IndexName, the name ent
+// itself gives an index of a type FsFile, so a schema that names its type
+// so needs no storage key at all.
+func fileIndex(names records.TableNamer, cols ...string) string {
+	return records.IndexName(names, records.TableNameFiles, fileType, cols...)
+}
+
+// attachmentIndex is fileIndex for fs_attachments.
+func attachmentIndex(names records.TableNamer, cols ...string) string {
+	return records.IndexName(names, records.TableNameAttachments, attachmentType, cols...)
 }
 
 // readOnly is the hook both mixins install.
@@ -79,7 +99,8 @@ type FileMixin struct {
 	mixin.Schema
 	// Names is the records.TableNamer the Store was built with
 	// (records.WithTableNames, or the prefix of records.WithTablePrefix),
-	// applied to the table and index names; nil keeps the default names.
+	// applied to the table name, and the index names follow it
+	// (records.IndexName); nil keeps the default names.
 	// It must be the Store's mapping exactly, or the schema names a table
 	// the Store did not create.
 	Names records.TableNamer
@@ -121,11 +142,11 @@ func (FileMixin) Fields() []ent.Field {
 // creates them (the Store does).
 func (m FileMixin) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields(records.ColFileScope, records.ColFileCreatedAt, records.ColFileID).StorageKey(mapName(m.Names, "fs_files_scope_created")),
-		index.Fields(records.ColFileScope, records.ColFileSHA256).StorageKey(mapName(m.Names, "fs_files_scope_sha256")),
-		index.Fields(records.ColFileScope, records.ColFileStatus).StorageKey(mapName(m.Names, "fs_files_scope_status")),
-		index.Fields(records.ColFileDisk, records.ColFileKey).StorageKey(mapName(m.Names, "fs_files_object")),
-		index.Fields(records.ColFileExpiresAt).StorageKey(mapName(m.Names, "fs_files_expires")),
+		index.Fields(records.ColFileScope, records.ColFileCreatedAt, records.ColFileID).StorageKey(fileIndex(m.Names, records.ColFileScope, records.ColFileCreatedAt, records.ColFileID)),
+		index.Fields(records.ColFileScope, records.ColFileSHA256).StorageKey(fileIndex(m.Names, records.ColFileScope, records.ColFileSHA256)),
+		index.Fields(records.ColFileScope, records.ColFileStatus).StorageKey(fileIndex(m.Names, records.ColFileScope, records.ColFileStatus)),
+		index.Fields(records.ColFileDisk, records.ColFileKey).StorageKey(fileIndex(m.Names, records.ColFileDisk, records.ColFileKey)),
+		index.Fields(records.ColFileExpiresAt).StorageKey(fileIndex(m.Names, records.ColFileExpiresAt)),
 	}
 }
 
@@ -163,8 +184,8 @@ func (AttachmentMixin) Fields() []ent.Field {
 func (m AttachmentMixin) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields(records.ColAttachmentScope, records.ColAttachmentOwnerType, records.ColAttachmentOwnerID, records.ColAttachmentRole, records.ColAttachmentFileID).
-			Unique().StorageKey(mapName(m.Names, "fs_attachments_owner")),
-		index.Fields(records.ColAttachmentFileID).StorageKey(mapName(m.Names, "fs_attachments_file")),
+			Unique().StorageKey(attachmentIndex(m.Names, records.ColAttachmentScope, records.ColAttachmentOwnerType, records.ColAttachmentOwnerID, records.ColAttachmentRole, records.ColAttachmentFileID)),
+		index.Fields(records.ColAttachmentFileID).StorageKey(attachmentIndex(m.Names, records.ColAttachmentFileID)),
 	}
 }
 

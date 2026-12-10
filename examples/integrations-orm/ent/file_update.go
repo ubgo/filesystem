@@ -321,6 +321,26 @@ func (_u *FileUpdate) AddViewOnce(v int64) *FileUpdate {
 	return _u
 }
 
+// SetChecksums sets the "checksums" field.
+func (_u *FileUpdate) SetChecksums(v string) *FileUpdate {
+	_u.mutation.SetChecksums(v)
+	return _u
+}
+
+// SetNillableChecksums sets the "checksums" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableChecksums(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetChecksums(*v)
+	}
+	return _u
+}
+
+// ClearChecksums clears the value of the "checksums" field.
+func (_u *FileUpdate) ClearChecksums() *FileUpdate {
+	_u.mutation.ClearChecksums()
+	return _u
+}
+
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
 func (_u *FileUpdate) AddAttachmentIDs(ids ...string) *FileUpdate {
 	_u.mutation.AddAttachmentIDs(ids...)
@@ -466,6 +486,12 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedViewOnce(); ok {
 		_spec.AddField(file.FieldViewOnce, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Checksums(); ok {
+		_spec.SetField(file.FieldChecksums, field.TypeString, value)
+	}
+	if _u.mutation.ChecksumsCleared() {
+		_spec.ClearField(file.FieldChecksums, field.TypeString)
 	}
 	if _u.mutation.AttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -824,6 +850,26 @@ func (_u *FileUpdateOne) AddViewOnce(v int64) *FileUpdateOne {
 	return _u
 }
 
+// SetChecksums sets the "checksums" field.
+func (_u *FileUpdateOne) SetChecksums(v string) *FileUpdateOne {
+	_u.mutation.SetChecksums(v)
+	return _u
+}
+
+// SetNillableChecksums sets the "checksums" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableChecksums(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetChecksums(*v)
+	}
+	return _u
+}
+
+// ClearChecksums clears the value of the "checksums" field.
+func (_u *FileUpdateOne) ClearChecksums() *FileUpdateOne {
+	_u.mutation.ClearChecksums()
+	return _u
+}
+
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
 func (_u *FileUpdateOne) AddAttachmentIDs(ids ...string) *FileUpdateOne {
 	_u.mutation.AddAttachmentIDs(ids...)
@@ -999,6 +1045,12 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.AddedViewOnce(); ok {
 		_spec.AddField(file.FieldViewOnce, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Checksums(); ok {
+		_spec.SetField(file.FieldChecksums, field.TypeString, value)
+	}
+	if _u.mutation.ChecksumsCleared() {
+		_spec.ClearField(file.FieldChecksums, field.TypeString)
 	}
 	if _u.mutation.AttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{

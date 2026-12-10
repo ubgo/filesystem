@@ -51,6 +51,8 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldViewOnce holds the string denoting the view_once field in the database.
 	FieldViewOnce = "view_once"
+	// FieldChecksums holds the string denoting the checksums field in the database.
+	FieldChecksums = "checksums"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
 	EdgeAttachments = "attachments"
 	// Table holds the table name of the file in the database.
@@ -86,6 +88,7 @@ var Columns = []string{
 	FieldSourceIP,
 	FieldExpiresAt,
 	FieldViewOnce,
+	FieldChecksums,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -208,6 +211,11 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByViewOnce orders the results by the view_once field.
 func ByViewOnce(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldViewOnce, opts...).ToFunc()
+}
+
+// ByChecksums orders the results by the checksums field.
+func ByChecksums(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldChecksums, opts...).ToFunc()
 }
 
 // ByAttachmentsCount orders the results by attachments count.

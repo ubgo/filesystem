@@ -176,7 +176,7 @@ The files describe tables the Store owns, so the module's tests check them again
 - **Untyped columns on SQLite.** sqlc types `deleted_at` and `expires_at` (nullable `TIMESTAMP`) and `ScopeTotals.Bytes` (a `COALESCE`) as `interface{}` on SQLite; the program prints `Bytes` with `%v`. Convert them yourself, or override the column types in your `sqlc.yaml` (`overrides`), rather than editing the generated code.
 - **Never edit `fsdb/` by hand.** It is regenerated whole; put your own queries in your own `.sql` file listed in `sqlc.yaml` beside `queries.sql`.
 - **Keep the page size and the cursor together.** `ListLiveFilesAfter` needs both the `created_at` and the `id` of the last row: two files created in the same instant are ordered by `id`, and a cursor with only the time would skip or repeat one of them.
-- Rows of plugin tables (`fs_audit`, `fs_file_versions`, `fs_quota_usage`, …) are not described; read them through their plugins' Go API.
+- Rows of plugin tables (`fs_audits`, `fs_file_versions`, `fs_quota_usages`, …) are not described; read them through their plugins' Go API.
 
 ## Next
 

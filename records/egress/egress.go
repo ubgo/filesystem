@@ -40,9 +40,9 @@ import (
 const PluginName = "egress"
 
 // TableNameDaily is the table the plugin owns: one row per scope and day.
-const TableNameDaily = "fs_egress_daily"
+const TableNameDaily = "fs_egress_dailies"
 
-// Column names of fs_egress_daily.
+// Column names of fs_egress_dailies.
 const (
 	ColScope            = "scope"
 	ColDay              = "day"
@@ -53,7 +53,7 @@ const (
 	ColUpdatedAt        = "updated_at"
 )
 
-// Table and typed columns of fs_egress_daily. Day is the UTC date as
+// Table and typed columns of fs_egress_dailies. Day is the UTC date as
 // DayLayout text, so it sorts and compares the same on every engine.
 var (
 	Table            = sqlb.Table{Name: TableNameDaily, Alias: "eg"}
@@ -193,11 +193,13 @@ var _ records.ServeHooks = (*Plugin)(nil)
 const MigrationOwner = "ubgo/filesystem/records/egress"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left. Raise it with every change to them;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for entgo.io/ent's names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to them; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
-// Contribution implements records.Contributor: fs_egress_daily and
+// Contribution implements records.Contributor: fs_egress_dailies and
 // fs_egress_subjects, one file each (table_*.go), in the shape migrations
 // 0001 and 0002 left them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {

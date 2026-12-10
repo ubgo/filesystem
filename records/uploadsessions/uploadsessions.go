@@ -77,9 +77,11 @@ func (p *Plugin) Name() string { return PluginName }
 const MigrationOwner = "ubgo/filesystem/records/uploadsessions"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left. Raise it with every change to them;
-// TestGenerations fails the change that forgets.
-const Generation = 1
+// shape its numbered migrations left, 2 for entgo.io/ent's names
+// (records.IndexName), to which Migrate renames an earlier database in
+// place. Raise it with every change to them; TestGenerations fails the
+// change that forgets.
+const Generation = 2
 
 // Contribution implements records.Contributor: fs_upload_sessions
 // (table_upload_sessions.go) in the shape migration 0001 left it.

@@ -21,7 +21,7 @@ import (
 // move, a plugin dropping its own with DeleteObjectAfterCommit), the
 // transaction that removed the reference asks whether another file row
 // or an ObjectOwner plugin still names it, and keeps the object if so; the
-// last reference to go deletes it after its commit. The fs_files_object
+// last reference to go deletes it after its commit. The fsfile_disk_storage_key
 // index (migration 0004) serves the question.
 //
 // Consistency is unchanged: a row is never left without its object. The

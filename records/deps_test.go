@@ -31,7 +31,10 @@ func TestGuard_ProductionCodeImportsOnlySqlbAndTheCore(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && testOnlyPackages[p] {
+		// A testdata directory is never built into the module (the go tool
+		// skips it); the upgrade fixtures' generator there is a module of
+		// its own that needs the drivers.
+		if d.IsDir() && (testOnlyPackages[p] || d.Name() == "testdata") {
 			return filepath.SkipDir
 		}
 		if !d.IsDir() && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {

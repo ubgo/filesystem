@@ -209,7 +209,7 @@ Try it: [`examples/records-versions`](../../examples/records-versions) runs this
 | `id` | key, primary key | `ver_` plus 128 random bits |
 | `scope` | key | the file's scope |
 | `file_id` | key | the file |
-| `number` | 64-bit integer | 1, 2, 3… per file; unique with `file_id` (`fs_file_versions_number`) |
+| `number` | 64-bit integer | 1, 2, 3… per file; unique with `file_id` (`fsfileversion_file_id_number`) |
 | `disk` | short | the disk the version's object is on |
 | `object_key` | long | the version's object |
 | `filename` | text | the file's name when this content was current |
@@ -218,7 +218,7 @@ Try it: [`examples/records-versions`](../../examples/records-versions) runs this
 | `sha256` | short | its digest |
 | `replaced_at` | timestamp (UTC) | when it stopped being current |
 
-Indexes: `fs_file_versions_number (file_id, number)`, unique, from `versions/0001_file_versions`; `fs_file_versions_scope (scope)` for `HeldBytes`, from `versions/0002_file_versions_scope`.
+Indexes: `fsfileversion_file_id_number (file_id, number)`, unique, from `versions/0001_file_versions`; `fsfileversion_scope (scope)` for `HeldBytes`, from `versions/0002_file_versions_scope`.
 
 ## How it works with the rest
 

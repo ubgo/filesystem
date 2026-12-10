@@ -1,5 +1,5 @@
 # Each owner's generation and state checksum, per engine, written by migratetest.Generations.
 # A state that changes needs a higher generation; rewrite this file with SQLB_UPDATE_GENERATIONS=1.
-"ubgo/filesystem/contrib/videoplatform" mysql 1 d1:9e6da8ec7eade8c1aa529246c2ade4eaad8053b5fa24fd4846966c29e9f5af73
-"ubgo/filesystem/contrib/videoplatform" postgres 1 d1:604098c5017722112263fee5a8054bdbb3bb58423835a1ae63b9b74c6461ecc4
-"ubgo/filesystem/contrib/videoplatform" sqlite 1 d1:e15697eb507a42e01b6fb9fde29b924f11bd813524f23798ea11c971c66ce186
+"ubgo/filesystem/contrib/videoplatform" mysql 2 d1:8b225bf739a706c406d9a09ad3175cc24cfc535332121df249ed1f9aefe416f2
+"ubgo/filesystem/contrib/videoplatform" postgres 2 d1:e779ad578ed820cf53facc013103523e27efaa255b8f414ec7da5da186facf9a
+"ubgo/filesystem/contrib/videoplatform" sqlite 2 d1:bedcbc1be7dfe23de4b755fb19b3f029ca71b3c099117a52ac67319618a63063

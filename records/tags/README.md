@@ -91,7 +91,7 @@ Every change emits a `records.Event` through `Store.Emit` inside its transaction
 
 ## Table
 
-`fs_file_tags` (migration `tags/0001_file_tags`): columns `scope`, `file_id`, `tag`; primary key `(file_id, tag)`; index `fs_file_tags_tag (scope, tag, file_id)`. Typed columns for queries of your own: `tags.Table`, `tags.Scope`, `tags.FileID`, `tags.Tag`.
+`fs_file_tags` (migration `tags/0001_file_tags`): columns `scope`, `file_id`, `tag`; primary key `(file_id, tag)`; index `fsfiletag_scope_tag_file_id (scope, tag, file_id)`. Typed columns for queries of your own: `tags.Table`, `tags.Scope`, `tags.FileID`, `tags.Tag`.
 
 ## Go API
 

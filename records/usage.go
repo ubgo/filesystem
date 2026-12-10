@@ -27,7 +27,7 @@ type UsagePage struct {
 // role), newest first with keyset pagination on (created_at, id), so a
 // "used in 3 posts" panel or a check before purging a shared asset reads
 // it a page at a time however widely the file is used. It reads the
-// fs_attachments_file index. A file that does not exist, or is attached
+// fsattachment_file_id index. A file that does not exist, or is attached
 // nowhere, has an empty page.
 func (s *Store) UsagesOf(ctx context.Context, uq UsageQuery) (UsagePage, error) {
 	limit, err := pageLimit(uq.Limit)

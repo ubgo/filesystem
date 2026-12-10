@@ -8,6 +8,7 @@ import "github.com/ubgo/filesystem/records"
 func foldersTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Folders,
+		Type:  "FsFolder",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -19,7 +20,7 @@ func foldersTable(types records.SQLTypes) records.Table {
 		Indexes: []records.Index{
 			// Siblings have distinct names; the leading columns list a
 			// folder's children.
-			{Name: "fs_folders_sibling", Unique: true, Columns: []records.IndexColumn{records.Key(Scope), records.Key(ParentID), records.Key(Name)}},
+			{Was: "fs_folders_sibling", Unique: true, Columns: []records.IndexColumn{records.Key(Scope), records.Key(ParentID), records.Key(Name)}},
 		},
 	}
 }

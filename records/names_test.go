@@ -201,8 +201,8 @@ func TestTableNamesRefused(t *testing.T) {
 		"not identifier": func(n string) string { return n + "-x" },
 		// Only a plugin's table is wrong, which New cannot see.
 		"a plugin's two tables in one": func(n string) string {
-			if strings.HasPrefix(n, "fs_acl_") {
-				return "acl"
+			if strings.HasPrefix(n, "fs_audit") {
+				return "audit"
 			}
 			return n
 		},

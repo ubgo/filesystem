@@ -534,7 +534,7 @@ func purgeIfUnused(ctx context.Context, s *records.Store, f records.File) error 
 ```
 <!-- /ds:block hash=bf712f -->
 
-A page of one is enough to know whether a file is used, and the query reads the `fs_attachments_file` index, so it costs one indexed lookup however widely the file is used. The check and the purge are two statements: an `Attach` landing between them still loses its attachment to the purge. When that matters, run both in one `store.Tx`, which locks the file's row for `Purge`. A file that does not exist, or is attached nowhere, has an empty page.
+A page of one is enough to know whether a file is used, and the query reads the `fsattachment_file_id` index, so it costs one indexed lookup however widely the file is used. The check and the purge are two statements: an `Attach` landing between them still loses its attachment to the purge. When that matters, run both in one `store.Tx`, which locks the file's row for `Purge`. A file that does not exist, or is attached nowhere, has an empty page.
 
 Check: the demo attaches the report to post 42 as its cover and prints `purge refused: … the file is still used: post 42 as cover (conflict)`, then detaches it and prints `detached, then purged`.
 

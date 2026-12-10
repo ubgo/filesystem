@@ -161,7 +161,7 @@ The trashed file is in neither list: `WithLiveFile` drops its attachment and `Li
 - Columns changed after `AutoMigrate` — restore them to the records tables' declarations (`Store.MigrationSQL` prints them); the module's models are not a schema source.
 - **Preloading `File` brings trashed files back.** `Preload("File")` loads the attachment's file whatever its trash state; keep `WithLiveFile` on the attachment query (Step 4), or preload with a condition, `Preload("File", fsgorm.Live)`.
 - **`Count` and `Find` without `InScope`** cross tenants silently. There is no default scope on the models, on purpose; wrap your own reads in a helper that always applies it.
-- Plugin tables (`fs_audit`, `fs_file_versions`, `fs_quota_usage`, …) have no model; read them through their plugins' Go API.
+- Plugin tables (`fs_audits`, `fs_file_versions`, `fs_quota_usages`, …) have no model; read them through their plugins' Go API.
 
 ## Next
 

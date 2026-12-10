@@ -142,14 +142,14 @@ func TestEventsCarryTheFile(t *testing.T) {
 	}
 }
 
-// TestStatusIndex: migration 0003 creates the (scope, status) index on
-// every engine.
+// TestStatusIndex: the (scope, status) index of migration 0003 is on every
+// engine, under its ent name.
 func TestStatusIndex(t *testing.T) {
 	e := newEnv(t, nil)
 	q := map[string]string{
-		records.EngineSQLite:   "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'fs_files_scope_status'",
-		records.EnginePostgres: "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'fs_files_scope_status'",
-		records.EngineMySQL:    "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema = DATABASE() AND index_name = 'fs_files_scope_status'",
+		records.EngineSQLite:   "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'fsfile_scope_status'",
+		records.EnginePostgres: "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'fsfile_scope_status'",
+		records.EngineMySQL:    "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema = DATABASE() AND index_name = 'fsfile_scope_status'",
 	}[engine()]
 	var n int
 	if err := e.db.QueryRow(q).Scan(&n); err != nil || n != 1 {
