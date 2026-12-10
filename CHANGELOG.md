@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## records v0.1.12, adapters/sqlblob v0.1.5, contrib/imaging v0.1.6, contrib/videoplatform v0.1.5, contrib/sqlc v0.1.4, contrib/gorm v0.1.3, contrib/gqlgen v0.1.3, contrib/internal/fwtest v0.1.3, contrib/pdf v0.1.3, contrib/video v0.1.4, contrib/vision v0.1.4, jobs v0.1.3, contrib/ocr v0.1.3, contrib/office v0.1.3, contrib/audio v0.1.4, contrib/chi v0.1.3, contrib/echo v0.1.3, contrib/fiber v0.1.3, contrib/gin v0.1.3 (2026-12-10)
+
 **[breaking]** **[behaviour change]** records, contrib/imaging (variants), contrib/videoplatform: every table and index the core and the bundled plugins declare now follows one naming convention: plural snake_case table names, indexes `<type>_<columns>`, constraints as before; the next start renames an existing database in place. Use case: the names were chosen one by one (some tables singular, some plural; indexes named after a purpose, such as `fs_files_object`), so no name could be derived from its table, and an ORM or tool that names tables and indexes by rule had to be told each one; now every name follows from the table's type.
 
 - Tables are snake_case of the plural of their type name. Six change: `fs_audit` is `fs_audits`, `fs_audit_chain` `fs_audit_chains`, `fs_egress_daily` `fs_egress_dailies`, `fs_quota_usage` `fs_quota_usages`, `fs_quota_uploader_usage` `fs_quota_uploader_usages`, `fs_quota_dimension_usage` `fs_quota_dimension_usages` (`audit.TableNameAudit`, `audit.TableNameChain`, `egress.TableNameDaily`, `quota.TableNameUsage`, `quota.TableNameUploaderUsage`, `quota.TableNameDimensionUsage` follow). Every other table keeps its name.
