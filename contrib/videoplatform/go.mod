@@ -7,7 +7,7 @@ go 1.26.0
 
 require (
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/records v0.1.10
+	github.com/ubgo/filesystem/records v0.1.11
 	github.com/ubgo/sqlb v0.1.10
 	github.com/ubgo/sqlb/contrib/migrate v0.1.21
 )
