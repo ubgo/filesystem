@@ -1,0 +1,31 @@
+{
+  "_hlc": "2026-12-10T11:26:56.105Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "memory add",
+    "git": {
+      "branch": "lore/release-traps",
+      "commit": "03c69b3f10751da9c95dc9afdafa6ed6919855eb",
+      "state": "branch"
+    },
+    "project": "prj_01a0fce71a637e11a34cc611de7d86bb",
+    "store": "repo"
+  },
+  "_table": "memories",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "A just-pushed nested-module tag is not on the module proxy yet. Right after pushing a tag such as contrib/internal/fwtest/v0.1.3, go get github.com/ubgo/filesystem/contrib/internal/fwtest@v0.1.3 fails with 'module github.com/ubgo/filesystem@v0.1.3 found, but does not contain package ...': proxy.golang.org has not seen the nested tag and falls back to the root module. In a release cascade move the dependents with GOPROXY=direct (the checksum database still verifies) instead of waiting.",
+  "created_at": "2026-12-10T11:26:56.105000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "mem_01a25fb4d3ca789e8b3e4d59ff3a9318",
+  "kind": "procedural",
+  "project_id": "prj_01a0fce71a637e11a34cc611de7d86bb",
+  "source_kind": "manual",
+  "trust_score": 0.5,
+  "tx_at": "2026-12-10T11:26:55.945124212Z",
+  "updated_at": "2026-12-10T11:26:56.105000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "valid_at": "2026-12-10T00:00:00.000000000Z"
+}
