@@ -65,19 +65,25 @@ func LoadScript(t testing.TB, db *sql.DB, path string) {
 	}
 }
 
-// isLedger reports whether table is a migration ledger or its lock (sqlb's,
-// or one of the numbered releases'), whose rows the migrator writes.
-func isLedger(table string) bool { return strings.Contains(table, "migrations") }
-
-// SeedRows inserts one row into every table of db but the migration
-// ledgers, each column given a value of its kind (1 for an integer, a
-// timestamp for a time, text otherwise), and returns the tables it filled.
-// An upgrade test then checks with CountRows that every row is still there
-// under the table's new name.
-func SeedRows(t testing.TB, db *sql.DB) []string {
+// ownTables is the catalogue of every table in the schema db's connection
+// uses (Postgres current_schema(), MySQL DATABASE(), SQLite main) by its
+// bare name: the tables of the one test, never another test's beside it in
+// the same server. It returns that schema's name too ("" on SQLite).
+func ownTables(t testing.TB, db *sql.DB) (map[string]catalog.Table, string) {
 	t.Helper()
 	ctx := context.Background()
 	d := Dialect()
+	var current string
+	switch Engine() {
+	case "postgres":
+		if err := db.QueryRowContext(ctx, "SELECT current_schema()").Scan(&current); err != nil {
+			t.Fatal(err)
+		}
+	case "mysql":
+		if err := db.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&current); err != nil {
+			t.Fatal(err)
+		}
+	}
 	tables, err := catalog.Tables(ctx, db, d)
 	if err != nil {
 		t.Fatal(err)
@@ -86,9 +92,33 @@ func SeedRows(t testing.TB, db *sql.DB) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	out := map[string]catalog.Table{}
+	for _, table := range snap.Tables {
+		if table.Schema != "" && current != "" && table.Schema != current {
+			continue
+		}
+		table.Schema = ""
+		out[table.Name] = table
+	}
+	return out, current
+}
+
+// isLedger reports whether table is a migration ledger or its lock (sqlb's,
+// or one of the numbered releases'), whose rows the migrator writes.
+func isLedger(table string) bool { return strings.Contains(table, "migrations") }
+
+// SeedRows inserts one row into every table of db's schema but the migration
+// ledgers, each column given a value of its kind (1 for an integer, a
+// timestamp for a time, text otherwise), and returns the tables it filled.
+// An upgrade test then checks with CountRows that every row is still there
+// under the table's new name.
+func SeedRows(t testing.TB, db *sql.DB) []string {
+	t.Helper()
+	d := Dialect()
+	snap, _ := ownTables(t, db)
 	var filled []string
-	for _, name := range slices.Sorted(maps.Keys(snap.Tables)) {
-		table := snap.Tables[name]
+	for _, name := range slices.Sorted(maps.Keys(snap)) {
+		table := snap[name]
 		if isLedger(table.Name) {
 			continue
 		}
@@ -121,31 +151,29 @@ func CountRows(t testing.TB, db *sql.DB, table string) int {
 	return n
 }
 
-// Schema is every table of db as sqlb's catalogue reads it (columns, key,
-// indexes and constraints, each under its name), one line per table in name
-// order, so two databases compare as text: a database an upgrade renamed
+// Schema is every table of the schema db's connection uses as sqlb's
+// catalogue reads it (columns, key, indexes and constraints, each under its
+// name), one line per table by its bare name in name order, so two
+// databases, or two schemas of one server, compare as text: a database an upgrade renamed
 // and a fresh install of the same release must be equal.
 func Schema(t testing.TB, db *sql.DB) string {
 	t.Helper()
-	ctx := context.Background()
-	d := Dialect()
-	tables, err := catalog.Tables(ctx, db, d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap, err := catalog.Read(ctx, db, d, tables)
-	if err != nil {
-		t.Fatal(err)
-	}
+	snap, current := ownTables(t, db)
 	var b strings.Builder
-	for _, k := range slices.Sorted(maps.Keys(snap.Tables)) {
-		table := snap.Tables[k]
+	for _, k := range slices.Sorted(maps.Keys(snap)) {
+		table := snap[k]
 		table.EstimatedRows = 0 // statistics, not shape
 		js, err := json.Marshal(table)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fmt.Fprintf(&b, "%s: %s\n", k, js)
+		line := string(js)
+		if current != "" {
+			// A dependent object names its table qualified by the schema,
+			// which is the test's own.
+			line = strings.ReplaceAll(line, `"`+current+`.`, `"`)
+		}
+		fmt.Fprintf(&b, "%s: %s\n", k, line)
 	}
 	return b.String()
 }

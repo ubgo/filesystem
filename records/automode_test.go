@@ -1223,9 +1223,7 @@ func TestTablePrefixByTheNamesItMakes(t *testing.T) {
 		if migrateErr != nil || sqlErr != nil {
 			t.Fatalf("%s one byte past MaxTablePrefixBytes: Migrate = %v, MigrationSQL = %v", engine(), migrateErr, sqlErr)
 		}
-		if !slices.Contains(catalogue(t, other), longest) {
-			t.Fatalf("%s was not created", longest)
-		}
+		recordstest.CountRows(t, other, longest) // fails when the table was not created
 	}
 
 	// A prefix that makes the core's own longest name pass the limit fails
@@ -1263,7 +1261,7 @@ func TestAutoMode_TheLongestPrefix(t *testing.T) {
 	// The folder-shortcut target index, shortened, drifts to one column;
 	// the next start puts it back.
 	index := fs.IndexName(folders.TableNameFolderShortcuts, "FsFolderFolderShortcut", "scope", "target_id")
-	if len(index) != records.MaxObjectNameBytes || !slices.Contains(catalogue(t, fresh), index) {
+	if len(index) != records.MaxObjectNameBytes || !slices.Contains(indexNames(t, fresh, table), index) {
 		t.Fatalf("the shortened index %s (%d bytes) is not in the database", index, len(index))
 	}
 	q := func(n string) string { return testDialect().QuoteIdent(n) }
