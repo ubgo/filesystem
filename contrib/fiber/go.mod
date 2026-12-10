@@ -8,7 +8,7 @@ require (
 	github.com/gofiber/fiber/v3 v3.5.0
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.2
-	github.com/ubgo/filesystem/records v0.1.10
+	github.com/ubgo/filesystem/records v0.1.12
 )
 
 require (
@@ -24,8 +24,8 @@ require (
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
-	github.com/ubgo/sqlb v0.1.10 // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
+	github.com/ubgo/sqlb v0.1.11 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.73.0 // indirect
 	golang.org/x/crypto v0.54.0 // indirect
