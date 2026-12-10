@@ -7,7 +7,7 @@ go 1.26.0
 require (
 	github.com/go-chi/chi/v5 v5.2.5
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.2
+	github.com/ubgo/filesystem/contrib/internal/fwtest v0.1.3
 	github.com/ubgo/filesystem/records v0.1.12
 )
 

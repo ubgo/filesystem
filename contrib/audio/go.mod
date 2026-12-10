@@ -7,7 +7,7 @@ go 1.26.0
 
 require (
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/contrib/video v0.1.3
+	github.com/ubgo/filesystem/contrib/video v0.1.4
 	github.com/ubgo/filesystem/records v0.1.12
 )
 
