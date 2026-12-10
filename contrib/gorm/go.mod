@@ -5,8 +5,8 @@ go 1.26.0
 require (
 	github.com/ncruces/go-sqlite3/gormlite v0.34.0
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/records v0.1.10
-	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/filesystem/records v0.1.12
+	github.com/ubgo/sqlb v0.1.11
 	gorm.io/driver/mysql v1.6.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
@@ -30,7 +30,7 @@ require (
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.36.0 // indirect

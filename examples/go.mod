@@ -25,9 +25,9 @@ require (
 	github.com/ubgo/filesystem/contrib/tus v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/jobs v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/jobs/diskjobs v0.1.0
-	github.com/ubgo/filesystem/records v0.1.6
-	github.com/ubgo/sqlb v0.1.10
-	github.com/ubgo/sqlb/contrib/migrate v0.1.21
+	github.com/ubgo/filesystem/records v0.1.12
+	github.com/ubgo/sqlb v0.1.11
+	github.com/ubgo/sqlb/contrib/migrate v0.1.25
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/sdk/metric v1.47.0

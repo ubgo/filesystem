@@ -16,6 +16,7 @@ Every entry that changes a security property is tagged **[security]**, so an app
 - acl: with `WithLevelsPerSubject` a second one-time statement drops the narrower key under its convention name, for a database a release with the naming convention made before the option was turned on.
 - contrib/ent: the mixins' index storage keys are `records.IndexName` under the mixin's `Names`. contrib/sqlc: `schema.sql` names the indexes by the convention and `MapNames` maps them with records' rule. The committed generated client of `examples/integrations-orm` is regenerated, which also adds the `checksums` field it lacked.
 - Requires `github.com/ubgo/sqlb` v0.1.11 and `contrib/migrate` v0.1.25 (renames of Postgres 18's NOT NULL constraints with their table).
+- Every module of this repository that requires records moves to records v0.1.12 (and with it sqlb v0.1.11 and `contrib/migrate` v0.1.25), so each patch release is tested with, and gives an application, the records with the naming convention; the framework and media modules then move to the new fwtest, pdf and video tags.
 
 ## records v0.1.11, adapters/sqlblob v0.1.4, contrib/imaging v0.1.5, contrib/videoplatform v0.1.4 (2026-12-10)
 

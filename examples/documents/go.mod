@@ -18,10 +18,10 @@ require (
 	github.com/ubgo/filesystem v0.1.0
 	github.com/ubgo/filesystem/contrib/ocr v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/office v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/pdf v0.1.1
+	github.com/ubgo/filesystem/contrib/pdf v0.1.2
 	github.com/ubgo/filesystem/contrib/vision v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/records v0.1.1
-	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/filesystem/records v0.1.12
+	github.com/ubgo/sqlb v0.1.11
 	modernc.org/sqlite v1.60.1
 )
 
@@ -31,7 +31,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 	modernc.org/libc v1.77.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect

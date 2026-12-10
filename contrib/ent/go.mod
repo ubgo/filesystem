@@ -5,8 +5,8 @@ go 1.26.0
 require (
 	entgo.io/ent v0.14.6
 	github.com/ubgo/filesystem v0.1.0
-	github.com/ubgo/filesystem/records v0.1.10
-	github.com/ubgo/sqlb v0.1.10
+	github.com/ubgo/filesystem/records v0.1.12
+	github.com/ubgo/sqlb v0.1.11
 )
 
 require (
@@ -43,7 +43,7 @@ require (
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/spf13/cobra v1.7.0 // indirect
 	github.com/spf13/pflag v1.0.5 // indirect
-	github.com/ubgo/sqlb/contrib/migrate v0.1.21 // indirect
+	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	github.com/zclconf/go-cty v1.14.4 // indirect
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/crypto v0.37.0 // indirect
