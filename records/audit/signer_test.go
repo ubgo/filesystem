@@ -122,7 +122,7 @@ func TestSignerFailsClosed(t *testing.T) {
 	if _, err := e.p.Verify(t.Context(), e.store, scope); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
 		t.Fatalf("Verify with a short MAC = %v", err)
 	}
-	if e.count(t, "fs_audit") != 1 || e.count(t, "fs_files") != 1 {
+	if e.count(t, "fs_audits") != 1 || e.count(t, "fs_files") != 1 {
 		t.Fatal("a change went through without its entry")
 	}
 }

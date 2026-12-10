@@ -32,7 +32,7 @@ The demo keeps plans in a map; a real app reads the scope's plan from its billin
 
 ## Step 2 — Install the plugin
 
-Install it with `records.WithPlugins` and run `Migrate`, which creates `fs_quota_usage`. The demo installs the [versions plugin](versions.md) too, to show how the two interact in step 5.
+Install it with `records.WithPlugins` and run `Migrate`, which creates `fs_quota_usages`. The demo installs the [versions plugin](versions.md) too, to show how the two interact in step 5.
 
 The plugin stamps usage rows with the Store's clock (`records.WithClock`); `quota.WithClock(now)` gives it a clock of its own for a test. Reservation IDs come from the Store's generator (`records.WithIDs`, through `Store.NewID`).
 
@@ -61,7 +61,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*reco
 ```
 <!-- /ds:block hash=9bad72 -->
 
-Check: `Migrate` reports `table "fs_quota_usage"` among the changes it applied for `ubgo/filesystem/records/quota`.
+Check: `Migrate` reports `table "fs_quota_usages"` among the changes it applied for `ubgo/filesystem/records/quota`.
 
 ## Step 3 — Upload; past the limit is refused
 
@@ -391,7 +391,7 @@ When to use which: bill on `bytes` (the total after the change) when you sample 
 
 ## The table
 
-`fs_quota_usage`, one row per scope that ever uploaded:
+`fs_quota_usages`, one row per scope that ever uploaded:
 
 | Column | Type | Holds |
 |---|---|---|
@@ -400,9 +400,9 @@ When to use which: bill on `bytes` (the total after the change) when you sample 
 | `files` | 64-bit integer | number of the scope's files, trashed ones included |
 | `updated_at` | timestamp (UTC) | the last change |
 
-`fs_quota_uploader_usage`, one row per scope and uploader, filled only with `WithUploaderLimits` (migration `quota/0002_uploader_usage`): the same `bytes`, `files` and `updated_at`, plus `uploader` (key, `""` for files recorded without an actor), with the primary key `(scope, uploader)`.
+`fs_quota_uploader_usages`, one row per scope and uploader, filled only with `WithUploaderLimits` (migration `quota/0002_uploader_usage`): the same `bytes`, `files` and `updated_at`, plus `uploader` (key, `""` for files recorded without an actor), with the primary key `(scope, uploader)`.
 
-`fs_quota_dimension_usage`, one row per dimension key, filled only with `WithDimensions` (migration `quota/0004_dimension_usage`): `dimension` (key, primary key), `bytes`, `files` and `updated_at`, across every scope.
+`fs_quota_dimension_usages`, one row per dimension key, filled only with `WithDimensions` (migration `quota/0004_dimension_usage`): `dimension` (key, primary key), `bytes`, `files` and `updated_at`, across every scope.
 
 Applications may read them (a usage column on an admin list, a join for a report). Change them only through the plugin, or rebuild them with `Recount` after you did.
 

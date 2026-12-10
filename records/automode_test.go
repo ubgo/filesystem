@@ -22,6 +22,7 @@ import (
 	"github.com/ubgo/filesystem/records"
 	"github.com/ubgo/filesystem/records/acl"
 	"github.com/ubgo/filesystem/records/folders"
+	"github.com/ubgo/filesystem/records/recordstest"
 	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
 	"github.com/ubgo/sqlb/contrib/migrate/migratetest"
@@ -232,11 +233,22 @@ func countRows(t *testing.T, db *sql.DB, table string) int {
 	return n
 }
 
-// wantAdoptedWithNoChange runs Migrate on a database ran left and requires
-// what the move promises: every numbered row adopted as a baseline row of
-// its owner, no change to any table, one state row per owner, the earlier
-// ledger untouched, and a second run that writes nothing.
-func wantAdoptedWithNoChange(t *testing.T, db *sql.DB, s *records.Store, ran []numberedRun, earlier string) {
+// isNamingRename reports whether c renames a table or an index to the name
+// the naming convention gives it (records.IndexName): the one kind of schema change
+// this release's first start makes on a database a numbered release, or an
+// auto-mode release before the naming convention, made.
+func isNamingRename(c migrate.Change) bool {
+	return c.Kind == migrate.ChangeRenameTable || c.Kind == migrate.ChangeRenameIndex
+}
+
+// wantAdoptedWithOnlyRenames runs Migrate on a database ran left and
+// requires what the move promises: every numbered row adopted as a
+// baseline row of its owner, no change to any table but renames to the convention's
+// names (isNamingRename) and acl's one-time drop of its narrower key under its
+// convention name, one state row per owner, the earlier ledger untouched, a
+// second run that writes nothing, and the database exactly as a fresh
+// install by fresh (the same plugins and options) makes it.
+func wantAdoptedWithOnlyRenames(t *testing.T, db *sql.DB, s *records.Store, ran []numberedRun, earlier string, fresh func(db *sql.DB) *records.Store) {
 	t.Helper()
 	before := countRows(t, db, earlier)
 	res, err := s.Migrate(t.Context())
@@ -248,12 +260,21 @@ func wantAdoptedWithNoChange(t *testing.T, db *sql.DB, s *records.Store, ran []n
 		// is a finding: the declarations must say what every release made.
 		t.Fatalf("adoption left findings: %+v", res.Findings)
 	}
-	recorded := 0 // statements recorded as a numbered migration's work, without running
+	recorded, renamed := 0, 0 // statements recorded as a numbered migration's work, without running; renames
 	for _, c := range res.Applied {
-		if len(c.Script) != 0 || !strings.Contains(c.Detail, "recorded without running") {
+		switch {
+		case isNamingRename(c):
+			renamed++
+		case c.Object == `statement "acl_grants_drop_named_resource_key"`:
+			recorded++ // it finds nothing: the narrower key had its earlier name
+		case len(c.Script) != 0 || !strings.Contains(c.Detail, "recorded without running"):
 			t.Fatalf("adoption changed the schema:\n%s", res.Applied.Text())
+		default:
+			recorded++
 		}
-		recorded++
+	}
+	if renamed == 0 {
+		t.Fatal("adoption renamed nothing; a numbered release's tables have the names before the naming convention")
 	}
 	if len(res.Adopted) != len(ran) {
 		t.Fatalf("adopted %d rows, want %d: %+v", len(res.Adopted), len(ran), res.Adopted)
@@ -280,8 +301,8 @@ func wantAdoptedWithNoChange(t *testing.T, db *sql.DB, s *records.Store, ran []n
 	if got := len(rowsOf(rows, "state")); got != len(cs) {
 		t.Fatalf("%d state rows, want one per owner (%d)", got, len(cs))
 	}
-	if got := len(rows); got != len(ran)+len(cs)+recorded {
-		t.Fatalf("%d ledger rows, want %d baseline + %d state + %d statements", got, len(ran), len(cs), recorded)
+	if got := len(rows); got != len(ran)+len(cs)+recorded+renamed {
+		t.Fatalf("%d ledger rows, want %d baseline + %d state + %d statements + %d renames", got, len(ran), len(cs), recorded, renamed)
 	}
 	if after := countRows(t, db, earlier); after != before {
 		t.Fatalf("the earlier ledger %s went from %d to %d rows", earlier, before, after)
@@ -295,6 +316,13 @@ func wantAdoptedWithNoChange(t *testing.T, db *sql.DB, s *records.Store, ran []n
 	if err := migrate.Check(t.Context(), db, cfg, cs...); err != nil {
 		t.Fatalf("Check after the move = %v", err)
 	}
+	other := openDB(t)
+	if _, err := fresh(other).Migrate(t.Context()); err != nil {
+		t.Fatalf("fresh install: %v", err)
+	}
+	if got, want := recordstest.Schema(t, db), recordstest.Schema(t, other); got != want {
+		t.Fatalf("the adopted database differs from a fresh install:\n%s", lineDiff(got, want))
+	}
 }
 
 // TestAutoMode_TheCurrentReleaseIsAdoptedWithNoChange: a database records
@@ -304,7 +332,7 @@ func TestAutoMode_TheCurrentReleaseIsAdoptedWithNoChange(t *testing.T) {
 	db := openDB(t)
 	s := autoStore(t, db)
 	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
+	wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameLedger), func(db *sql.DB) *records.Store { return autoStore(t, db) })
 	rows := readCentral(t, db)
 	for k, r := range rows {
 		if r.kind == "baseline" && !r.at.Equal(releaseTime) {
@@ -323,9 +351,13 @@ func TestAutoMode_LevelsPerSubjectRelease(t *testing.T) {
 		db := openDB(t)
 		s := autoStoreWith(t, db, []records.Plugin{acl.New(acl.WithLevelsPerSubject())})
 		ran := releaseMigrate(t, db, s, nil)
-		wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
-		if got := rowsOf(readCentral(t, db), "statement"); len(got) != 1 || !strings.HasSuffix(got[0], "/statement/acl_grants_drop_resource_key") {
-			t.Fatalf("statement rows = %v, want the drop recorded as migration 0004's work", got)
+		wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameLedger), func(db *sql.DB) *records.Store {
+			return autoStoreWith(t, db, []records.Plugin{acl.New(acl.WithLevelsPerSubject())})
+		})
+		// The drop recorded as migration 0004's work, and its convention-name twin,
+		// which ran and found nothing.
+		if got := rowsOf(readCentral(t, db), "statement"); len(got) != 2 || !strings.HasSuffix(got[0], "/statement/acl_grants_drop_named_resource_key") || !strings.HasSuffix(got[1], "/statement/acl_grants_drop_resource_key") {
+			t.Fatalf("statement rows = %v, want the drop recorded as migration 0004's work and its convention-name twin", got)
 		}
 	})
 	t.Run("option turned on later", func(t *testing.T) {
@@ -338,14 +370,20 @@ func TestAutoMode_LevelsPerSubjectRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Besides the renames to the convention's names: the wider key, and the drop of
+		// the narrower one under its earlier name (and under its convention name,
+		// which finds nothing).
 		var objects []string
 		for _, c := range res.Applied {
-			objects = append(objects, c.Object)
+			if !isNamingRename(c) {
+				objects = append(objects, c.Object)
+			}
 		}
-		if len(objects) != 2 || !strings.Contains(objects[0], `index "fs_acl_grants_resource_level"`) || objects[1] != `statement "acl_grants_drop_resource_key"` {
+		wider := s.IndexName(acl.TableNameGrants, "FsAclGrant", "scope", "resource_kind", "resource_id", "subject", "level")
+		if len(objects) != 3 || !strings.Contains(objects[0], `index "`+wider+`"`) || objects[1] != `statement "acl_grants_drop_resource_key"` || objects[2] != `statement "acl_grants_drop_named_resource_key"` {
 			t.Fatalf("applied = %v", objects)
 		}
-		if idx := indexNames(t, db, "fs_acl_grants"); slices.Contains(idx, "fs_acl_grants_resource") || !slices.Contains(idx, "fs_acl_grants_resource_level") {
+		if idx := indexNames(t, db, "fs_acl_grants"); slices.Contains(idx, "fs_acl_grants_resource") || !slices.Contains(idx, wider) {
 			t.Fatalf("indexes after = %v", idx)
 		}
 		if countRows(t, db, "fs_acl_grants") != 1 {
@@ -394,7 +432,7 @@ func TestAutoMode_V012IsAdoptedWithNoChange(t *testing.T) {
 	s := autoStore(t, db)
 	at := func(i int) time.Time { return time.Date(2025, 3, 4, 5, 6, i, 0, time.UTC) }
 	ran := v012Migrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" }, at)
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameMigrations))
+	wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameMigrations), func(db *sql.DB) *records.Store { return autoStore(t, db) })
 	rows := readCentral(t, db)
 	for i, r := range ran {
 		row := rows[s.OwnerName(baseOwnerOf(r.owner))+"/"+r.m.Name]
@@ -421,7 +459,7 @@ func TestAutoMode_BothEarlierLedgers(t *testing.T) {
 	notLevelKey := func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" }
 	ran := v012Migrate(t, db, s, notLevelKey, func(int) time.Time { return releaseTime })
 	carryOver(t, db, s, ran)
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameMigrations))
+	wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameMigrations), func(db *sql.DB) *records.Store { return autoStore(t, db) })
 	if n := countRows(t, db, s.TableName(records.TableNameLedger)); n != len(ran) {
 		t.Fatalf("the carried-over ledger holds %d rows, want %d", n, len(ran))
 	}
@@ -464,8 +502,8 @@ func TestAutoMode_HalfMigratedRelease(t *testing.T) {
 		t.Fatalf("adopted %d (want %d), applied %d", len(res.Adopted), len(ran), len(res.Applied))
 	}
 	for _, c := range res.Applied {
-		if strings.HasPrefix(c.Owner, records.MigrationOwner+"/tags") || c.Owner == records.MigrationOwner {
-			t.Errorf("changed an owner the release migrated: %s %s", c.Owner, c.Object)
+		if (strings.HasPrefix(c.Owner, records.MigrationOwner+"/tags") || c.Owner == records.MigrationOwner) && !isNamingRename(c) {
+			t.Errorf("changed an owner the release migrated beyond the convention's names: %s %s", c.Owner, c.Object)
 		}
 	}
 	again, err := s.Migrate(t.Context())
@@ -518,7 +556,9 @@ func TestAutoMode_Prefixed(t *testing.T) {
 		t.Fatalf("owner = %q", got)
 	}
 	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
+	wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameLedger), func(db *sql.DB) *records.Store {
+		return autoStore(t, db, records.WithTablePrefix(testPrefix))
+	})
 	plain := autoStore(t, db)
 	res, err := plain.Migrate(t.Context())
 	if err != nil || len(res.Applied) == 0 {
@@ -552,7 +592,13 @@ func TestAutoMode_TheAppsOneAuto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Adopted) != len(ran) || len(res.Applied) != 1 || res.Applied[0].Owner != app.Owner {
+	var changed migrate.Changes // besides the renames to the convention's names
+	for _, c := range res.Applied {
+		if !isNamingRename(c) {
+			changed = append(changed, c)
+		}
+	}
+	if len(res.Adopted) != len(ran) || len(changed) != 1 || changed[0].Owner != app.Owner {
 		t.Fatalf("adopted %d (want %d), applied %s", len(res.Adopted), len(ran), res.Applied.Text())
 	}
 	again, err := migrate.Auto(t.Context(), db, cfg, append(cs, app)...)
@@ -650,6 +696,9 @@ func TestAutoMode_Concurrent(t *testing.T) {
 				adopted += len(results[i].Adopted)
 				for _, c := range results[i].Applied {
 					applied[c.Owner+" "+c.Object]++
+					if released && !isNamingRename(c) {
+						t.Errorf("released: instance %d changed %s %s beyond the convention's names", i, c.Owner, c.Object)
+					}
 				}
 			}
 			for k, n := range applied {
@@ -657,7 +706,7 @@ func TestAutoMode_Concurrent(t *testing.T) {
 					t.Errorf("%s applied %d times", k, n)
 				}
 			}
-			if released && (len(applied) != 0 || adopted != len(numberedOf(t, autoStore(t, db)))-1) {
+			if released && (len(applied) == 0 || adopted != len(numberedOf(t, autoStore(t, db)))-1) {
 				t.Fatalf("released: applied %v, adopted %d", applied, adopted)
 			}
 		})
@@ -950,8 +999,13 @@ func TestAutoMode_ANumberedReleaseStartingBeside(t *testing.T) {
 				t.Fatal("the numbered release ran nothing on a fresh database")
 			}
 			res, err := s.Migrate(t.Context())
-			if err != nil || len(res.Applied) != 0 || len(res.Adopted) == 0 {
+			if err != nil || len(res.Adopted) == 0 {
 				t.Fatalf("Migrate after the numbered release = adopted %d, applied %v, %v", len(res.Adopted), res.Applied.Text(), err)
+			}
+			for _, c := range res.Applied {
+				if !isNamingRename(c) {
+					t.Fatalf("Migrate after the numbered release changed %s %s beyond the convention's names", c.Owner, c.Object)
+				}
 			}
 			if ran := old.start(t, db, s); len(ran) != 0 {
 				t.Fatalf("the numbered release started again ran %v", ran)
@@ -1032,92 +1086,144 @@ func v012Start(t *testing.T, db *sql.DB, s *records.Store) []string {
 	return ran
 }
 
-// TestMaxTablePrefixFitsEveryName: the longest table or index name the
-// core and every plugin of the module declare, under the longest
-// WithTablePrefix, is within MaxObjectNameBytes. records v0.1.0 to v0.1.5
-// allowed a 32-byte prefix, which made the folders plugin's 33-byte index
-// name 65 bytes and refused every Migrate.
-func TestMaxTablePrefixFitsEveryName(t *testing.T) {
-	cs, err := generationsStore(t, sqlb.PostgresDialect{}, allPlugins(t)).Contributions()
+// declaredNames is every table and index name the core and every plugin of
+// the module declare under opts, on Postgres.
+func declaredNames(t *testing.T, opts ...records.Option) (tables, indexes []string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:") // never queried: Contributions renders only
 	must(t, err)
-	longest := ""
+	t.Cleanup(func() { _ = db.Close() })
+	s, err := records.New(db, sqlb.PostgresDialect{}, mustManager(t), append([]records.Option{records.WithPlugins(allPlugins(t)...)}, opts...)...)
+	must(t, err)
+	cs, err := s.Contributions()
+	must(t, err)
 	for _, c := range cs {
 		for _, tbl := range c.Tables {
 			d, err := tbl.Describe()
 			must(t, err)
-			names := []string{d.Name}
+			tables = append(tables, d.Name)
 			for _, ix := range d.Indexes {
-				names = append(names, ix.Name)
+				indexes = append(indexes, ix.Name)
 			}
-			for _, n := range names {
-				if len(n) > len(longest) {
-					longest = n
-				}
-			}
+		}
+	}
+	return tables, indexes
+}
+
+// TestMaxTablePrefixFitsEveryName: under the longest WithTablePrefix the
+// longest table name the core and every plugin declare is exactly
+// MaxObjectNameBytes, and every index name fits too: a convention index name the
+// prefix makes too long is shortened (records.IndexName), so only the
+// tables bound the prefix. records v0.1.0 to v0.1.5 allowed a 32-byte
+// prefix, which made the folders plugin's 33-byte index name 65 bytes and
+// refused every Migrate.
+func TestMaxTablePrefixFitsEveryName(t *testing.T) {
+	plainTables, _ := declaredNames(t)
+	longest := ""
+	for _, n := range append(plainTables, records.TableNameLedger, records.TableNameMigrations, records.TableNameMigrationLock) {
+		if len(n) > len(longest) {
+			longest = n
 		}
 	}
 	if got := records.MaxTablePrefixBytes + len(longest); got != records.MaxObjectNameBytes {
 		t.Fatalf("%s under a %d-byte prefix is %d bytes, want exactly %d: MaxTablePrefixBytes is not the bound the names give", longest, records.MaxTablePrefixBytes, got, records.MaxObjectNameBytes)
 	}
+	prefix := strings.Repeat("p", records.MaxTablePrefixBytes-1) + "_"
+	tables, indexes := declaredNames(t, records.WithTablePrefix(prefix))
+	seen := map[string]bool{}
+	for _, n := range append(tables, indexes...) {
+		if len(n) > records.MaxObjectNameBytes || seen[n] {
+			t.Errorf("%s (%d bytes) under the longest prefix: too long or twice", n, len(n))
+		}
+		seen[n] = true
+	}
+}
+
+// TestIndexNamesAreEnts: every index the core and the bundled plugins
+// declare takes the naming convention.s name, the table's type in lower case and
+// its columns (records.IndexName), and under WithTablePrefix the prefix
+// before it; a name past MaxObjectNameBytes keeps its first bytes and ends
+// in a hash, the same on every call.
+func TestIndexNamesAreEnts(t *testing.T) {
+	_, indexes := declaredNames(t)
+	for _, want := range []string{"fsfile_scope_created_at_id", "fsattachment_scope_owner_type_owner_id_role_file_id", "fsfolderfoldershortcut_scope_target_id", "fsaudit_scope_seq"} {
+		if !slices.Contains(indexes, want) {
+			t.Errorf("no index %s among %v", want, indexes)
+		}
+	}
+	for _, n := range indexes {
+		if !strings.HasPrefix(n, "fs") || strings.HasPrefix(n, "fs_") {
+			t.Errorf("index %s is not a convention name of an fs type", n)
+		}
+	}
+	if got := records.IndexName(func(n string) string { return "app_" + n }, records.TableNameFiles, "FsFile", "scope", "status"); got != "app_fsfile_scope_status" {
+		t.Errorf("prefixed = %s", got)
+	}
+	if got := records.IndexName(func(n string) string { return strings.Replace(n, "fs_", "storage_", 1) }, records.TableNameFiles, "FsFile", "expires_at"); got != "storagefiles_expires_at" {
+		t.Errorf("mapped = %s", got)
+	}
+	long := strings.Repeat("p", 31) + "_"
+	got := records.IndexName(func(n string) string { return long + n }, records.TableNameAttachments, "FsAttachment", "scope", "owner_type", "owner_id", "role", "file_id")
+	again := records.IndexName(func(n string) string { return long + n }, records.TableNameAttachments, "FsAttachment", "scope", "owner_type", "owner_id", "role", "file_id")
+	if len(got) != records.MaxObjectNameBytes || got != again || !strings.HasPrefix(got, long+"fsattachment_scope_own_") {
+		t.Errorf("shortened = %s (%d bytes), again %s", got, len(got), again)
+	}
 }
 
 // TestTablePrefixByTheNamesItMakes: a prefix is refused by the names it
-// makes on the Store's engine, not by MaxTablePrefixBytes. records v0.1.6
-// refused every prefix past 30 bytes in New, so an application without the
-// folders plugin that ran under a 31- or 32-byte prefix on v0.1.0 to
-// v0.1.5 could no longer start. Here a 32-byte prefix without folders
-// adopts what a numbered release made and creates a fresh database; with
-// folders, Postgres and MySQL refuse it naming the index past their limit,
-// before anything is created, and SQLite, which has no limit, takes it;
-// and a prefix that makes a core name too long is refused by New.
+// makes on the Store's engine, not by MaxTablePrefixBytes, and since the convention
+// naming only by its table names: an index name it makes too long is
+// shortened. A 32-byte prefix, the longest records v0.1.0 to v0.1.5 took,
+// works with every plugin, folders included, which v0.1.6 to v0.1.11
+// refused on Postgres and MySQL: a fresh database is created, and on
+// SQLite and Postgres a database a numbered release made under it is
+// adopted (Postgres had cut the folders index's 65-byte name to 63 bytes,
+// which the rename starts from; on MySQL that numbered release failed). A
+// prefix one byte past MaxTablePrefixBytes makes the folders table 64
+// bytes, which Postgres refuses, naming it, before anything is created,
+// and MySQL and SQLite take. A prefix that makes a core name too long is
+// refused by New.
 func TestTablePrefixByTheNamesItMakes(t *testing.T) {
 	prefix := strings.Repeat("p", 31) + "_" // the longest v0.1.0 to v0.1.5 took
-	var withoutFolders []records.Plugin
-	for _, p := range allPlugins(t) {
-		if p.Name() != folders.PluginName {
-			withoutFolders = append(withoutFolders, p)
-		}
+	opt := records.WithTablePrefix(prefix)
+	if engine() != records.EngineMySQL {
+		db := openDB(t)
+		s := autoStore(t, db, opt)
+		ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
+		wantAdoptedWithOnlyRenames(t, db, s, ran, s.TableName(records.TableNameLedger), func(db *sql.DB) *records.Store { return autoStore(t, db, opt) })
 	}
-
-	db := openDB(t)
-	s := autoStoreWith(t, db, withoutFolders, records.WithTablePrefix(prefix))
-	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
-
 	fresh := openDB(t)
-	fs := autoStoreWith(t, fresh, withoutFolders, records.WithTablePrefix(prefix))
+	fs := autoStore(t, fresh, opt)
 	if res, err := fs.Migrate(t.Context()); err != nil || len(res.Applied) == 0 {
-		t.Fatalf("fresh Migrate under a 32-byte prefix without folders = %d applied, %v", len(res.Applied), err)
+		t.Fatalf("fresh Migrate under a 32-byte prefix = %d applied, %v", len(res.Applied), err)
 	}
 	if again, err := fs.Migrate(t.Context()); err != nil || len(again.Applied) != 0 {
 		t.Fatalf("the next start = %v, %v", again.Applied.Text(), err)
 	}
 
-	// With folders: New takes the prefix, as it does not know the plugin's
-	// names; Migrate and MigrationSQL refuse it where the engine cuts.
+	// One byte past MaxTablePrefixBytes: New takes it, as it does not know
+	// the plugins' names; Migrate and MigrationSQL refuse it where the
+	// engine cuts.
+	past := strings.Repeat("p", records.MaxTablePrefixBytes) + "_"
 	other := openDB(t)
-	wf := autoStore(t, other, records.WithTablePrefix(prefix))
-	longest := prefix + "fs_folder_folder_shortcuts_target"
+	wf := autoStore(t, other, records.WithTablePrefix(past))
+	longest := past + folders.TableNameFolderShortcuts
 	_, migrateErr := wf.Migrate(t.Context())
 	_, sqlErr := wf.MigrationSQL()
-	switch engine() {
-	case records.EngineSQLite:
-		if migrateErr != nil || sqlErr != nil {
-			t.Fatalf("SQLite under a 32-byte prefix with folders: Migrate = %v, MigrationSQL = %v", migrateErr, sqlErr)
-		}
-		if !slices.Contains(catalogue(t, other), longest) {
-			t.Fatalf("%s was not created", longest)
-		}
-	default:
-		limit := map[string]string{records.EnginePostgres: "the 63 Postgres keeps", records.EngineMySQL: "the 64 MySQL keeps"}[engine()]
+	if engine() == records.EnginePostgres {
 		for what, err := range map[string]error{"Migrate": migrateErr, "MigrationSQL": sqlErr} {
-			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !strings.Contains(err.Error(), strconv.Quote(longest)+" is 65 bytes, more than "+limit) {
-				t.Fatalf("%s under a 32-byte prefix with folders = %v, want the folders index named with its length and %s", what, err, limit)
+			if filesystem.CodeOf(err) != filesystem.CodeInvalidArgument || !strings.Contains(err.Error(), strconv.Quote(longest)+" is 64 bytes, more than the 63 Postgres keeps") {
+				t.Fatalf("%s one byte past MaxTablePrefixBytes = %v, want the folders table named with its length", what, err)
 			}
 		}
 		if readCentral(t, other) != nil {
 			t.Fatal("a refused prefix created the ledger")
 		}
+	} else {
+		if migrateErr != nil || sqlErr != nil {
+			t.Fatalf("%s one byte past MaxTablePrefixBytes: Migrate = %v, MigrationSQL = %v", engine(), migrateErr, sqlErr)
+		}
+		recordstest.CountRows(t, other, longest) // fails when the table was not created
 	}
 
 	// A prefix that makes the core's own longest name pass the limit fails
@@ -1134,37 +1240,39 @@ func TestTablePrefixByTheNamesItMakes(t *testing.T) {
 }
 
 // TestAutoMode_TheLongestPrefix: under the longest WithTablePrefix the
-// longest index name is 63 bytes, the most Postgres keeps, and its
-// replacement's temporary name is longer still; a database a numbered release made
-// under that prefix adopts with no change, a fresh one is created, and an
-// index that drifted is replaced in place.
+// longest table name is 63 bytes, the most Postgres keeps, and the longest
+// index names are shortened to 63; a fresh database is created, a second
+// start writes nothing, and a shortened index that drifted is replaced in
+// place under its name.
 func TestAutoMode_TheLongestPrefix(t *testing.T) {
 	prefix := strings.Repeat("p", records.MaxTablePrefixBytes-1) + "_"
-	longest := prefix + "fs_folder_folder_shortcuts_target"
-	if len(longest) != records.MaxObjectNameBytes {
-		t.Fatalf("the longest index name is %d bytes", len(longest))
+	table := prefix + folders.TableNameFolderShortcuts
+	if len(table) != records.MaxObjectNameBytes {
+		t.Fatalf("the longest table name is %d bytes", len(table))
 	}
-	db := openDB(t)
-	s := autoStore(t, db, records.WithTablePrefix(prefix))
-	ran := releaseMigrate(t, db, s, func(r numberedRun) bool { return r.m.Name != "0004_grants_level_key" })
-	wantAdoptedWithNoChange(t, db, s, ran, s.TableName(records.TableNameLedger))
-
 	fresh := openDB(t)
 	fs := autoStore(t, fresh, records.WithTablePrefix(prefix))
 	if res, err := fs.Migrate(t.Context()); err != nil || len(res.Applied) == 0 {
 		t.Fatalf("fresh Migrate under the longest prefix = %d applied, %v", len(res.Applied), err)
 	}
-	// The index drifts to one column; the next start puts it back.
-	table := prefix + "fs_folder_folder_shortcuts"
+	if again, err := fs.Migrate(t.Context()); err != nil || len(again.Applied) != 0 {
+		t.Fatalf("the next start = %v, %v", again.Applied.Text(), err)
+	}
+	// The folder-shortcut target index, shortened, drifts to one column;
+	// the next start puts it back.
+	index := fs.IndexName(folders.TableNameFolderShortcuts, "FsFolderFolderShortcut", "scope", "target_id")
+	if len(index) != records.MaxObjectNameBytes || !slices.Contains(indexNames(t, fresh, table), index) {
+		t.Fatalf("the shortened index %s (%d bytes) is not in the database", index, len(index))
+	}
 	q := func(n string) string { return testDialect().QuoteIdent(n) }
 	if engine() == records.EngineMySQL {
-		exec(t, fresh, "DROP INDEX "+q(longest)+" ON "+q(table))
+		exec(t, fresh, "DROP INDEX "+q(index)+" ON "+q(table))
 	} else {
-		exec(t, fresh, "DROP INDEX "+q(longest))
+		exec(t, fresh, "DROP INDEX "+q(index))
 	}
-	exec(t, fresh, "CREATE INDEX "+q(longest)+" ON "+q(table)+" ("+q("target_id")+")")
+	exec(t, fresh, "CREATE INDEX "+q(index)+" ON "+q(table)+" ("+q("target_id")+")")
 	res, err := fs.Migrate(t.Context())
-	if err != nil || len(res.Applied) != 1 || !strings.Contains(res.Applied[0].Object, longest) {
+	if err != nil || len(res.Applied) != 1 || !strings.Contains(res.Applied[0].Object, index) {
 		t.Fatalf("Migrate over the drifted index = %v, %v", res.Applied.Text(), err)
 	}
 	if again, err := fs.Migrate(t.Context()); err != nil || len(again.Applied) != 0 {

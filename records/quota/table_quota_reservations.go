@@ -10,6 +10,7 @@ import "github.com/ubgo/filesystem/records"
 func reservationTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: ReservationTable,
+		Type:  "FsQuotaReservation",
 		Columns: []records.ColumnSpec{
 			records.Column(ReservationID, types.Key),
 			records.Column(ReservationScope, types.Key),
@@ -20,9 +21,9 @@ func reservationTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(ReservationID)},
 		Indexes: []records.Index{
 			// A scope's reservations (purging the scope).
-			{Name: "fs_quota_reservations_scope", Columns: []records.IndexColumn{records.Key(ReservationScope)}},
+			{Was: "fs_quota_reservations_scope", Columns: []records.IndexColumn{records.Key(ReservationScope)}},
 			// Sweep releases expired reservations across every scope.
-			{Name: "fs_quota_reservations_expires", Columns: []records.IndexColumn{records.Key(ReservationExpiresAt)}},
+			{Was: "fs_quota_reservations_expires", Columns: []records.IndexColumn{records.Key(ReservationExpiresAt)}},
 		},
 	}
 }

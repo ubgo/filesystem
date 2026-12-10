@@ -10,6 +10,7 @@ import "github.com/ubgo/filesystem/records"
 func endpointsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: EndpointTable,
+		Type:  "FsWebhookEndpoint",
 		Columns: []records.ColumnSpec{
 			records.Column(EndpointID, types.Key),
 			records.Column(EndpointScope, types.Key),
@@ -22,7 +23,7 @@ func endpointsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(EndpointID)},
 		Indexes: []records.Index{
 			// A scope's endpoints (Endpoints, and every event's fan-out).
-			{Name: "fs_webhook_endpoints_scope", Columns: []records.IndexColumn{records.Key(EndpointScope)}},
+			{Was: "fs_webhook_endpoints_scope", Columns: []records.IndexColumn{records.Key(EndpointScope)}},
 		},
 	}
 }

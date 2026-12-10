@@ -35,12 +35,12 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "fs_attachments_owner",
+				Name:    "fsattachment_scope_owner_type_owner_id_role_file_id",
 				Unique:  true,
 				Columns: []*schema.Column{FsAttachmentsColumns[1], FsAttachmentsColumns[2], FsAttachmentsColumns[3], FsAttachmentsColumns[4], FsAttachmentsColumns[7]},
 			},
 			{
-				Name:    "fs_attachments_file",
+				Name:    "fsattachment_file_id",
 				Unique:  false,
 				Columns: []*schema.Column{FsAttachmentsColumns[7]},
 			},
@@ -68,6 +68,7 @@ var (
 		{Name: "source_ip", Type: field.TypeString},
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
 		{Name: "view_once", Type: field.TypeInt64},
+		{Name: "checksums", Type: field.TypeString, Nullable: true},
 	}
 	// FsFilesTable holds the schema information for the "fs_files" table.
 	FsFilesTable = &schema.Table{
@@ -76,27 +77,27 @@ var (
 		PrimaryKey: []*schema.Column{FsFilesColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "fs_files_scope_created",
+				Name:    "fsfile_scope_created_at_id",
 				Unique:  false,
 				Columns: []*schema.Column{FsFilesColumns[1], FsFilesColumns[10], FsFilesColumns[0]},
 			},
 			{
-				Name:    "fs_files_scope_sha256",
+				Name:    "fsfile_scope_sha256",
 				Unique:  false,
 				Columns: []*schema.Column{FsFilesColumns[1], FsFilesColumns[7]},
 			},
 			{
-				Name:    "fs_files_scope_status",
+				Name:    "fsfile_scope_status",
 				Unique:  false,
 				Columns: []*schema.Column{FsFilesColumns[1], FsFilesColumns[13]},
 			},
 			{
-				Name:    "fs_files_object",
+				Name:    "fsfile_disk_storage_key",
 				Unique:  false,
 				Columns: []*schema.Column{FsFilesColumns[2], FsFilesColumns[3]},
 			},
 			{
-				Name:    "fs_files_expires",
+				Name:    "fsfile_expires_at",
 				Unique:  false,
 				Columns: []*schema.Column{FsFilesColumns[18]},
 			},

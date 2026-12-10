@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-10T10:42:54.924Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "decision add",
+    "git": {
+      "branch": "refactor/ent-naming",
+      "commit": "8aba4f241f621a3cfc9f92d970985aae50c34889",
+      "state": "branch"
+    },
+    "project": "prj_01a0fce71a637e11a34cc611de7d86bb",
+    "store": "repo"
+  },
+  "_table": "decisions",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.89"
+  },
+  "body": "Decided 2026-12-10 (owner). The naming convention: a table's type is the words of its name, singular, capitalised (fs_files FsFile, fs_acl_grants FsAclGrant); the table is snake_case of the plural of the type by English inflection (fs_audit -> fs_audits, fs_egress_daily -> fs_egress_dailies, fs_quota_usage -> fs_quota_usages, mechanical even where the plural reads oddly); an index, unique or not, is the type in lower case and its columns joined by '_' (fsfile_scope_created_at_id); constraints keep the names they had (records declares no unique column and no foreign key). Six tables and every index renamed. Under WithTablePrefix the prefix starts every index name (as ubgo/auth does); under another WithTableNames mapping an index starts with its table's mapped name without underscores, so a TableNamer still only sees fs_ names. A mapped index name over 63 bytes keeps 54 bytes + '_' + 8 hex of its SHA-256 (records.IndexName), so index names never refuse a prefix: MaxTablePrefixBytes rose from 30 to 37 (bound by tables), and prefixes up to 32 bytes keep working, which unshortened names (up to 56 bytes) would have broken. On Postgres the rename starts from the former name cut to 63 bytes, as Postgres cut it when a numbered release made it. Renames through contrib/migrate rename hints (records.Table.Was, Index.Was): rows intact, nothing rebuilt; generation 1 -> 2 for every owner; needs contrib/migrate v0.1.25. acl keeps its one-time drop text and adds a second Once (acl_grants_drop_named_resource_key) for the narrower key under its new name; no step names a renamed table, so no Once.Formerly. Upgrade tests from fixtures records v0.1.11 made (records/testdata/upgrade/gen, pinned to that release) and every numbered-release adoption test require only renames and a catalogue identical to a fresh install. Owner rule (same day): the convention is never described by reference to another project's name, anywhere in the repo.",
+  "created_at": "2026-12-10T10:42:54.924000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "dec_01a25f8c86ae783e8eb7cdf808262936",
+  "project_id": "prj_01a0fce71a637e11a34cc611de7d86bb",
+  "source_kind": "manual",
+  "status": "accepted",
+  "title": "Tables and indexes follow one naming convention, renamed in place",
+  "trust_score": 0.5,
+  "updated_at": "2026-12-10T10:42:54.924000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}

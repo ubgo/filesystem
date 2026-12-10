@@ -802,6 +802,7 @@ type FileMutation struct {
 	expires_at         *time.Time
 	view_once          *int64
 	addview_once       *int64
+	checksums          *string
 	clearedFields      map[string]struct{}
 	attachments        map[string]struct{}
 	removedattachments map[string]struct{}
@@ -1665,6 +1666,55 @@ func (m *FileMutation) ResetViewOnce() {
 	m.addview_once = nil
 }
 
+// SetChecksums sets the "checksums" field.
+func (m *FileMutation) SetChecksums(s string) {
+	m.checksums = &s
+}
+
+// Checksums returns the value of the "checksums" field in the mutation.
+func (m *FileMutation) Checksums() (r string, exists bool) {
+	v := m.checksums
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChecksums returns the old "checksums" field's value of the File entity.
+// If the File object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FileMutation) OldChecksums(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChecksums is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChecksums requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChecksums: %w", err)
+	}
+	return oldValue.Checksums, nil
+}
+
+// ClearChecksums clears the value of the "checksums" field.
+func (m *FileMutation) ClearChecksums() {
+	m.checksums = nil
+	m.clearedFields[file.FieldChecksums] = struct{}{}
+}
+
+// ChecksumsCleared returns if the "checksums" field was cleared in this mutation.
+func (m *FileMutation) ChecksumsCleared() bool {
+	_, ok := m.clearedFields[file.FieldChecksums]
+	return ok
+}
+
+// ResetChecksums resets all changes to the "checksums" field.
+func (m *FileMutation) ResetChecksums() {
+	m.checksums = nil
+	delete(m.clearedFields, file.FieldChecksums)
+}
+
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by ids.
 func (m *FileMutation) AddAttachmentIDs(ids ...string) {
 	if m.attachments == nil {
@@ -1753,7 +1803,7 @@ func (m *FileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *FileMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.scope != nil {
 		fields = append(fields, file.FieldScope)
 	}
@@ -1811,6 +1861,9 @@ func (m *FileMutation) Fields() []string {
 	if m.view_once != nil {
 		fields = append(fields, file.FieldViewOnce)
 	}
+	if m.checksums != nil {
+		fields = append(fields, file.FieldChecksums)
+	}
 	return fields
 }
 
@@ -1857,6 +1910,8 @@ func (m *FileMutation) Field(name string) (ent.Value, bool) {
 		return m.ExpiresAt()
 	case file.FieldViewOnce:
 		return m.ViewOnce()
+	case file.FieldChecksums:
+		return m.Checksums()
 	}
 	return nil, false
 }
@@ -1904,6 +1959,8 @@ func (m *FileMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldExpiresAt(ctx)
 	case file.FieldViewOnce:
 		return m.OldViewOnce(ctx)
+	case file.FieldChecksums:
+		return m.OldChecksums(ctx)
 	}
 	return nil, fmt.Errorf("unknown File field %s", name)
 }
@@ -2046,6 +2103,13 @@ func (m *FileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetViewOnce(v)
 		return nil
+	case file.FieldChecksums:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChecksums(v)
+		return nil
 	}
 	return fmt.Errorf("unknown File field %s", name)
 }
@@ -2109,6 +2173,9 @@ func (m *FileMutation) ClearedFields() []string {
 	if m.FieldCleared(file.FieldExpiresAt) {
 		fields = append(fields, file.FieldExpiresAt)
 	}
+	if m.FieldCleared(file.FieldChecksums) {
+		fields = append(fields, file.FieldChecksums)
+	}
 	return fields
 }
 
@@ -2128,6 +2195,9 @@ func (m *FileMutation) ClearField(name string) error {
 		return nil
 	case file.FieldExpiresAt:
 		m.ClearExpiresAt()
+		return nil
+	case file.FieldChecksums:
+		m.ClearChecksums()
 		return nil
 	}
 	return fmt.Errorf("unknown File nullable field %s", name)
@@ -2193,6 +2263,9 @@ func (m *FileMutation) ResetField(name string) error {
 		return nil
 	case file.FieldViewOnce:
 		m.ResetViewOnce()
+		return nil
+	case file.FieldChecksums:
+		m.ResetChecksums()
 		return nil
 	}
 	return fmt.Errorf("unknown File field %s", name)

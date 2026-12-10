@@ -91,7 +91,7 @@ func openSQLite(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-// newStore installs the audit plugin and migrates, which creates fs_audit
+// newStore installs the audit plugin and migrates, which creates fs_audits
 // next to the core tables.
 // ds:def id=newstore-4az2gwj7
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *audit.Plugin) (*records.Store, error) {

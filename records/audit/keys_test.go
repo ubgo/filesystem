@@ -80,7 +80,7 @@ func TestKeyringRotation(t *testing.T) {
 		t.Fatalf("Verify with both keys = %d, %v", n, err)
 	}
 	// The key ID is hashed: moving an entry to another key breaks it.
-	testdb.Exec(t, e.db, "UPDATE fs_audit SET key_id = '' WHERE seq = 3")
+	testdb.Exec(t, e.db, "UPDATE fs_audits SET key_id = '' WHERE seq = 3")
 	mustBreak(t, e.p, e, "entry 3")
 }
 
@@ -102,7 +102,7 @@ func TestKeyringFailsClosed(t *testing.T) {
 	if _, err := e.p.Verify(t.Context(), e.store, scope); !errors.Is(err, errKMS) {
 		t.Fatalf("Verify = %v", err)
 	}
-	if e.count(t, "fs_audit") != 1 || e.count(t, "fs_files") != 1 {
+	if e.count(t, "fs_audits") != 1 || e.count(t, "fs_files") != 1 {
 		t.Fatal("a change went through without its entry")
 	}
 	ring.mu.Lock()
@@ -150,7 +150,7 @@ func TestSource(t *testing.T) {
 				t.Fatalf("source = %+v, want %+v", got, tc.want)
 			}
 			mustVerify(t, e, 1)
-			testdb.Exec(t, e.db, "UPDATE fs_audit SET source_channel = 'web'")
+			testdb.Exec(t, e.db, "UPDATE fs_audits SET source_channel = 'web'")
 			mustBreak(t, e.p, e, "entry 1")
 		})
 	}

@@ -163,20 +163,21 @@ A plugin with a table implements `records.Contributor`: `Contribution(s *records
 
 The declaration vocabulary:
 
-- `records.Table{Table, Columns, PrimaryKey, Indexes}`: one table in the shape the release needs. Name it, and its indexes, with the `fs_` prefix (`records.ObjectPrefix`), as the bundled plugins do: that is how they follow a Store's table names. A table named otherwise keeps its name under any mapping.
+- `records.Table{Table, Type, Was, Columns, PrimaryKey, Indexes}`: one table in the shape the release needs. Name it with the `fs_` prefix (`records.ObjectPrefix`), as the bundled plugins do: that is how it follows a Store's table names. A table named otherwise keeps its name under any mapping. `Type` is its type name (`FsNote` for `fs_notes`), which names every index that gives no name of its own by the naming convention ([Table and index names](#table-and-index-names)); `Was` is the table's name in an earlier release, which `Migrate` renames in place.
 - `records.Column(col, spelling)`: the typed column, spelled with `TypesFor`; nullability follows the Go type (a pointer column is `NULL`), and `.Default(v)` gives a default.
 - `records.Key(col)` and `records.KeyPrefix(col, n)`: a column of a primary key or an index; `KeyPrefix` indexes the first `n` characters on MySQL, whose index keys are capped at 3072 bytes, and the whole column elsewhere.
-- `records.Index{Name, Unique, Columns}`: a secondary index.
+- `records.Index{Name, Unique, Columns, Was}`: a secondary index. Leave `Name` empty to take the convention's name from the table's `Type` (`fsnote_scope_created_at`); a name given here starts with `fs_` and the table's name. `Was` is the index's name in an earlier release, which `Migrate` renames in place.
 
 The bundled modules keep one table per file, `table_<name>.go` beside the plugin (`records/share/table_shares.go`, `table_share_events.go`): a comment saying what one row is, the columns one per line in their real order with the spelling and any default on the line (a pointer column, the one kind that allows `NULL`, says so in a comment), the key, and each index with a comment naming the query or rule it serves. `Contribution` is then a short list, one line per table. The share plugin's `fs_shares`, as an example:
 
 <!-- ds:block id=plugin-contribution-anb3vku9 -->
-**sharesTable** · [`records/share/table_shares.go:11-38`](../../records/share/table_shares.go#L11-L38)
+**sharesTable** · [`records/share/table_shares.go:11-39`](../../records/share/table_shares.go#L11-L39)
 
 ```go
 func sharesTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsShare",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(Scope, types.Key),
@@ -196,14 +197,14 @@ func sharesTable(types records.SQLTypes) records.Table {
 		Indexes: []records.Index{
 			// A request finds its link by the token's hash, which is
 			// unique.
-			{Name: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
+			{Was: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
 			// A file's links (listing them, removing them with the file).
-			{Name: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
+			{Was: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
 		},
 	}
 }
 ```
-<!-- /ds:block hash=d86c07 -->
+<!-- /ds:block hash=081af2 -->
 
 `records.TypesFor(engine)` returns the type names the `fs_` tables use, so a plugin's columns match them on every engine (`Store.Engine` is the Store's):
 
@@ -261,15 +262,29 @@ What it covers and what it does not:
 | | |
 |---|---|
 | Queries | Every statement the Store and its plugins run (`Exec`, `One`, `Each`, `Build`) names the mapped tables. |
-| Declarations | `Migrate`, `Contributions` and `MigrationSQL` declare the mapped tables and indexes. Every owner ends in `@` and the mapped name of `fs_files` (`ubgo/filesystem/records@app_fs_files`, `Store.OwnerName`), so a default Store and a prefixed one keep apart in one ledger. The ledger itself, `sqlb_migrations`, is not mapped; the numbered releases' ledgers are read under their mapped names. |
+| Declarations | `Migrate`, `Contributions` and `MigrationSQL` declare the mapped tables, and indexes named after them: under `WithTablePrefix("app_")` the prefix starts every index name (`app_fsfile_scope_created_at_id`), under another mapping an index starts with its table's mapped name without its underscores (`storagefiles_expires_at`); `store.IndexName` and `records.IndexName` give the name. Every owner ends in `@` and the mapped name of `fs_files` (`ubgo/filesystem/records@app_fs_files`, `Store.OwnerName`), so a default Store and a prefixed one keep apart in one ledger. The ledger itself, `sqlb_migrations`, is not mapped; the numbered releases' ledgers are read under their mapped names. |
 | Your SQL | Name the tables with `store.TableName(records.TableNameFiles)`; the typed columns (`records.FileID`) carry the default names, so a query you render yourself with them names `fs_files`. Run it through `store.Exec`, `One` or `Each`, which map it. |
-| Checks | A mapping that gives two names one table, or a name that is not an identifier of letters, digits and `_` within the engine's limit (Postgres 63 bytes, which it would cut silently; MySQL 64 characters; SQLite none), is refused (`invalid_argument`) with the name, its length and the limit: by `records.New` for the core's tables, indexes and ledgers, by `Migrate`, `Contributions` and `MigrationSQL` for each installed plugin's. `WithTablePrefix` takes `[a-z_][a-z0-9_]*`, and its length is limited only by the names it makes: up to 30 bytes (`records.MaxTablePrefixBytes`) fits every plugin on every engine, since the longest name the module ships is the folders plugin's 33-byte `fs_folder_folder_shortcuts_target`; a Store without folders takes a longer one. |
+| Checks | A mapping that gives two names one table, or a name that is not an identifier of letters, digits and `_` within the engine's limit (Postgres 63 bytes, which it would cut silently; MySQL 64 characters; SQLite none), is refused (`invalid_argument`) with the name, its length and the limit: by `records.New` for the core's tables, indexes and ledgers, by `Migrate`, `Contributions` and `MigrationSQL` for each installed plugin's. `WithTablePrefix` takes `[a-z_][a-z0-9_]*`, and its length is limited only by the table names it makes: up to 37 bytes (`records.MaxTablePrefixBytes`) fits every plugin on every engine, since the longest table name the module ships is the folders plugin's 26-byte `fs_folder_folder_shortcuts`; a Store without folders takes a longer one. Index names never refuse a prefix: one longer than 63 bytes keeps its first 54 and ends in `_` and 8 hex digits of its SHA-256 (`records.IndexName`). |
 | ORMs | `contrib/ent`: the mixins take the same mapping in `Names` (`fsent.FileMixin{Names: names}`; [ent](../integrations/ent.md#step-1--declare-the-schemas)). `contrib/gorm`: open GORM with `NamingStrategy: fsgorm.NewNamer(nil, names)` ([GORM](../integrations/gorm.md#step-1--open-gorm-on-the-stores-database)). `contrib/sqlc`: generate from `sqlc.FSWith(names)` ([sqlc](../integrations/sqlc.md#step-1--lay-out-the-files)). |
-| Existing data | Nothing is renamed: pick the names before the first `Migrate`. |
+| Existing data | A mapping is never renamed: pick the names before the first `Migrate`. The one rename the module makes is its own move to the naming convention.s names ([Table and index names](#table-and-index-names)), under the Store's mapping. |
 
 The module's tests compare the script under `WithTablePrefix("app_")` too (`records/testdata/install_<engine>_prefixed.sql`), adopt a prefixed database a numbered release made beside a default Store in the same database, and run every plugin against a prefixed Store.
 
 Try it: [`examples/integrations-orm`](../../examples/integrations-orm) runs this section in `prefix.go` ([`openPrefixedStore`](ds:block?id=openprefixedstore-g4t8w2nc), [`prefixedReaders`](ds:block?id=prefixedreaders-u6m3x9kd)): `go run ./integrations-orm` from `examples/`, then look for `prefix: the Store writes app_fs_files`.
+
+## Table and index names
+
+Every table and index the core and the bundled plugins declare follows one naming convention, so a reader, a tool or an ORM derives each name from the table's type alone. A table's type is the words of its name, singular, each capitalised (`fs_files` is `FsFile`), and:
+
+- the table is snake_case of the plural of the type, by the English inflection rules (a final `y` after a consonant becomes `ies`): `fs_files`, `fs_audits`, `fs_egress_dailies`, `fs_quota_usages`;
+- an index, unique or not, is the type in lower case and its columns, joined by `_`: `fsfile_scope_created_at_id`, `fsattachment_scope_owner_type_owner_id_role_file_id`;
+- constraints keep the names they had.
+
+`records.IndexName(names, table, type, columns...)` (and `store.IndexName`) gives an index's name, under a mapping too (step 7). The core and the plugins have no unique column and no foreign key, so the convention's names for those never arise.
+
+Releases up to `records` `v0.1.11` (and `contrib/imaging` `v0.1.5`, `contrib/videoplatform` `v0.1.4`) named six tables in the singular (`fs_audit`, `fs_audit_chain`, `fs_egress_daily`, `fs_quota_usage`, `fs_quota_uploader_usage`, `fs_quota_dimension_usage`) and every index `<table>_<purpose>` (`fs_files_scope_created`). The first start of a later release renames each in place, under the Store's mapping (contrib/migrate rename hints, `records.Table.Was` and `records.Index.Was`): the rows stay, nothing is dropped or rebuilt, every other column, key and default is left as it is, and the owner's generation moves from 1 to 2. On Postgres a name a numbered release made longer than 63 bytes was cut to 63 when it was created, and the rename starts from that. A database renamed this way is the database a fresh install makes, table for table (`TestUpgrade_NamingConventionRenamesInPlace`, on SQLite, Postgres 17 and 18 and MySQL 8.4, with the default names and under a prefix, from a database `v0.1.11` made, and from every numbered release through the adoption above).
+
+A rename is breaking: a release before it still uses the old names. After the first start of this release, do not start an earlier one on the same database: an earlier auto-mode release changes nothing for an owner whose recorded generation is higher than its own (it reports what differs), and a numbered release finds its ledger complete; either then queries the six tables under names that are gone. Roll forward, not back.
 
 ## Moving from the numbered migrations
 
@@ -277,7 +292,7 @@ Try it: [`examples/integrations-orm`](../../examples/integrations-orm) runs this
 
 1. Each owner's rows are read from both earlier ledgers, renamed to the owner's new name, and checked against the numbered migration they name, kept frozen in the module (each package's `numbered.go`, exactly the statements every release ran): a row of `fs_sqlb_migrations` by sqlb's checksum, a row of `fs_migrations` by the checksum that ledger recorded, then converted to sqlb's. One that differs stops the start with `invalid_argument` before anything is recorded.
 2. Each row is recorded in `sqlb_migrations` as a baseline row, at the time it ran. A row both ledgers hold (a database `v0.1.3` carried over) is recorded once.
-3. The tables match the declarations, so no table changes; each owner's state row is written.
+3. The tables match the declarations but for their names, so each table and index a numbered release named otherwise is renamed in place to the convention's name ([Table and index names](#table-and-index-names)) and nothing else changes; each owner's state row is written.
 
 A row no numbered release wrote (a migration this code does not know) is reported as one a newer release ran, and the start refuses. On a database a numbered release set up, the earlier ledgers are only read, never dropped, so a numbered release still starts beside this one during a rolling deploy: it reads its own ledger and finds everything applied, and on a fresh database the two take turns under the numbered releases' lock (step 4). On a database this release set up, or brought forward from an earlier numbered release, `Migrate` writes into both every numbered migration they lack, in the form those releases wrote (step 5), so a numbered release started there afterwards, a rollback, runs nothing; before, `v0.1.0` to `v0.1.5` started after a fresh `Migrate` ran their migrations again, and on SQLite the first plain `ADD COLUMN` failed on the column already there. Those two small tables are therefore created on every database; a dropped one comes back on the next start.
 

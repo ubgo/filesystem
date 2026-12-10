@@ -128,3 +128,27 @@ func TestMapNames(t *testing.T) {
 		t.Errorf("FSWith(nil) = %v, %v; want FS()", f, err)
 	}
 }
+
+// TestMapIndexIsRecords: MapNames gives an index of the SQL files the name
+// records.IndexName gives it under the same mapping: a prefix, another
+// mapping, and a prefix long enough that the name is shortened.
+func TestMapIndexIsRecords(t *testing.T) {
+	long := strings.Repeat("p", 31) + "_"
+	for _, names := range []records.TableNamer{
+		func(n string) string { return "app_" + n },
+		func(n string) string { return strings.Replace(n, "fs_", "storage_", 1) },
+		func(n string) string { return long + n },
+	} {
+		for _, ix := range []struct {
+			name, table, typ string
+			cols             []string
+		}{
+			{"fsfile_scope_created_at_id", records.TableNameFiles, "FsFile", []string{"scope", "created_at", "id"}},
+			{"fsattachment_scope_owner_type_owner_id_role_file_id", records.TableNameAttachments, "FsAttachment", []string{"scope", "owner_type", "owner_id", "role", "file_id"}},
+		} {
+			if got, want := sqlc.MapNames(ix.name, names), records.IndexName(names, ix.table, ix.typ, ix.cols...); got != want {
+				t.Errorf("MapNames(%s) = %s, records.IndexName = %s", ix.name, got, want)
+			}
+		}
+	}
+}

@@ -24,11 +24,11 @@ CREATE TABLE fs_files (
     expires_at DATETIME(6) NULL,
     view_once BIGINT NOT NULL DEFAULT 0,
     checksums MEDIUMTEXT NULL,
-    KEY fs_files_scope_created (scope, created_at, id),
-    KEY fs_files_scope_sha256 (scope, sha256),
-    KEY fs_files_scope_status (scope, status),
-    KEY fs_files_object (disk, storage_key(255)),
-    KEY fs_files_expires (expires_at)
+    KEY fsfile_scope_created_at_id (scope, created_at, id),
+    KEY fsfile_scope_sha256 (scope, sha256),
+    KEY fsfile_scope_status (scope, status),
+    KEY fsfile_disk_storage_key (disk, storage_key(255)),
+    KEY fsfile_expires_at (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE fs_attachments (
@@ -40,6 +40,6 @@ CREATE TABLE fs_attachments (
     role VARCHAR(64) NOT NULL,
     position BIGINT NOT NULL,
     created_at DATETIME(6) NOT NULL,
-    UNIQUE KEY fs_attachments_owner (scope, owner_type, owner_id, role, file_id),
-    KEY fs_attachments_file (file_id)
+    UNIQUE KEY fsattachment_scope_owner_type_owner_id_role_file_id (scope, owner_type, owner_id, role, file_id),
+    KEY fsattachment_file_id (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -2,7 +2,7 @@ package audit
 
 import "github.com/ubgo/filesystem/records"
 
-// chainTable is fs_audit_chain: one row per scope, its hash chain's head
+// chainTable is fs_audit_chains: one row per scope, its hash chain's head
 // (last sequence number and hash) and its prune anchor, under a MAC so an
 // edit outside the plugin is seen. Every column is NOT NULL; a default is
 // written on its line. The shape is the one numbered migrations 0003 and
@@ -10,6 +10,8 @@ import "github.com/ubgo/filesystem/records"
 func chainTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: ChainTable,
+		Type:  "FsAuditChain",
+		Was:   "fs_audit_chain",
 		Columns: []records.ColumnSpec{
 			records.Column(ChainScope, types.Key),
 			records.Column(ChainSeq, types.Int),

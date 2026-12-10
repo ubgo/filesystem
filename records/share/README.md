@@ -67,8 +67,8 @@ The file's disk must be able to sign URLs (S3, GCS and Azure presign; a memory o
 |---|---|---|---|
 | `id` | `ColID` | key | primary key, `shr_…` |
 | `scope` | `ColScope` | key | |
-| `file_id` | `ColFileID` | key | index `fs_shares_file` |
-| `token_hash` | `ColTokenHash` | short | unique index `fs_shares_token` |
+| `file_id` | `ColFileID` | key | index `fsshare_file_id` |
+| `token_hash` | `ColTokenHash` | short | unique index `fsshare_token_hash` |
 | `expires_at` | `ColExpiresAt` | timestamp | UTC |
 | `max_downloads` | `ColMaxDownloads` | 64-bit integer | 0 is unlimited |
 | `downloads` | `ColDownloads` | 64-bit integer | |

@@ -329,7 +329,7 @@ shown, err := p.FolderShortcutsIn(ctx, store, scope, boardPack.ID) // list besid
 | `fs_folder_folder_shortcuts` | `scope`, `folder_id`, `target_id` | primary key together: folder `target_id` shown in folder `folder_id` (`WithFolderShortcuts`); indexed on `(scope, target_id)` |
 | | `created_at` | UTC, microseconds |
 
-Indexes: `fs_folders_sibling` unique on `(scope, parent_id, name)`; `fs_folder_files_folder` on `(scope, folder_id)`; `fs_folder_shortcuts_file` on `(scope, file_id)`.
+Indexes: `fsfolder_scope_parent_id_name` unique on `(scope, parent_id, name)`; `fsfolderfile_scope_folder_id` on `(scope, folder_id)`; `fsfoldershortcut_scope_file_id` on `(scope, file_id)`.
 
 ## With other plugins and the core
 

@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func sessionsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Table,
+		Type:  "FsUploadSession",
 		Columns: []records.ColumnSpec{
 			records.Column(ID, types.Key),
 			records.Column(SecretHash, types.Short),
@@ -22,7 +23,7 @@ func sessionsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(ID)},
 		Indexes: []records.Index{
 			// Sweep deletes by expiry.
-			{Name: "fs_upload_sessions_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}},
+			{Was: "fs_upload_sessions_expires", Columns: []records.IndexColumn{records.Key(ExpiresAt)}},
 		},
 	}
 }

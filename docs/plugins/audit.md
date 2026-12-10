@@ -10,7 +10,7 @@ You will have an append-only log of every change the records Store makes to file
 
 ## Step 1 — Install the plugin
 
-Pass `audit.New()` to `records.WithPlugins`. `Migrate` creates `fs_audit` next to the core tables.
+Pass `audit.New()` to `records.WithPlugins`. `Migrate` creates `fs_audits` next to the core tables.
 
 <!-- ds:block id=newstore-4az2gwj7 -->
 **newStore** · [`examples/records-audit/main.go:97-107`](../../examples/records-audit/main.go#L97-L107)
@@ -30,7 +30,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *au
 ```
 <!-- /ds:block hash=d59042 -->
 
-Check: `Migrate` reports `fs_audit` and `fs_audit_chain` among the tables it created for `ubgo/filesystem/records/audit` on the first run, and nothing on the next.
+Check: `Migrate` reports `fs_audits` and `fs_audit_chains` among the tables it created for `ubgo/filesystem/records/audit` on the first run, and nothing on the next.
 
 ## Step 2 — Name the actor once per request
 
@@ -252,8 +252,8 @@ au := audit.New(
 ```
 
 - **Access log.** With `WithAccessLog(sample)` the plugin is also a `records.ServeHooks` and logs the reads handlers report with `Store.Served`: links handed out by recordshttp, share links followed, variants served. Their kind is the `records.ServeKind` (`access.link`, `access.share`, `access.variant`, `access.stream`) and `Detail["bytes"]` the bytes handed out. Reads outnumber changes, so pass a sampler: `audit.SampleRate(r)` keeps a fraction, or a func of your own keeps what matters (every read of a confidential file, no thumbnails).
-- **Hash chain.** With `WithHashChain(key)` each entry gets `Seq`, its place in its scope's chain, and an HMAC-SHA256 under `key` over its fields and the previous entry's hash. `Verify(ctx, store, scope)` walks the chain and returns `conflict` wrapping `audit.ErrChainBroken` at the first entry edited, deleted, reordered or inserted behind the plugin's back, and when the newest entries were cut off. The chain's row in `fs_audit_chain` (its head and prune anchor) carries a MAC under the same key, so cutting off the newest entries or faking a prune by rewriting that row is caught too, and a write that finds the row altered is refused rather than sealing the forgery. Keep the key outside the database: without it (`nil`), the chain catches edits that did not recompute it, but someone who can rewrite every row could rebuild it. The scope's lock is taken mid-transaction, when the change emits its event; on Postgres and MySQL that can deadlock with another transaction's row locks, and the aborted one returns `unavailable` (`records.IsLockConflict`): run the whole transaction again.
-- **Change feed.** `Changes(ctx, store, audit.ChangeQuery{Scope: s, Cursor: c})` returns the scope's changes (reads left out) after a cursor, oldest first, and a `NextCursor` to continue from. The cursor is the entry's sequence number, stored in the table, so it means the same after a restart or on another machine. It never skips a commit that lands out of order: a scope's next number is taken by an `UPDATE` of its `fs_audit_chain` row, and the row stays locked until the change's transaction commits, so change N+1 cannot be numbered before change N has committed, and a rolled-back change gives its number back, leaving no gap. The price is that a scope's writes are serialized, which is why the chain is opt-in.
+- **Hash chain.** With `WithHashChain(key)` each entry gets `Seq`, its place in its scope's chain, and an HMAC-SHA256 under `key` over its fields and the previous entry's hash. `Verify(ctx, store, scope)` walks the chain and returns `conflict` wrapping `audit.ErrChainBroken` at the first entry edited, deleted, reordered or inserted behind the plugin's back, and when the newest entries were cut off. The chain's row in `fs_audit_chains` (its head and prune anchor) carries a MAC under the same key, so cutting off the newest entries or faking a prune by rewriting that row is caught too, and a write that finds the row altered is refused rather than sealing the forgery. Keep the key outside the database: without it (`nil`), the chain catches edits that did not recompute it, but someone who can rewrite every row could rebuild it. The scope's lock is taken mid-transaction, when the change emits its event; on Postgres and MySQL that can deadlock with another transaction's row locks, and the aborted one returns `unavailable` (`records.IsLockConflict`): run the whole transaction again.
+- **Change feed.** `Changes(ctx, store, audit.ChangeQuery{Scope: s, Cursor: c})` returns the scope's changes (reads left out) after a cursor, oldest first, and a `NextCursor` to continue from. The cursor is the entry's sequence number, stored in the table, so it means the same after a restart or on another machine. It never skips a commit that lands out of order: a scope's next number is taken by an `UPDATE` of its `fs_audit_chains` row, and the row stays locked until the change's transaction commits, so change N+1 cannot be numbered before change N has committed, and a rolled-back change gives its number back, leaving no gap. The price is that a scope's writes are serialized, which is why the chain is opt-in.
 - **Retention floor.** `WithRetentionFloor(d)` makes `Prune` and `PruneScope` refuse, with `invalid_argument` and deleting nothing, any cutoff later than the Store's clock minus `d`. `Verify` refuses a chain whose prune anchor is younger than the floor. With the chain, pruning deletes a scope's oldest entries in sequence order and records the last deleted entry's hash and time as the chain's anchor, so `Verify` still checks what remains, and `Changes` refuses (`not_found`) a cursor older than the anchor rather than silently skipping what was pruned.
 
 ### Step 8 — Turn on the chain and the access log
@@ -366,7 +366,7 @@ Try it: [`examples/records-audit`](../../examples/records-audit) runs this secti
 
 ## The table
 
-`fs_audit`, created by the migration `audit/0001_audit`; `audit/0002_audit_subject_detail` adds `subject` and `detail` (entries written before it read back with neither):
+`fs_audits`, created by the migration `audit/0001_audit`; `audit/0002_audit_subject_detail` adds `subject` and `detail` (entries written before it read back with neither):
 
 | Column | Type (Postgres / MySQL / SQLite) | Holds |
 |---|---|---|
@@ -380,7 +380,7 @@ Try it: [`examples/records-audit`](../../examples/records-audit) runs this secti
 | `subject` | key | a plugin event's `Subject`, `""` otherwise |
 | `detail` | `TEXT` / `MEDIUMTEXT` / `TEXT` | a plugin event's `Detail` as a JSON object, `""` when it has none |
 
-Migration `audit/0003_audit_chain` adds `seq`, `prev_hash` and `hash` (`0`, `""`, `""` for entries written without the chain), the index `(scope, seq)`, and the table `fs_audit_chain` (one row per chained scope: the head, the prune anchor and its time, when the chain began, and a MAC over all of it). Migration `audit/0004_audit_keys_source` adds `key_id`, `source_channel`, `source_client` and `source_ip` to `fs_audit` and `key_id` to `fs_audit_chain`, all `""` without `WithHashChainKeyring` and `WithSource`.
+Migration `audit/0003_audit_chain` adds `seq`, `prev_hash` and `hash` (`0`, `""`, `""` for entries written without the chain), the index `(scope, seq)`, and the table `fs_audit_chains` (one row per chained scope: the head, the prune anchor and its time, when the chain began, and a MAC over all of it). Migration `audit/0004_audit_keys_source` adds `key_id`, `source_channel`, `source_client` and `source_ip` to `fs_audits` and `key_id` to `fs_audit_chains`, all `""` without `WithHashChainKeyring` and `WithSource`.
 
 Indexes: `(scope, at, id)` for the scope feed, `(scope, file_id, at, id)` for a file's history, `(scope, actor, at, id)` for an actor's activity. The table has no foreign key to `fs_files`, on purpose: entries must outlive purged files. Apps may read and join it freely (it holds no secrets), but write it only through the plugin.
 

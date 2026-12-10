@@ -26,15 +26,15 @@ CREATE TABLE fs_files (
     checksums TEXT NULL
 );
 
-CREATE INDEX fs_files_scope_created ON fs_files (scope, created_at, id);
+CREATE INDEX fsfile_scope_created_at_id ON fs_files (scope, created_at, id);
 
-CREATE INDEX fs_files_scope_sha256 ON fs_files (scope, sha256);
+CREATE INDEX fsfile_scope_sha256 ON fs_files (scope, sha256);
 
-CREATE INDEX fs_files_scope_status ON fs_files (scope, status);
+CREATE INDEX fsfile_scope_status ON fs_files (scope, status);
 
-CREATE INDEX fs_files_object ON fs_files (disk, storage_key);
+CREATE INDEX fsfile_disk_storage_key ON fs_files (disk, storage_key);
 
-CREATE INDEX fs_files_expires ON fs_files (expires_at);
+CREATE INDEX fsfile_expires_at ON fs_files (expires_at);
 
 CREATE TABLE fs_attachments (
     id TEXT NOT NULL PRIMARY KEY,
@@ -47,6 +47,6 @@ CREATE TABLE fs_attachments (
     created_at TIMESTAMPTZ NOT NULL
 );
 
-CREATE UNIQUE INDEX fs_attachments_owner ON fs_attachments (scope, owner_type, owner_id, role, file_id);
+CREATE UNIQUE INDEX fsattachment_scope_owner_type_owner_id_role_file_id ON fs_attachments (scope, owner_type, owner_id, role, file_id);
 
-CREATE INDEX fs_attachments_file ON fs_attachments (file_id);
+CREATE INDEX fsattachment_file_id ON fs_attachments (file_id);

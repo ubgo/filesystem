@@ -24,6 +24,8 @@ vars:
   PG_DSN: 'postgres://postgres:root@localhost:5432/filesystem_test?sslmode=disable'
   # compose.yml's throwaway MySQL (profile mysql).
   MYSQL_DSN: 'root:filesystem@tcp(127.0.0.1:33071)'
+  # compose.yml's throwaway Postgres 18 (profile pg18).
+  PG18_DSN: 'postgres://postgres@127.0.0.1:55418/filesystem_test?sslmode=disable'
   S3_TEST_DSN: 's3://filesystem-test?region=us-east-1&endpoint=http://127.0.0.1:{{.SEAWEED_PORT}}&path_style=true&prune_prefixes=true&conditional_write=true&tagging=true'
   # compose.yml's throwaway Redis (profile redis), for the Asynq adapter.
   REDIS_ADDR: '127.0.0.1:63790'
@@ -41,6 +43,8 @@ tasks:
     cmds:
       - test -f go.work || go work init
       - go work use -r .
+      # The upgrade fixtures' generator is pinned to earlier releases and builds with GOWORK=off only.
+      - go work edit -dropuse=./records/testdata/upgrade/gen
 
   build:
     desc: Compile every package of every module
@@ -184,7 +188,7 @@ tasks:
 
   services:down:
     desc: Remove every container of this repository's compose.yml, with its volumes (the test tasks already do this after each run)
-    cmds: ['docker compose --profile s3 --profile rustfs --profile azure --profile clamav --profile mysql --profile redis down -v --remove-orphans']
+    cmds: ['docker compose --profile s3 --profile rustfs --profile azure --profile clamav --profile mysql --profile pg18 --profile redis down -v --remove-orphans']
 
   test:s3:
     desc: Run the S3 conformance suite and the pinned-headers check against a throwaway SeaweedFS (signature checks on), then remove it
@@ -220,18 +224,22 @@ tasks:
       - 'PGPASSWORD=root psql -h localhost -U postgres -d postgres -Atc "select 1 from pg_database where datname=''filesystem_test''" | grep -q 1 || PGPASSWORD=root psql -h localhost -U postgres -d postgres -c "CREATE DATABASE filesystem_test"'
 
   test:engines:
-    desc: Run the records module (core, its plugins and recordshttp), adapters/sqlblob, contrib/imaging (variants, dimensions) and contrib/videoplatform on SQLite, Postgres and a throwaway MySQL; each test gets its own schema or database (records/recordstest), and the MySQL container is removed afterwards
+    desc: Run the records module (core, its plugins and recordshttp), adapters/sqlblob, contrib/imaging (variants, dimensions) and contrib/videoplatform on SQLite, Postgres 17 (the host's), a throwaway Postgres 18 and a throwaway MySQL; each test gets its own schema or database (records/recordstest), and the containers are removed afterwards
     deps: [work, engines:pg]
     cmds:
-      - defer: docker compose --profile mysql down -v
+      - defer: docker compose --profile mysql --profile pg18 down -v
       - task: services:up
         vars: {PROFILE: mysql}
+      - task: services:up
+        vars: {PROFILE: pg18}
       - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && testlock go test -count=1 ./...
       - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=postgres FILESYSTEM_RECORDS_PG_DSN='{{.PG_DSN}}' testlock go test -count=1 ./...
       # River's integration test migrates River into a schema of its own on the host Postgres and drops it.
       - cd jobs/river && FILESYSTEM_RIVER_PG_DSN='{{.PG_DSN}}' testlock go test -count=1 ./...
+      - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
+        cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=postgres FILESYSTEM_RECORDS_PG_DSN='{{.PG18_DSN}}' testlock go test -count=1 ./...
       - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=mysql FILESYSTEM_RECORDS_MYSQL_DSN='{{.MYSQL_DSN}}' testlock go test -count=1 ./...
 

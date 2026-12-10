@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func locksTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: Locks,
+		Type:  "FsFolderLock",
 		Columns: []records.ColumnSpec{
 			records.Column(LockScope, types.Key),
 			records.Column(LockVersion, types.Int),

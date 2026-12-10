@@ -160,6 +160,11 @@ func ViewOnce(v int64) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldViewOnce, v))
 }
 
+// Checksums applies equality check predicate on the "checksums" field. It's identical to ChecksumsEQ.
+func Checksums(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldChecksums, v))
+}
+
 // ScopeEQ applies the EQ predicate on the "scope" field.
 func ScopeEQ(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldScope, v))
@@ -1288,6 +1293,81 @@ func ViewOnceLT(v int64) predicate.File {
 // ViewOnceLTE applies the LTE predicate on the "view_once" field.
 func ViewOnceLTE(v int64) predicate.File {
 	return predicate.File(sql.FieldLTE(FieldViewOnce, v))
+}
+
+// ChecksumsEQ applies the EQ predicate on the "checksums" field.
+func ChecksumsEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldChecksums, v))
+}
+
+// ChecksumsNEQ applies the NEQ predicate on the "checksums" field.
+func ChecksumsNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldChecksums, v))
+}
+
+// ChecksumsIn applies the In predicate on the "checksums" field.
+func ChecksumsIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldChecksums, vs...))
+}
+
+// ChecksumsNotIn applies the NotIn predicate on the "checksums" field.
+func ChecksumsNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldChecksums, vs...))
+}
+
+// ChecksumsGT applies the GT predicate on the "checksums" field.
+func ChecksumsGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldChecksums, v))
+}
+
+// ChecksumsGTE applies the GTE predicate on the "checksums" field.
+func ChecksumsGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldChecksums, v))
+}
+
+// ChecksumsLT applies the LT predicate on the "checksums" field.
+func ChecksumsLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldChecksums, v))
+}
+
+// ChecksumsLTE applies the LTE predicate on the "checksums" field.
+func ChecksumsLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldChecksums, v))
+}
+
+// ChecksumsContains applies the Contains predicate on the "checksums" field.
+func ChecksumsContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldChecksums, v))
+}
+
+// ChecksumsHasPrefix applies the HasPrefix predicate on the "checksums" field.
+func ChecksumsHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldChecksums, v))
+}
+
+// ChecksumsHasSuffix applies the HasSuffix predicate on the "checksums" field.
+func ChecksumsHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldChecksums, v))
+}
+
+// ChecksumsIsNil applies the IsNil predicate on the "checksums" field.
+func ChecksumsIsNil() predicate.File {
+	return predicate.File(sql.FieldIsNull(FieldChecksums))
+}
+
+// ChecksumsNotNil applies the NotNil predicate on the "checksums" field.
+func ChecksumsNotNil() predicate.File {
+	return predicate.File(sql.FieldNotNull(FieldChecksums))
+}
+
+// ChecksumsEqualFold applies the EqualFold predicate on the "checksums" field.
+func ChecksumsEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldChecksums, v))
+}
+
+// ChecksumsContainsFold applies the ContainsFold predicate on the "checksums" field.
+func ChecksumsContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldChecksums, v))
 }
 
 // HasAttachments applies the HasEdge predicate on the "attachments" edge.

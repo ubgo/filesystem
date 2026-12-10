@@ -26,11 +26,14 @@
 package sqlc
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"path"
 	"regexp"
+	"strings"
 	"testing/fstest"
 
 	"github.com/ubgo/filesystem"
@@ -86,23 +89,58 @@ func Queries(engine string) (string, error) {
 	return string(shared) + "\n" + string(pages), errors.Join(sharedErr, pagesErr)
 }
 
-// objectPrefix starts the name of every records table and index; it is
+// objectPrefix starts the name of every records table; it is
 // records.ObjectPrefix (the tests check it), repeated here because this
 // module imports the core module only.
 const objectPrefix = "fs_"
 
-// objectName finds the names a mapping applies to in the SQL files: whole
-// words starting with objectPrefix, as records maps the SQL it renders.
+// objectName finds the table names a mapping applies to in the SQL files:
+// whole words starting with objectPrefix, as records maps the SQL it renders.
 var objectName = regexp.MustCompile(`\b` + objectPrefix + `[A-Za-z0-9_]*`)
 
-// MapNames returns sql with every records table and index name (a word
-// starting with "fs_") replaced by names(name), the Store's
-// records.TableNamer (a records.TableNamer is assignable to the
-// parameter). A nil names returns sql unchanged.
+// typeIndexTables is the default table of each records type whose indexes
+// the SQL files create, by the type in lower case, which starts each of
+// their names (the convention's index names: fsfile_scope_created_at_id).
+var typeIndexTables = map[string]string{"fsfile": "fs_files", "fsattachment": "fs_attachments"}
+
+// typeIndexName finds the convention index names in the SQL files.
+var typeIndexName = regexp.MustCompile(`\b(?:fsfile|fsattachment)_[A-Za-z0-9_]*`)
+
+// maxObjectNameBytes is records.MaxObjectNameBytes (the tests check it).
+const maxObjectNameBytes = 63
+
+// mapIndex is records.IndexName for the index named name (a convention index
+// name of a records table) under names, repeated here because this module
+// imports the core module only; TestMapIndexIsRecords holds the two equal.
+// The index follows its table: the prefix a prefixing mapping puts before
+// it, or the table's mapped name without its underscores; a name longer
+// than maxObjectNameBytes keeps its first bytes and ends in a hash.
+func mapIndex(names func(name string) string, name string) string {
+	typ, cols, _ := strings.Cut(name, "_")
+	table := typeIndexTables[typ]
+	mapped := names(table)
+	base := strings.ReplaceAll(mapped, "_", "")
+	if prefix, ok := strings.CutSuffix(mapped, table); ok {
+		base = prefix + typ
+	}
+	out := base + "_" + cols
+	if len(out) <= maxObjectNameBytes {
+		return out
+	}
+	sum := sha256.Sum256([]byte(out))
+	return out[:maxObjectNameBytes-9] + "_" + hex.EncodeToString(sum[:])[:8]
+}
+
+// MapNames returns sql with every records table name (a word starting with
+// "fs_") replaced by names(name), the Store's records.TableNamer (a
+// records.TableNamer is assignable to the parameter), and every index name
+// replaced by the name records gives it under that mapping
+// (records.IndexName). A nil names returns sql unchanged.
 func MapNames(sql string, names func(name string) string) string {
 	if names == nil {
 		return sql
 	}
+	sql = typeIndexName.ReplaceAllStringFunc(sql, func(name string) string { return mapIndex(names, name) })
 	return objectName.ReplaceAllStringFunc(sql, names)
 }
 

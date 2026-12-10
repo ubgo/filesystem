@@ -42,12 +42,12 @@ func mustBreak(t *testing.T, p *audit.Plugin, e *env, why string) {
 
 func TestVerifyDetectsTampering(t *testing.T) {
 	for _, tc := range []struct{ name, sql, why string }{
-		{"edited", "UPDATE fs_audit SET actor = 'someone-else' WHERE seq = 2", "entry 2"},
-		{"deleted", "DELETE FROM fs_audit WHERE seq = 2", "expected entry 2"},
-		{"truncated", "DELETE FROM fs_audit WHERE seq = 3", "head is entry 3"},
-		{"reordered", "UPDATE fs_audit SET seq = CASE seq WHEN 1 THEN 2 WHEN 2 THEN 1 ELSE seq END", "does not follow"},
-		{"inserted", "INSERT INTO fs_audit (id, scope, at, actor, kind, file_id, attachment_id, owner_type, owner_id, role, subject, detail) VALUES ('aud_x', 't', '2030-01-01 00:00:00', '', 'file.purged', '', '', '', '', '', '', '')", "unchained"},
-		{"head deleted", "DELETE FROM fs_audit_chain", "no chain head"},
+		{"edited", "UPDATE fs_audits SET actor = 'someone-else' WHERE seq = 2", "entry 2"},
+		{"deleted", "DELETE FROM fs_audits WHERE seq = 2", "expected entry 2"},
+		{"truncated", "DELETE FROM fs_audits WHERE seq = 3", "head is entry 3"},
+		{"reordered", "UPDATE fs_audits SET seq = CASE seq WHEN 1 THEN 2 WHEN 2 THEN 1 ELSE seq END", "does not follow"},
+		{"inserted", "INSERT INTO fs_audits (id, scope, at, actor, kind, file_id, attachment_id, owner_type, owner_id, role, subject, detail) VALUES ('aud_x', 't', '2030-01-01 00:00:00', '', 'file.purged', '', '', '', '', '', '', '')", "unchained"},
+		{"head deleted", "DELETE FROM fs_audit_chains", "no chain head"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := chained(t)
@@ -76,7 +76,7 @@ func TestPruneKeepsTheChainVerifiable(t *testing.T) {
 	mustVerify(t, e, 1)
 	// The anchor catches an old entry deleted by anything but Prune.
 	e.file(t.Context(), t, scope, "d")
-	testdb.Exec(t, e.db, "DELETE FROM fs_audit WHERE seq = 3")
+	testdb.Exec(t, e.db, "DELETE FROM fs_audits WHERE seq = 3")
 	mustBreak(t, e.p, e, "expected entry 3")
 }
 
@@ -201,8 +201,8 @@ func TestAccessLog(t *testing.T) {
 // forgery.
 func TestChainHeadIsAuthenticated(t *testing.T) {
 	for _, tc := range []struct{ name, sql string }{
-		{"tail cut", "DELETE FROM fs_audit WHERE seq = 3; UPDATE fs_audit_chain SET seq = 2, head = (SELECT hash FROM fs_audit WHERE seq = 2)"},
-		{"faked prune", "UPDATE fs_audit_chain SET anchor_seq = 2, anchor_hash = (SELECT hash FROM fs_audit WHERE seq = 2); DELETE FROM fs_audit WHERE seq <= 2"},
+		{"tail cut", "DELETE FROM fs_audits WHERE seq = 3; UPDATE fs_audit_chains SET seq = 2, head = (SELECT hash FROM fs_audits WHERE seq = 2)"},
+		{"faked prune", "UPDATE fs_audit_chains SET anchor_seq = 2, anchor_hash = (SELECT hash FROM fs_audits WHERE seq = 2); DELETE FROM fs_audits WHERE seq <= 2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := chained(t)

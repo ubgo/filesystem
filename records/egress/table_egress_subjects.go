@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func subjectTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: SubjectTable,
+		Type:  "FsEgressSubject",
 		Columns: []records.ColumnSpec{
 			records.Column(SubjectScope, types.Key),
 			records.Column(SubjectKind, types.Short),
@@ -21,7 +22,7 @@ func subjectTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(SubjectScope), records.Key(SubjectKind), records.Key(SubjectID), records.Key(SubjectDay)},
 		Indexes: []records.Index{
 			// Prune deletes the buckets before a day, across scopes.
-			{Name: "fs_egress_subjects_day", Columns: []records.IndexColumn{records.Key(SubjectDay)}},
+			{Was: "fs_egress_subjects_day", Columns: []records.IndexColumn{records.Key(SubjectDay)}},
 		},
 	}
 }

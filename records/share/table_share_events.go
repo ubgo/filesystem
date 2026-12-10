@@ -9,6 +9,7 @@ import "github.com/ubgo/filesystem/records"
 func eventsTable(types records.SQLTypes) records.Table {
 	return records.Table{
 		Table: EventsTable,
+		Type:  "FsShareEvent",
 		Columns: []records.ColumnSpec{
 			records.Column(EventID, types.Key),
 			records.Column(EventScope, types.Key),
@@ -19,7 +20,7 @@ func eventsTable(types records.SQLTypes) records.Table {
 		PrimaryKey: []records.IndexColumn{records.Key(EventID)},
 		Indexes: []records.Index{
 			// Stats reads one link's uses, newest first, paged by (at, id).
-			{Name: "fs_share_events_share", Columns: []records.IndexColumn{records.Key(EventShareID), records.Key(EventAt), records.Key(EventID)}},
+			{Was: "fs_share_events_share", Columns: []records.IndexColumn{records.Key(EventShareID), records.Key(EventAt), records.Key(EventID)}},
 		},
 	}
 }

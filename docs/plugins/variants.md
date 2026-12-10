@@ -431,12 +431,12 @@ For truly arbitrary sizes (an editor's crop tool, a CDN that resizes on the fly)
 |---|---|
 | `id` | `var_…` |
 | `scope`, `file_id` | The file it was made from |
-| `name`, `digest` | Declared name and the transform's digest; unique with `file_id` (`fs_variants_file_name_digest`) |
+| `name`, `digest` | Declared name and the transform's digest; unique with `file_id` (`fsvariant_file_id_name_digest`) |
 | `disk`, `storage_key` | Where the variant's object is |
 | `content_type`, `size`, `width`, `height` | The generated image |
 | `created_at` | When it was generated |
 
-Indexes: `fs_variants_file_name_digest` (unique) and `fs_variants_scope` on `scope` (migration `0002_variants_scope`), which `HeldBytes` sums by.
+Indexes: `fsvariant_file_id_name_digest` (unique) and `fsvariant_scope` on `scope` (migration `0002_variants_scope`), which `HeldBytes` sums by.
 
 ## With other plugins
 
@@ -444,7 +444,7 @@ Indexes: `fs_variants_file_name_digest` (unique) and `fs_variants_scope` on `sco
 - [Dimensions](dimensions.md) records the original's size; variants record their own `width` and `height`.
 - Moving one file to another disk with `records.Store.MoveFile` takes along the variants on the file's own disk; those `WithLocation` put on another disk stay where they are. The plugin implements `records.FileDiskMover`: inside the move's transaction it copies each variant object to the new disk under the same key (checking its size), points the variant rows at the new disk, and deletes the old objects after the commit. If the move rolls back, the copies are deleted again, so a failed move leaves the variants where they were. Quota hears nothing, since the bytes held do not change.
 - Renaming a disk with `records.Store.RenameDisk` moves variant rows with the files: the plugin implements `records.DiskRenamer` and rewrites `fs_variants.disk` in the same transaction, so a failure rolls the whole rename back.
-- [Quota](quota.md) counts recorded files only by default. With `quota.WithHeldObjects()` it counts variants too: every generated variant is reported with `records.Store.Hold` in the transaction that records its row, and released with `Store.Release` when its row goes (replace, visibility change, trash, prune, purge). A scope at its byte limit then gets `quota_exceeded` (`507` over HTTP) when a new variant would be generated; nothing is recorded and the written object is deleted, while variants already generated keep being served. `HeldBytes` (the scope's total, read through the `fs_variants_scope` index) lets `quota.Recount` include them; turning the option on over existing variants needs a `Recount` of every scope.
+- [Quota](quota.md) counts recorded files only by default. With `quota.WithHeldObjects()` it counts variants too: every generated variant is reported with `records.Store.Hold` in the transaction that records its row, and released with `Store.Release` when its row goes (replace, visibility change, trash, prune, purge). A scope at its byte limit then gets `quota_exceeded` (`507` over HTTP) when a new variant would be generated; nothing is recorded and the written object is deleted, while variants already generated keep being served. `HeldBytes` (the scope's total, read through the `fsvariant_scope` index) lets `quota.Recount` include them; turning the option on over existing variants needs a `Recount` of every scope.
 
 ## What can go wrong
 

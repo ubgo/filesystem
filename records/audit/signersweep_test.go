@@ -84,7 +84,7 @@ func TestSignerFailureAtEveryMAC(t *testing.T) {
 	if n := sweepMACs(t, sig, create("b")); n != 3 {
 		t.Errorf("a later entry failed at %d MAC calls, want the head check, its hash and the seal", n)
 	}
-	if e.count(t, "fs_audit") != 2 || e.count(t, "fs_files") != 2 {
+	if e.count(t, "fs_audits") != 2 || e.count(t, "fs_files") != 2 {
 		t.Fatal("a failed MAC left a change committed")
 	}
 	mustVerify(t, e, 2)
