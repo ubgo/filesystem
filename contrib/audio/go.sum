@@ -36,8 +36,8 @@ github.com/stretchr/testify v1.8.1 h1:w7B6lhMri9wdJUVmEZPGGhZzrYTPvgJArz7wNPgYKs
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
 github.com/ubgo/filesystem v0.1.0 h1:bnKNKb2s81Th/1SLF/G5yiF+C00a4RezX22QCl1Pjvc=
 github.com/ubgo/filesystem v0.1.0/go.mod h1:sbJALWEr3TZG7rqN0DRzeQRj8F8sucY5o/QgBFcMNAU=
-github.com/ubgo/filesystem/contrib/video v0.1.3 h1:icUDDXyWrLHKIvD6eUY15cyiUpN7v0U8XwxH9FXAYGs=
-github.com/ubgo/filesystem/contrib/video v0.1.3/go.mod h1:t4irxTARM/t3PCxuZc1VITagn9cbSa8UWvFHH8uHfLE=
+github.com/ubgo/filesystem/contrib/video v0.1.4 h1:4LoDD6jcZjgasBWwy8oPQ/aD7PQj5EdYe7OrUHaAV34=
+github.com/ubgo/filesystem/contrib/video v0.1.4/go.mod h1:0PaOruZ2sKAjLGJzXDHT1hkN9rLYwaU2WdlSwBBZIaE=
 github.com/ubgo/filesystem/records v0.1.12 h1:3bzoolerrxAtYaM2Rd3DRt/zxOD9zrQpZO0jIicfGRE=
 github.com/ubgo/filesystem/records v0.1.12/go.mod h1:oe4CU69olNiWEPEhoE7YmmKGOfH4k07X4/P7Groy29k=
 github.com/ubgo/sqlb v0.1.11 h1:adF7EmFcLi666vrnurFxy3eWcazppJK+f5CFyLP+qEQ=
