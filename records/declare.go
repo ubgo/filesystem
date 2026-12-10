@@ -130,8 +130,8 @@ type Index struct {
 	Name    string
 	Unique  bool
 	Columns []IndexColumn
-	// Was is the index's default name in an earlier release (before the naming convention
-	// naming), or empty for one that never had another. Migrate renames an
+	// Was is the index's default name in an earlier release (before the naming
+	// convention), or empty for one that never had another. Migrate renames an
 	// index of that name, under the Store's mapping, to this one in place
 	// (a contrib/migrate rename hint), so a database the earlier release
 	// made keeps it without a rebuild; on a database without it the hint

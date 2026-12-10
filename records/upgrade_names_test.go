@@ -15,7 +15,7 @@ import (
 	"github.com/ubgo/sqlb/contrib/migrate"
 )
 
-// The upgrade to the naming convention.s names from a database the release before
+// The upgrade to the naming convention's names from a database the release before
 // made. records v0.1.11 created and migrated every table in auto mode under
 // its earlier name (fs_audit, fs_files_scope_created), with every owner's
 // state rows in the central ledger and the numbered releases' ledgers
@@ -36,8 +36,8 @@ func upgradePlugins(t *testing.T) []records.Plugin {
 	return out
 }
 
-// formerTableNames is the default name each renamed table had before the naming convention
-// naming; every other table kept its name.
+// formerTableNames is the default name each renamed table had before the naming
+// convention; every other table kept its name.
 var formerTableNames = map[string]string{
 	"fs_audit":                 audit.TableNameAudit,
 	"fs_audit_chain":           audit.TableNameChain,

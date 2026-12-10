@@ -134,7 +134,7 @@ func (p *Plugin) Name() string { return PluginName }
 const MigrationOwner = "ubgo/filesystem/records/tags"
 
 // Generation is the generation of the plugin's declared tables: 1 for the
-// shape its numbered migrations left, 2 for the naming convention.s names
+// shape its numbered migrations left, 2 for the naming convention's names
 // (records.IndexName), to which Migrate renames an earlier database in
 // place. Raise it with every change to them; TestGenerations fails the
 // change that forgets.

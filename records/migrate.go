@@ -52,7 +52,7 @@ const (
 const MigrationOwner = "ubgo/filesystem/records"
 
 // Generation is the generation of the core's declared tables: 1 for the
-// shape the numbered migrations left (0001 to 0007), 2 for the naming convention.s names
+// shape the numbered migrations left (0001 to 0007), 2 for the naming convention's names
 // (records.IndexName), to which Migrate renames an earlier database in
 // place. Raise it with every change to them; TestGenerations fails the
 // change that forgets.

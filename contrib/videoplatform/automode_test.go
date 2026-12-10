@@ -29,7 +29,7 @@ func pluginStore(t *testing.T, db *sql.DB, d sqlb.Dialect, opts ...records.Optio
 // TestAutoMode_TheReleaseIsAdoptedWithOnlyRenames: a database the last
 // numbered release migrated (the core's and the plugin's migrations in
 // fs_sqlb_migrations) adopts with no change but the renames to
-// the naming convention.s names, every numbered row a baseline row, ends exactly as
+// the naming convention's names, every numbered row a baseline row, ends exactly as
 // a fresh install, and a second start writes nothing; the same under a
 // table prefix, and a fresh database gets the plugin's table.
 func TestAutoMode_TheReleaseIsAdoptedWithOnlyRenames(t *testing.T) {
