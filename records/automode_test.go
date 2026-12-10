@@ -1140,7 +1140,7 @@ func TestMaxTablePrefixFitsEveryName(t *testing.T) {
 }
 
 // TestIndexNamesAreEnts: every index the core and the bundled plugins
-// declare takes the naming convention.s name, the table's type in lower case and
+// declare takes the naming convention's name, the table's type in lower case and
 // its columns (records.IndexName), and under WithTablePrefix the prefix
 // before it; a name past MaxObjectNameBytes keeps its first bytes and ends
 // in a hash, the same on every call.

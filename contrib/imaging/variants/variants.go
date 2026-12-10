@@ -294,7 +294,7 @@ const (
 const MigrationOwner = "ubgo/filesystem/contrib/imaging/variants"
 
 // Generation is the generation of the plugin's declared table: 1 for the
-// shape its numbered migrations left, 2 for the naming convention.s names
+// shape its numbered migrations left, 2 for the naming convention's names
 // (records.IndexName), to which Migrate renames an earlier database in
 // place. Raise it with every change to it; TestGenerations fails the
 // change that forgets.

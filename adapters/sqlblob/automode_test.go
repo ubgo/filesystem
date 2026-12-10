@@ -176,7 +176,7 @@ func TestAutoMode_TheAppsOneAuto(t *testing.T) {
 	if err != nil || len(res.Adopted) != 7 {
 		t.Fatalf("the app's Auto = %v, %d adopted, %v; want 7 adopted", res.Applied.Text(), len(res.Adopted), err)
 	}
-	// records from the release with the naming convention.s names renames its own
+	// records from the release with the naming convention's names renames its own
 	// indexes; nothing else changes, sqlblob's table least of all.
 	for _, c := range res.Applied {
 		if c.Owner != records.MigrationOwner || (c.Kind != migrate.ChangeRenameTable && c.Kind != migrate.ChangeRenameIndex) {
