@@ -1,0 +1,17 @@
+func appStart(ctx context.Context, db *sql.DB, s *records.Store) ([]string, error) {
+	modules, err := s.Contributions()
+	if err != nil {
+		return nil, err
+	}
+	legacy, err := s.LegacyLedgers()
+	if err != nil {
+		return nil, err
+	}
+	id := sqlb.Col[string](appTable, "id")
+	app := migrate.Contribution{Owner: "acme/app", Generation: 1, Tables: []migrate.Table{
+		sqlite.CreateTable(appTable).Columns([]ddl.ColumnSpec{ddl.Column(id).As(ddl.RawType[string]("TEXT"))}).Clause(sqlite.PrimaryKey(id)),
+	}}
+	cfg := migrate.Config{Dialect: s.Dialect(), Legacy: legacy}
+	res, err := migrate.Auto(ctx, db, cfg, append(modules, app)...)
+	return applied(res), err
+}

@@ -170,62 +170,15 @@ type part struct {
 	c           Contribution
 }
 
-// coreContribution is the core's tables: fs_files and fs_attachments in
+// coreContribution is the core's tables, one file each (table_*.go), in
 // the shape migrations 0001 to 0007 left them.
 func (s *Store) coreContribution() (Contribution, error) {
-	t := TypesFor(s.Engine())
+	types := TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		Table{
-			Table: TableFiles,
-			Columns: []ColumnSpec{
-				Column(FileID, t.Key), Column(FileScope, t.Key), Column(FileDisk, t.Short), Column(FileKey, t.Long),
-				Column(FileFilename, t.Text), Column(FileContentType, t.Text), Column(FileSize, t.Int), Column(FileSHA256, t.Short),
-				Column(FileVisibility, t.Short), Column(FileMetadata, t.Doc), Column(FileCreatedAt, t.Timestamp), Column(FileDeletedAt, t.Timestamp),
-				Column(FileUploadedBy, t.Key).Default(""),
-				Column(FileStatus, t.Short).Default(StatusReady), Column(FileStatusDetail, t.Text).Default(""),
-				Column(FileSourceChannel, t.Short).Default(""), Column(FileSourceClient, t.Text).Default(""), Column(FileSourceIP, t.Short).Default(""),
-				Column(FileExpiresAt, t.Timestamp), Column(FileViewOnce, t.Int).Default(0),
-				// Extra digests (upload.Policy.Checksums): nullable, so files
-				// stored before them, and files without any, read nil.
-				Column(FileChecksums, t.Doc),
-			},
-			PrimaryKey: []IndexColumn{Key(FileID)},
-			Indexes: []Index{
-				{Name: "fs_files_scope_created", Columns: []IndexColumn{Key(FileScope), Key(FileCreatedAt), Key(FileID)}},
-				{Name: "fs_files_scope_sha256", Columns: []IndexColumn{Key(FileScope), Key(FileSHA256)}},
-				// A retry job or an admin page lists one status of a large
-				// scope ("every failed file of this tenant").
-				{Name: "fs_files_scope_status", Columns: []IndexColumn{Key(FileScope), Key(FileStatus)}},
-				// Shared objects (blobs.go): every deletion asks whether
-				// another file still names the object, by disk and key.
-				// MySQL caps an index key at 3072 bytes, so it indexes the
-				// first objectKeyPrefix characters.
-				{Name: "fs_files_object", Columns: []IndexColumn{Key(FileDisk), KeyPrefix(FileKey, objectKeyPrefix)}},
-				// SweepExpired reads by expires_at across every scope.
-				{Name: "fs_files_expires", Columns: []IndexColumn{Key(FileExpiresAt)}},
-			},
-		},
-		Table{
-			Table: TableAttachments,
-			Columns: []ColumnSpec{
-				Column(AttachmentID, t.Key), Column(AttachmentScope, t.Key), Column(AttachmentFileID, t.Key), Column(AttachmentOwnerType, t.Short),
-				Column(AttachmentOwnerID, t.Key), Column(AttachmentRole, t.Short), Column(AttachmentPosition, t.Int), Column(AttachmentCreatedAt, t.Timestamp),
-			},
-			PrimaryKey: []IndexColumn{Key(AttachmentID)},
-			Indexes: []Index{
-				{Name: "fs_attachments_owner", Unique: true, Columns: []IndexColumn{
-					Key(AttachmentScope), Key(AttachmentOwnerType), Key(AttachmentOwnerID), Key(AttachmentRole), Key(AttachmentFileID),
-				}},
-				{Name: "fs_attachments_file", Columns: []IndexColumn{Key(AttachmentFileID)}},
-			},
-		},
+		filesTable(types),
+		attachmentsTable(types),
 	)
 }
-
-// objectKeyPrefix is how many characters of storage_key MySQL indexes in
-// fs_files_object: 255 utf8mb4 characters are 1020 bytes, which with the
-// disk (256 bytes) stays under MySQL's 3072-byte key limit.
-const objectKeyPrefix = 255
 
 // parts is every owner the Store migrates, in order: the core, then each
 // Contributor plugin in installation order, each owner given the Store's

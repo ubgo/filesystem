@@ -42,25 +42,31 @@ The table and its columns are declared once as constants and `sqlb` typed column
 
 ## Step 2 — The table
 
-Declare the table once, in the shape this release needs, with `records.Table` from the same typed columns the plugin's queries use, so a column cannot be created under one name or type and read under another, and hand it to `s.Contribute` under the plugin's owner (named after its module) and generation. `records.TypesFor(s.Engine())` gives each engine's spelling of the types the library's own tables use: indexed keys short enough for MySQL's index limit and microsecond timestamps; on MySQL the Store also makes the table InnoDB with the byte-exact collation that keeps `a.png` and `A.png` apart. One declaration then serves all three engines ([Migrations](../records/migrations.md#step-6--tables-for-your-own-plugin)):
+Declare the table once, in the shape this release needs, with `records.Table` from the same typed columns the plugin's queries use, so a column cannot be created under one name or type and read under another, and hand it to `s.Contribute` under the plugin's owner (named after its module) and generation. `records.TypesFor(s.Engine())` gives each engine's spelling of the types the library's own tables use: indexed keys short enough for MySQL's index limit and microsecond timestamps; on MySQL the Store also makes the table InnoDB with the byte-exact collation that keeps `a.png` and `A.png` apart. One declaration then serves all three engines. Write it the way the bundled plugins do: one column per line in the table's order, a comment saying what one row is, and, for a plugin with several tables, one `table_<name>.go` file per table ([Migrations](../records/migrations.md#step-6--tables-for-your-own-plugin)):
 
 <!-- ds:block id=plugin-migrations-e4sm8uz8 -->
-**Plugin.Contribution** · [`examples/extending-records-plugin/main.go:117-127`](../../examples/extending-records-plugin/main.go#L117-L127)
+**Plugin.Contribution** · [`examples/extending-records-plugin/main.go:117-133`](../../examples/extending-records-plugin/main.go#L117-L133)
 
 ```go
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
+	// fs_legal_holds: one row is one file of a scope under a legal hold,
+	// who placed it, when and why. Every column is NOT NULL (none is a
+	// pointer). One column per line, in the table's order.
 	return s.Contribute(MigrationOwner, Generation, nil, records.Table{
 		Table: Table,
 		Columns: []records.ColumnSpec{
-			records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(Reason, t.Text),
-			records.Column(HeldBy, t.Key), records.Column(HeldAt, t.Timestamp),
+			records.Column(Scope, types.Key),
+			records.Column(FileID, types.Key),
+			records.Column(Reason, types.Text),
+			records.Column(HeldBy, types.Key),
+			records.Column(HeldAt, types.Timestamp),
 		},
 		PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(FileID)},
 	})
 }
 ```
-<!-- /ds:block hash=5c230d -->
+<!-- /ds:block hash=a418cc -->
 
 On an empty database, sqlb's auto mode creates it with:
 
@@ -86,7 +92,7 @@ migrations: acme/legalhold: table "fs_legal_holds", ubgo/filesystem/records: tab
 `Store.Exec`, `Store.One` and `Store.Each` run a `sqlb` statement on `Store.Conn(ctx)`: the open transaction when the context carries one, the database otherwise. Inside a hook they read and write within the operation being hooked:
 
 <!-- ds:block id=plugin-isheld-cews2uet -->
-**Plugin.isHeld** · [`examples/extending-records-plugin/main.go:135-144`](../../examples/extending-records-plugin/main.go#L135-L144)
+**Plugin.isHeld** · [`examples/extending-records-plugin/main.go:141-150`](../../examples/extending-records-plugin/main.go#L141-L150)
 
 ```go
 func (p *Plugin) isHeld(ctx context.Context, s *records.Store, scope, fileID string) (bool, error) {
@@ -105,7 +111,7 @@ func (p *Plugin) isHeld(ctx context.Context, s *records.Store, scope, fileID str
 A plugin's own operations open a transaction with `Store.Tx`. When the caller is already in one (an app that holds a file in the same transaction as its own rows), `Tx` joins it instead of starting another, so the hold commits or rolls back with the caller's work. `Store.AfterCommit` registers work that must only happen once the data is durable, such as telling someone; it runs at once when there is no transaction and never when it rolls back:
 
 <!-- ds:block id=plugin-hold-mg4j96bw -->
-**Plugin.Hold** · [`examples/extending-records-plugin/main.go:152-173`](../../examples/extending-records-plugin/main.go#L152-L173)
+**Plugin.Hold** · [`examples/extending-records-plugin/main.go:158-179`](../../examples/extending-records-plugin/main.go#L158-L179)
 
 ```go
 func (p *Plugin) Hold(ctx context.Context, s *records.Store, scope, fileID, reason string) error {
@@ -136,7 +142,7 @@ func (p *Plugin) Hold(ctx context.Context, s *records.Store, scope, fileID, reas
 `records.IsUniqueViolation` recognises a duplicate key on all three engines, so a second hold of the same file becomes `exists` rather than a driver-specific error. `s.Actor(ctx)` is who the request acts for: the application's `records.WithActorFunc` lookup, else the actor set with `records.WithActor`, the same one the Store records as `UploadedBy`. Read it there rather than with `records.ActorFrom`, so an application with its own lookup rules your plugin too.
 
 <!-- ds:block id=plugin-release-ce86gtzx -->
-**Plugin.Release** · [`examples/extending-records-plugin/main.go:177-187`](../../examples/extending-records-plugin/main.go#L177-L187)
+**Plugin.Release** · [`examples/extending-records-plugin/main.go:183-193`](../../examples/extending-records-plugin/main.go#L183-L193)
 
 ```go
 func (p *Plugin) Release(ctx context.Context, s *records.Store, scope, fileID string) error {
@@ -158,7 +164,7 @@ func (p *Plugin) Release(ctx context.Context, s *records.Store, scope, fileID st
 `BeforePurge` runs before a file's rows are deleted, for every path that purges. Its error rolls the purge back before any row or object is touched. The two other `FileHooks` methods must exist but may do nothing:
 
 <!-- ds:block id=plugin-beforepurge-az88amcp -->
-**Plugin.BeforePurge** · [`examples/extending-records-plugin/main.go:199-208`](../../examples/extending-records-plugin/main.go#L199-L208)
+**Plugin.BeforePurge** · [`examples/extending-records-plugin/main.go:205-214`](../../examples/extending-records-plugin/main.go#L205-L214)
 
 ```go
 func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.File) error {
@@ -179,7 +185,7 @@ func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.Fi
 `FileHooks` has no hook before a trash. Every change emits an event inside its own transaction, though, and an error from `OnEvent` rolls the change back, which makes events a veto point as well as a notification:
 
 <!-- ds:block id=plugin-onevent-7x79zumk -->
-**Plugin.OnEvent** · [`examples/extending-records-plugin/main.go:214-226`](../../examples/extending-records-plugin/main.go#L214-L226)
+**Plugin.OnEvent** · [`examples/extending-records-plugin/main.go:220-232`](../../examples/extending-records-plugin/main.go#L220-L232)
 
 ```go
 func (p *Plugin) OnEvent(ctx context.Context, s *records.Store, e records.Event) error {
@@ -203,7 +209,7 @@ Events are for in-transaction work: writes to your own tables (an audit row, a s
 ## Step 6 — Install and run
 
 <!-- ds:block id=newstore-ubxccq5d -->
-**newStore** · [`examples/extending-records-plugin/main.go:242-266`](../../examples/extending-records-plugin/main.go#L242-L266)
+**newStore** · [`examples/extending-records-plugin/main.go:248-272`](../../examples/extending-records-plugin/main.go#L248-L272)
 
 ```go
 func newStore(ctx context.Context, p *Plugin) (*records.Store, []string, error) {

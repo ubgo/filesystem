@@ -1,0 +1,14 @@
+func (n Notes) Contribution(s *records.Store) (records.Contribution, error) {
+	t := records.TypesFor(s.Engine())
+	cols := []records.ColumnSpec{records.Column(noteFileID, t.Key), records.Column(noteBody, t.Doc)}
+	generation := 1
+	if n.Release >= 2 {
+		cols = append(cols, records.Column(noteAuthor, t.Key).Default(""))
+		generation = 2
+	}
+	return s.Contribute(NotesOwner, generation, nil, records.Table{
+		Table:      notes,
+		Columns:    cols,
+		PrimaryKey: []records.IndexColumn{records.Key(noteFileID)},
+	})
+}

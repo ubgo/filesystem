@@ -245,43 +245,14 @@ const MigrationOwner = "ubgo/filesystem/records/audit"
 // TestGenerations fails the change that forgets.
 const Generation = 1
 
-// Contribution implements records.Contributor: fs_audit and fs_audit_chain
-// in the shape migrations 0001 to 0004 left them. Every column exists
-// whether or not an option that fills it is on, so turning one on later
-// needs no change. MySQL gives a TEXT column no literal default, so there
-// detail has none (0002 added it nullable, filled it with "" and made it
-// NOT NULL); every row holds "" or a JSON object.
+// Contribution implements records.Contributor: fs_audit and fs_audit_chain,
+// one file each (table_*.go), in the shape migrations 0001 to 0004 left
+// them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
-	detail := records.Column(Detail, t.Doc).Default("")
-	if s.Engine() == records.EngineMySQL {
-		detail = records.Column(Detail, t.Doc)
-	}
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Table,
-			Columns: []records.ColumnSpec{
-				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(At, t.Timestamp), records.Column(Actor, t.Key),
-				records.Column(Kind, t.Short), records.Column(FileID, t.Key), records.Column(AttachmentID, t.Key),
-				records.Column(OwnerType, t.Short), records.Column(OwnerID, t.Key), records.Column(Role, t.Short),
-				// 0002: the subject and detail plugin events fill
-				// (records.Event.Subject and Detail).
-				records.Column(Subject, t.Key).Default(""), detail,
-				// 0003: the hash chain (WithHashChain).
-				records.Column(Seq, t.Int).Default(0), records.Column(PrevHash, t.Key).Default(""), records.Column(Hash, t.Key).Default(""),
-				// 0004: the keyring's key id and the source (WithSource).
-				records.Column(KeyID, t.Short).Default(""), records.Column(SourceChannel, t.Short).Default(""),
-				records.Column(SourceClient, t.Text).Default(""), records.Column(SourceIP, t.Short).Default(""),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(ID)},
-			Indexes: []records.Index{
-				{Name: "fs_audit_scope", Columns: []records.IndexColumn{records.Key(Scope), records.Key(At), records.Key(ID)}},
-				{Name: "fs_audit_file", Columns: []records.IndexColumn{records.Key(Scope), records.Key(FileID), records.Key(At), records.Key(ID)}},
-				{Name: "fs_audit_actor", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Actor), records.Key(At), records.Key(ID)}},
-				{Name: "fs_audit_seq", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Seq)}},
-			},
-		},
-		chainTable(t),
+		auditTable(types, s.Engine()),
+		chainTable(types),
 	)
 }
 

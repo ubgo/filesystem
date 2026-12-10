@@ -198,20 +198,13 @@ const MigrationOwner = "ubgo/filesystem/records/egress"
 const Generation = 1
 
 // Contribution implements records.Contributor: fs_egress_daily and
-// fs_egress_subjects in the shape migrations 0001 and 0002 left them.
+// fs_egress_subjects, one file each (table_*.go), in the shape migrations
+// 0001 and 0002 left them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Table,
-			Columns: []records.ColumnSpec{
-				records.Column(Scope, t.Key), records.Column(Day, t.Short), records.Column(Bytes, t.Int), records.Column(Requests, t.Int),
-				records.Column(ReportedBytes, t.Int), records.Column(ReportedRequests, t.Int), records.Column(UpdatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(Scope), records.Key(Day)},
-			Indexes:    []records.Index{{Name: "fs_egress_daily_day", Columns: []records.IndexColumn{records.Key(Day), records.Key(Scope)}}},
-		},
-		subjectTable(t),
+		dailyTable(types),
+		subjectTable(types),
 	)
 }
 

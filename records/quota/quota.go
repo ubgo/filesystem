@@ -202,47 +202,15 @@ const MigrationOwner = "ubgo/filesystem/records/quota"
 const Generation = 1
 
 // Contribution implements records.Contributor: the usage, uploader usage,
-// reservation and dimension usage tables in the shape migrations 0001 to
-// 0004 left them.
+// reservation and dimension usage tables, one file each (table_*.go), in
+// the shape migrations 0001 to 0004 left them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Table,
-			Columns: []records.ColumnSpec{
-				records.Column(Scope, t.Key), records.Column(Bytes, t.Int), records.Column(Files, t.Int), records.Column(UpdatedAt, t.Timestamp),
-				records.Column(Reserved, t.Int).Default(0),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(Scope)},
-		},
-		records.Table{
-			Table: UploaderTable,
-			Columns: []records.ColumnSpec{
-				records.Column(UploaderScope, t.Key), records.Column(Uploader, t.Key), records.Column(UploaderBytes, t.Int),
-				records.Column(UploaderFiles, t.Int), records.Column(UploaderUpdatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(UploaderScope), records.Key(Uploader)},
-		},
-		records.Table{
-			Table: ReservationTable,
-			Columns: []records.ColumnSpec{
-				records.Column(ReservationID, t.Key), records.Column(ReservationScope, t.Key), records.Column(ReservationBytes, t.Int),
-				records.Column(ReservationExpiresAt, t.Timestamp), records.Column(ReservationCreatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(ReservationID)},
-			Indexes: []records.Index{
-				{Name: "fs_quota_reservations_scope", Columns: []records.IndexColumn{records.Key(ReservationScope)}},
-				{Name: "fs_quota_reservations_expires", Columns: []records.IndexColumn{records.Key(ReservationExpiresAt)}},
-			},
-		},
-		records.Table{
-			Table: DimensionTable,
-			Columns: []records.ColumnSpec{
-				records.Column(DimensionKey, t.Key), records.Column(DimensionBytes, t.Int), records.Column(DimensionFiles, t.Int),
-				records.Column(DimensionUpdatedAt, t.Timestamp),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(DimensionKey)},
-		},
+		usageTable(types),
+		uploaderTable(types),
+		reservationTable(types),
+		dimensionTable(types),
 	)
 }
 

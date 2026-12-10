@@ -296,40 +296,16 @@ const MigrationOwner = "ubgo/filesystem/records/share"
 const Generation = 1
 
 // Contribution implements records.Contributor: fs_shares and
-// fs_share_events in the shape migrations 0001 and 0002 left them.
-// ds:def id=plugin-contribution-anb3vku9
+// fs_share_events, one file each (table_*.go), in the shape migrations 0001
+// and 0002 left them.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 	if p.err != nil {
 		return records.Contribution{}, p.err
 	}
-	t := records.TypesFor(s.Engine())
+	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
-		records.Table{
-			Table: Table,
-			Columns: []records.ColumnSpec{
-				records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(FileID, t.Key), records.Column(TokenHash, t.Short),
-				records.Column(ExpiresAt, t.Timestamp), records.Column(MaxDownloads, t.Int), records.Column(Downloads, t.Int),
-				records.Column(RevokedAt, t.Timestamp), records.Column(CreatedAt, t.Timestamp),
-				records.Column(PasswordHash, t.Text).Default(""), records.Column(TargetKind, t.Short).Default(KindFile),
-				records.Column(TargetRef, t.Key).Default(""), records.Column(Mode, t.Short).Default(ModeDownload),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(ID)},
-			Indexes: []records.Index{
-				{Name: "fs_shares_token", Unique: true, Columns: []records.IndexColumn{records.Key(TokenHash)}},
-				{Name: "fs_shares_file", Columns: []records.IndexColumn{records.Key(FileID)}},
-			},
-		},
-		records.Table{
-			Table: EventsTable,
-			Columns: []records.ColumnSpec{
-				records.Column(EventID, t.Key), records.Column(EventScope, t.Key), records.Column(EventShareID, t.Key),
-				records.Column(EventAt, t.Timestamp), records.Column(EventViewer, t.Key),
-			},
-			PrimaryKey: []records.IndexColumn{records.Key(EventID)},
-			Indexes: []records.Index{
-				{Name: "fs_share_events_share", Columns: []records.IndexColumn{records.Key(EventShareID), records.Key(EventAt), records.Key(EventID)}},
-			},
-		},
+		sharesTable(types),
+		eventsTable(types),
 	)
 }
 

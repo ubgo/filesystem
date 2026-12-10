@@ -101,20 +101,6 @@ func (p *Plugin) subjectOf(ctx context.Context, sv records.Served) (string, erro
 	return sv.Subject, nil
 }
 
-// subjectTable is fs_egress_subjects as migration 0002 created it.
-func subjectTable(t records.SQLTypes) records.Table {
-	return records.Table{
-		Table: SubjectTable,
-		Columns: []records.ColumnSpec{
-			records.Column(SubjectScope, t.Key), records.Column(SubjectKind, t.Short), records.Column(SubjectID, t.Key),
-			records.Column(SubjectDay, t.Short), records.Column(SubjectBytes, t.Int), records.Column(SubjectRequests, t.Int),
-			records.Column(SubjectUpdatedAt, t.Timestamp),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(SubjectScope), records.Key(SubjectKind), records.Key(SubjectID), records.Key(SubjectDay)},
-		Indexes:    []records.Index{{Name: "fs_egress_subjects_day", Columns: []records.IndexColumn{records.Key(SubjectDay)}}},
-	}
-}
-
 // chargeSubject adds a read to its subject's bucket day when it has one
 // (subjectOf): one UPDATE, an INSERT for the bucket's first read, and the
 // UPDATE again when a racing first read inserted it.

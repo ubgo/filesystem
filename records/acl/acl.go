@@ -517,26 +517,9 @@ func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 	if p.err != nil {
 		return records.Contribution{}, p.err
 	}
-	t := records.TypesFor(s.Engine())
-	key := records.Index{Name: indexResource, Unique: true, Columns: []records.IndexColumn{records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject)}}
-	if p.perLevel {
-		key = records.Index{Name: indexResourceLevel, Unique: true, Columns: []records.IndexColumn{
-			records.Key(Scope), records.Key(Kind), records.Key(Resource), records.Key(Subject), records.Key(LevelCol),
-		}}
-	}
-	c, err := s.Contribute(MigrationOwner, Generation, numbered(s.Engine()), records.Table{
-		Table: Table,
-		Columns: []records.ColumnSpec{
-			records.Column(ID, t.Key), records.Column(Scope, t.Key), records.Column(Subject, t.Key), records.Column(Kind, t.Short),
-			records.Column(Resource, t.Key), records.Column(LevelCol, t.Short), records.Column(CreatedAt, t.Timestamp),
-			records.Column(ExpiresAt, t.Timestamp), records.Column(EffectCol, t.Short).Default(Allow),
-		},
-		PrimaryKey: []records.IndexColumn{records.Key(ID)},
-		Indexes: []records.Index{
-			key,
-			{Name: "fs_acl_grants_subject", Columns: []records.IndexColumn{records.Key(Scope), records.Key(Subject)}},
-		},
-	})
+	c, err := s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
+		grantsTable(records.TypesFor(s.Engine()), p.perLevel),
+	)
 	if p.perLevel {
 		c.Statements = []migrate.Statement{dropLevelKey(s)}
 	} else {
