@@ -200,7 +200,9 @@ type ChunkProgress struct {
 // A first chunk whose type the policy refuses is refused at once; a
 // declared total size over the policy's MaxSize, chunks that would stage
 // more than the declared size, or that do not add up to it, are refused
-// too, as is a new upload past the owner's MaxUploadsPerOwner.
+// too, as is a new upload past the owner's MaxUploadsPerOwner. A new
+// upload (the first of its chunks to arrive) is put to Policy.Admit with
+// the declared total size before anything of it is staged.
 //
 // The options are checked here, once: a Staging that is the root or not
 // a valid directory, a nil Owner, or a staging disk without
@@ -282,6 +284,12 @@ type chunkRequest struct {
 	index   int
 	total   int
 	size    int64
+	// declared is what the chunk's client says about the whole file, for
+	// Policy.Admit when this chunk opens a new upload.
+	declared Declared
+	// admitted is set once Policy.Admit has admitted this request's
+	// upload, so a retried manifest creation does not ask twice.
+	admitted bool
 }
 
 // serve reads the chunk's fields and bytes, stores the chunk, and
@@ -386,6 +394,7 @@ func (c *chunkRequest) store(r *http.Request, part *multipart.Part) (chunkOutcom
 		}
 		body = io.MultiReader(bytes.NewReader(head[:n]), part)
 	}
+	c.declared = declare(clientFilename(part), part.Header.Get("Content-Type"), c.size)
 	m, _, err := c.openManifest(ctx)
 	if err != nil {
 		return chunkOutcome{}, err
@@ -418,8 +427,10 @@ func (c *chunkRequest) store(r *http.Request, part *multipart.Part) (chunkOutcom
 
 // openManifest loads the upload's manifest with its ETag, creating it for
 // a new upload and then admitting the upload into the owner's index (a
-// refused upload's manifest is removed again). A chunk that declares
-// another total or size than the upload's first is CodeInvalidArgument.
+// refused upload's manifest is removed again). A new upload is first put
+// to Policy.Admit, before its manifest exists, so a refusal stages nothing
+// and takes no slot of the owner's index. A chunk that declares another
+// total or size than the upload's first is CodeInvalidArgument.
 func (c *chunkRequest) openManifest(ctx context.Context) (chunkManifest, string, error) {
 	for range manifestAttempts {
 		m, etag, err := c.loadManifest(ctx)
@@ -435,6 +446,12 @@ func (c *chunkRequest) openManifest(ctx context.Context) (chunkManifest, string,
 		// Created here or by a concurrent first chunk: reload it with its
 		// ETag either way. The manifest exists before the upload is
 		// admitted, so an admitted upload without one has been swept.
+		if !c.admitted {
+			if err := c.policy.admit(ctx, c.declared); err != nil {
+				return chunkManifest{}, "", err
+			}
+			c.admitted = true
+		}
 		fresh := chunkManifest{Total: c.total, Size: c.size, Sizes: map[int]int64{}}
 		switch err := saveJSON(ctx, c.stage, c.manifestKey(), fresh, ""); filesystem.CodeOf(err) {
 		case "":

@@ -16,7 +16,7 @@ Guides: [resumable uploads](../../docs/recipes/resumable-uploads.md) for the who
 |---|---|
 | `New(cfg Config) (http.Handler, error)` | the tus handler; validates the config and the policy and creates `TempDir` (when `Store` is not set); mount it under `BasePath` with that prefix stripped |
 | `Config.Disk` | the disk finished uploads are stored on; required |
-| `Config.Policy` | the `upload.Policy`; checked against the declared type at creation (the client's word), enforced on the bytes at the end; required |
+| `Config.Policy` | the `upload.Policy`; checked against the declared type at creation (the client's word), and its `Admit`, when set, asked with the declared `Upload-Length`, name and type before the session is created; enforced on the bytes at the end; required |
 | `Config.TempDir` | a local directory for unfinished sessions (tusd's filestore) and their locks (tusd's filelocker, which keeps two `PATCH` requests from writing one upload at once), used for nothing else; required unless `Store` is set; abandoned sessions stay there until `Sweep` deletes them |
 | `Config.Store` | optional `SessionStore` (a tusd data store that can terminate uploads: `s3store`, `gcsstore`, `azurestore`, or `filestore` on a shared mount) keeping unfinished sessions instead of the filestore in `TempDir`, so several instances without sticky sessions can each continue an upload; needs `Locker`; `Sweep` does not reach it, so expire its sessions with the backend's lifecycle rules |
 | `Config.Locker` | optional `handler.Locker` locking each upload while a request works on it, instead of the filelocker in `TempDir`; required with `Store`, and shared by every instance when the store is (a Redis or etcd locker) |
@@ -46,6 +46,7 @@ With `BasePath` set to `/uploads/`, mount the handler at the pattern `/uploads/`
 | no `Upload-Length` (deferred length) | 400 | `ERR_LENGTH_REQUIRED: Upload-Length is required` |
 | declared length over `Policy.MaxSize` | 413 | tusd's own answer |
 | declared `filetype` refused by the policy | 415 | `ERR_REJECTED: <message>` |
+| `Policy.Admit` refused the creation (a quota the declared length would pass) | `fshttp.StatusOf` of its error (507 for `quota_exceeded`) | `ERR_<CODE>: <message>`, the message for client-visible codes as below |
 | final `PATCH`, file stored | 204, `Filesystem-Key` | |
 | final `PATCH`, the bytes refused (type, size, `Process`, `Inspect`) | `fshttp.StatusOf` of the error | `ERR_<CODE>: <message>`; the message for client-visible codes (`too_large`, `rejected`, `quota_exceeded`, `invalid_argument`, `invalid_key`), the status text otherwise |
 | final `PATCH`, `OnStored` failed | `fshttp.StatusOf` of its error (507 for `quota_exceeded`, 500 with no code) | `ERR_<CODE>: <message>`, the message for client-visible codes as above |

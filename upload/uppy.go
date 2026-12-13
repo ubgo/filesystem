@@ -53,6 +53,13 @@ type (
 	uppyCreate struct {
 		Filename string `json:"filename"`
 		Type     string `json:"type"`
+		// Size is the file's size in bytes, optional: Uppy's own create
+		// request does not send it, but a custom createMultipartUpload
+		// can (`{filename, type, size: file.size}`). When it is there it
+		// is held to MaxSize and MinSize and Policy.Admit runs on it, so
+		// an upload that cannot fit is refused before it starts; without
+		// it the complete step's Confirm is the first size check.
+		Size int64 `json:"size,omitempty"`
 	}
 	uppyCreated struct {
 		UploadID string `json:"uploadId"`
@@ -92,8 +99,10 @@ type (
 // part), GET /multipart/{id} (list parts), POST /multipart/{id}/complete,
 // DELETE /multipart/{id}. Every route but create takes the key as ?key=.
 //
-// The declared type is checked at create; on complete the assembled object
-// is checked with Confirm (size and detected type) and deleted if refused.
+// The declared type is checked at create, and so is a declared size when
+// the create request carries one (uppyCreate's optional "size"), which
+// Policy.Admit then sees; on complete the assembled object is checked
+// with Confirm (size and detected type) and deleted if refused.
 // The disk needs the Multipart and PresignPart capabilities (S3-compatible
 // backends); on any other disk every route answers 501.
 func Uppy(disk *filesystem.Disk, p Policy, opts UppyOptions) http.Handler {
@@ -219,6 +228,10 @@ func (u *uppy) create(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, r, err)
 		return
 	}
+	if err := policy.admitCreate(r.Context(), req); err != nil {
+		u.fail(w, r, err)
+		return
+	}
 	info := Info{Filename: SafeFilename(req.Filename), ContentType: req.Type}
 	key, err := policy.key(r.Context(), info)
 	if err != nil {
@@ -241,6 +254,22 @@ func (u *uppy) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, uppyCreated{UploadID: id, Key: key})
+}
+
+// admitCreate checks the size a create request declares, when it
+// declares one: within MinSize and MaxSize, then Policy.Admit. A request
+// without a size is admitted; Confirm checks the assembled file.
+func (p Policy) admitCreate(ctx context.Context, req uppyCreate) error {
+	switch {
+	case req.Size == 0:
+		return nil
+	case req.Size < 0 || req.Size > p.MaxSize:
+		return filesystem.Errorf(filesystem.CodeTooLarge, "declared size %d is not in (0, %d]", req.Size, p.MaxSize)
+	}
+	if err := p.checkMinSize(req.Size); err != nil {
+		return err
+	}
+	return p.admit(ctx, declare(req.Filename, req.Type, req.Size))
 }
 
 func (u *uppy) signPart(w http.ResponseWriter, r *http.Request, key string) {

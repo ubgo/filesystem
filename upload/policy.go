@@ -38,10 +38,11 @@ var DefaultDenied = append(slices.Clone(sniff.ActiveTypes),
 )
 
 // DefaultDeniedExtensions are file-name extensions refused by every policy
-// unless Policy.AllowActiveContent is set: server-side scripts and
-// executables, which a web server or a user's machine may run. Every
-// dotted segment of a name is checked, not only the last, because some
-// servers execute "shell.php.jpg".
+// unless Policy.AllowActiveContent is set, or Policy.AllowExtensions names
+// the one extension: server-side scripts and executables, which a web
+// server or a user's machine may run. Every dotted segment of a name is
+// checked, not only the last, because some servers execute
+// "shell.php.jpg".
 var DefaultDeniedExtensions = []string{
 	".php", ".php3", ".php4", ".php5", ".php7", ".php8", ".phtml", ".phar", ".pht",
 	".asp", ".aspx", ".ashx", ".asmx", ".cer", ".jsp", ".jspx", ".cgi", ".pl", ".py", ".rb",
@@ -78,7 +79,9 @@ type Policy struct {
 	Denied []string
 	// AllowActiveContent lifts DefaultDenied and DefaultDeniedExtensions,
 	// for endpoints that really must accept HTML, SVG or scripts (a code
-	// host) and serve them from another origin.
+	// host) and serve them from another origin. To accept one script
+	// extension or one active type and keep every other refusal, use
+	// AllowExtensions or AllowActive instead.
 	AllowActiveContent bool
 	// AllowActive names the active types (sniff.IsActive) this policy
 	// accepts while every other protection stays on: each listed type is
@@ -88,6 +91,21 @@ type Policy struct {
 	// which it sanitises, without letting HTML, XHTML or any other +xml
 	// type through.
 	AllowActive []string
+	// AllowExtensions names the extensions of DefaultDeniedExtensions
+	// this policy accepts in a file name (".py" for a code-sharing app)
+	// while every other one stays refused: it is to the name rules what
+	// AllowActive is to the type rules. Each listed extension is exempt
+	// wherever it appears in a name, and nothing else is; every dotted
+	// segment is still checked, so with ".py" listed "notes.py" passes
+	// while "shell.php.py", "notes.py.php" and ".htaccess" are refused.
+	// The bytes still go through Allowed, Denied and the active-content
+	// rule, so a Python file is accepted only as a type Allowed names
+	// (text/plain). Entries look like ".py", compared without case; each
+	// must be one of DefaultDeniedExtensions, so a typo or an extension
+	// that is never refused fails Validate with CodeInvalidArgument
+	// rather than doing nothing. AllowActiveContent lifts every
+	// extension and makes this list moot.
+	AllowExtensions []string
 	// Detector labels formats the built-in detection does not know
 	// (DICOM, STL, camera RAW, Parquet), so Allowed can name them instead
 	// of allowing application/octet-stream. It is consulted only when
@@ -210,6 +228,26 @@ type Policy struct {
 	// Validate checks the list (filesystem.ValidateChecksums). nil, the
 	// default, computes nothing more and leaves Result.Checksums nil.
 	Checksums []filesystem.Checksum
+	// Admit, when set, decides from what the client declares (Declared:
+	// its name, type and above all its size) whether a new upload may
+	// start, before any byte is staged or any URL signed: refuse an upload
+	// that cannot fit in the user's quota (records/quota's Plugin.Fits)
+	// rather than stream, store, refuse and delete it. Its error refuses
+	// the upload as it is, so CodeQuotaExceeded keeps its status (507)
+	// and message.
+	//
+	// It is advisory: the size is the client's word and concurrent
+	// uploads can pass the same check, so the charge when the file is
+	// recorded (the quota plugin's) stays the rule that decides. It runs
+	// on every path where the client declares a size: Presign (and so
+	// PresignHandler), before anything is signed; the chunked handler,
+	// once per upload, when its first chunk to arrive opens it, with the
+	// declared total size, before the chunk is staged or the upload takes
+	// a MaxUploadsPerOwner slot; the Uppy handler's create step when the
+	// request carries a size; and contrib/tus when an upload is created.
+	// Receive, the form handler and FromURL learn a file's size only by
+	// reading it and never call it. nil admits every upload.
+	Admit Admitter
 	// Inspect, when set, examines every accepted file once it is stored
 	// and before the upload reports success: a virus scan (package scan),
 	// a full image decode, a moderation call. An error deletes the object
@@ -217,6 +255,44 @@ type Policy struct {
 	// inspection is never reported as stored. Receive and Confirm run it,
 	// which covers every upload path in this module.
 	Inspect Inspector
+}
+
+// Declared is what a client says about an upload before sending its
+// bytes, for Policy.Admit. Every field is the client's word: the type is
+// not yet detected and the size not yet counted, so use it to refuse
+// early, never to trust (the checks on the stored bytes still run).
+type Declared struct {
+	// Filename is the client's file name made safe (SafeFilename), and
+	// Path its relative path made safe (SafePath); display only.
+	Filename string
+	Path     string
+	// ContentType is the type the client declared, unchecked; "" when it
+	// declared none.
+	ContentType string
+	// Size is the declared size of the whole file in bytes, already
+	// within the policy's MaxSize.
+	Size int64
+}
+
+// Admitter decides whether an upload may start from what its client
+// declares; see Policy.Admit. A nil error admits it; any other error
+// refuses it and is returned as is, so it should carry a filesystem.Code
+// (CodeQuotaExceeded for a full quota, CodePermission for a user who may
+// not upload).
+type Admitter func(ctx context.Context, d Declared) error
+
+// admit runs p.Admit, or admits everything when it is nil.
+func (p Policy) admit(ctx context.Context, d Declared) error {
+	if p.Admit == nil {
+		return nil
+	}
+	return p.Admit(ctx, d)
+}
+
+// declare builds the Declared of an upload named name (the client's raw
+// name, made safe here) of type contentType and size bytes.
+func declare(name, contentType string, size int64) Declared {
+	return Declared{Filename: SafeFilename(name), Path: SafePath(name), ContentType: contentType, Size: size}
 }
 
 // Processor transforms an upload's bytes before they are stored; see
@@ -284,8 +360,13 @@ func (p Policy) Validate() error {
 		return filesystem.Errorf(filesystem.CodeInvalidArgument, "upload policy allows no content types")
 	}
 	for _, ext := range p.Extensions {
-		if len(ext) < 2 || ext[0] != '.' || strings.ContainsAny(ext[1:], "./\\") {
+		if !wellFormedExtension(ext) {
 			return filesystem.Errorf(filesystem.CodeInvalidArgument, "upload policy extension %q must look like \".pdf\"", ext)
+		}
+	}
+	for _, ext := range p.AllowExtensions {
+		if !wellFormedExtension(ext) || !slices.ContainsFunc(DefaultDeniedExtensions, func(d string) bool { return strings.EqualFold(d, ext) }) {
+			return filesystem.Errorf(filesystem.CodeInvalidArgument, "upload policy AllowExtensions entry %q must be one of DefaultDeniedExtensions, like \".py\"", ext)
 		}
 	}
 	if !slices.Contains(CollisionValues, p.Collision) {
@@ -309,9 +390,19 @@ func (p Policy) Validate() error {
 	return nil
 }
 
-// AcceptsName applies the name rules (DefaultDeniedExtensions, Extensions, MatchExtension) to a
-// file name and the content type detected or declared for it;
-// CodeRejected when they refuse it.
+// wellFormedExtension reports whether ext looks like ".pdf": a dot and at
+// least one more character, with no other dot and no separator.
+// AllowExtensions also needs each entry in DefaultDeniedExtensions, which
+// refuses wildcards ("*", ".p*") and anything else that is not one
+// listed extension.
+func wellFormedExtension(ext string) bool {
+	return len(ext) >= 2 && ext[0] == '.' && !strings.ContainsAny(ext[1:], "./\\")
+}
+
+// AcceptsName applies the name rules (DefaultDeniedExtensions less
+// AllowExtensions, Extensions, MatchExtension) to a file name and the
+// content type detected or declared for it; CodeRejected when they refuse
+// it.
 func (p Policy) AcceptsName(name, contentType string) error {
 	base := strings.ToLower(SafeFilename(name))
 	if !p.AllowActiveContent {
@@ -319,7 +410,7 @@ func (p Policy) AcceptsName(name, contentType string) error {
 		// dot-files such as ".htaccess".
 		segments := strings.Split(base, ".")[1:]
 		for _, seg := range segments {
-			if slices.Contains(DefaultDeniedExtensions, "."+seg) {
+			if slices.Contains(DefaultDeniedExtensions, "."+seg) && !p.allowsExtension("."+seg) {
 				return filesystem.Errorf(filesystem.CodeRejected, "files named %q are refused: %q can be executed", base, "."+seg)
 			}
 		}
@@ -337,6 +428,12 @@ func (p Policy) AcceptsName(name, contentType string) error {
 		}
 	}
 	return nil
+}
+
+// allowsExtension reports whether AllowExtensions exempts ext, a
+// lowercase ".py", from DefaultDeniedExtensions.
+func (p Policy) allowsExtension(ext string) bool {
+	return slices.ContainsFunc(p.AllowExtensions, func(e string) bool { return strings.EqualFold(e, ext) })
 }
 
 // Inspectors runs several inspectors in order, stopping at the first

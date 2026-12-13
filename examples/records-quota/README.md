@@ -1,6 +1,6 @@
 # Storage quotas per plan
 
-The quota plugin of the records layer: a byte and file limit per scope, taken from the scope's plan, charged in the database inside the same transaction as each upload. Uploads past a limit are refused, trashed files still count until they are purged, a replacement is charged by its size difference, a rolled-back upload un-charges itself, and `Recount` rebuilds the usage after a manual repair. This is the "you have used 18 of 25 MB" line of a SaaS billing page. It uses `github.com/ubgo/filesystem/records`, `records/quota` and `records/versions` on SQLite over an in-memory disk. The guide [Quota](../../docs/plugins/quota.md) explains each step.
+The quota plugin of the records layer: a byte and file limit per scope, taken from the scope's plan, charged in the database inside the same transaction as each upload. Uploads past a limit are refused, trashed files still count until they are purged, a replacement is charged by its size difference, a rolled-back upload un-charges itself, and `Recount` rebuilds the usage after a manual repair. A chunked upload endpoint asks the quota from the size the client declares (`upload.Policy.Admit` calling `quota`'s `Fits`), so an upload that cannot fit is refused before any byte is staged. This is the "you have used 18 of 25 MB" line of a SaaS billing page. It uses `github.com/ubgo/filesystem/records`, `records/quota` and `records/versions` on SQLite over an in-memory disk. The guide [Quota](../../docs/plugins/quota.md) explains each step.
 
 ## Run it
 
@@ -32,6 +32,8 @@ reserved 15 of 25 bytes
 confirmed: 5 bytes used, 0 reserved
 abandoned ticket released: true
 usage events: 5 bytes (5)
+declared 20 with 15 left: 507 quota_exceeded, 0 objects staged
+declared 10:           201, free-admit: 20 of 25 bytes, 2 of 3 files
 org over its plan:     quota_exceeded
   org:initech: 18 bytes, 2 files
   type:initech-north:text: 12 bytes, 1 files
@@ -55,18 +57,23 @@ The second half (`inflight.go`) opens a second Store on the same database with `
 10. An abandoned ticket is released at once.
 11. The only `quota.usage_changed` event is the recorded file's: reservations do not bill.
 
+Then `admit.go`, on the first Store and a free-plan scope of its own (`free-admit`, 10 of 25 bytes stored), serves a chunked upload endpoint whose policy's `Admit` calls `Fits` with the declared total size:
+
+12. An upload declaring 20 bytes, with 15 left, is refused with `507` and `quota_exceeded` when its first chunk arrives: nothing is staged and the chunk is never written.
+13. An upload declaring 10 bytes is admitted, stored and recorded (`201`): 20 of 25 bytes, 2 of 3 files.
+
 The third part (`dimensions.go`) charges files to counters of the app's own with `quota.WithDimensions`, on a Store and database of its own. Two workspaces, `initech-north` and `initech-south`, belong to the organisation `initech`, whose plan is 20 bytes over both; the workspaces themselves are unlimited:
 
-12. North stores 12 bytes and south 6: the organisation's counter holds 18. A 5-byte upload to south passes south's own counter but would take the organisation past 20, so it is refused with `quota_exceeded`.
-13. `DimensionUsage` reads each counter: the organisation's, and a content-class counter (`type:<workspace>:text`) that is counted but has no limit.
-14. After the counter rows are deleted (a manual repair gone wrong), `RecountDimensions` rebuilds them from the files and gives the same totals. The test `TestDimensionsFailClosed` shows a workspace with no organisation is refused rather than stored uncounted.
+14. North stores 12 bytes and south 6: the organisation's counter holds 18. A 5-byte upload to south passes south's own counter but would take the organisation past 20, so it is refused with `quota_exceeded`.
+15. `DimensionUsage` reads each counter: the organisation's, and a content-class counter (`type:<workspace>:text`) that is counted but has no limit.
+16. After the counter rows are deleted (a manual repair gone wrong), `RecountDimensions` rebuilds them from the files and gives the same totals. The test `TestDimensionsFailClosed` shows a workspace with no organisation is refused rather than stored uncounted.
 
 ## The code
 
 The app's own plan table, read by the plugin through a `LimitFunc`; an unknown scope is an error:
 
 <!-- ds:block id=limits-du27j4uv -->
-**limits** · [`examples/records-quota/main.go:66-72`](main.go#L66-L72)
+**limits** · [`examples/records-quota/main.go:68-74`](main.go#L68-L74)
 
 ```go
 func limits(_ context.Context, scope string) (quota.Limit, error) {
@@ -82,7 +89,7 @@ func limits(_ context.Context, scope string) (quota.Limit, error) {
 Installing quota, and versions to show that kept versions are not charged:
 
 <!-- ds:block id=newstore-cnhfwgs6 -->
-**newStore** · [`examples/records-quota/main.go:101-118`](main.go#L101-L118)
+**newStore** · [`examples/records-quota/main.go:103-120`](main.go#L103-L120)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*records.Store, *quota.Plugin, error) {
@@ -109,7 +116,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*reco
 An upload the plugin charges or refuses, and the retry for the first-upload race:
 
 <!-- ds:block id=uploadtext-8afxkytn -->
-**uploadText** · [`examples/records-quota/main.go:123-125`](main.go#L123-L125)
+**uploadText** · [`examples/records-quota/main.go:125-127`](main.go#L125-L127)
 
 ```go
 func uploadText(ctx context.Context, s *records.Store, scope, body string) (records.File, error) {
@@ -119,7 +126,7 @@ func uploadText(ctx context.Context, s *records.Store, scope, body string) (reco
 <!-- /ds:block hash=20a8bc -->
 
 <!-- ds:block id=uploadwithretry-g656j6mk -->
-**uploadWithRetry** · [`examples/records-quota/main.go:131-140`](main.go#L131-L140)
+**uploadWithRetry** · [`examples/records-quota/main.go:133-142`](main.go#L133-L142)
 
 ```go
 func uploadWithRetry(ctx context.Context, s *records.Store, scope, body string) (records.File, error) {
@@ -138,7 +145,7 @@ func uploadWithRetry(ctx context.Context, s *records.Store, scope, body string) 
 The billing line:
 
 <!-- ds:block id=usageline-m7guc4ar -->
-**usageLine** · [`examples/records-quota/main.go:144-154`](main.go#L144-L154)
+**usageLine** · [`examples/records-quota/main.go:146-156`](main.go#L146-L156)
 
 ```go
 func usageLine(ctx context.Context, s *records.Store, q *quota.Plugin, scope string) (string, error) {
@@ -158,7 +165,7 @@ func usageLine(ctx context.Context, s *records.Store, q *quota.Plugin, scope str
 A rolled-back upload, a replacement charged by its difference, and the repair:
 
 <!-- ds:block id=uploadthenfail-9vecxbsh -->
-**uploadThenFail** · [`examples/records-quota/main.go:162-169`](main.go#L162-L169)
+**uploadThenFail** · [`examples/records-quota/main.go:164-171`](main.go#L164-L171)
 
 ```go
 func uploadThenFail(ctx context.Context, s *records.Store, scope string) error {
@@ -173,7 +180,7 @@ func uploadThenFail(ctx context.Context, s *records.Store, scope string) error {
 <!-- /ds:block hash=3d3a5e -->
 
 <!-- ds:block id=replacecontent-v8pf85nf -->
-**replaceContent** · [`examples/records-quota/main.go:176-178`](main.go#L176-L178)
+**replaceContent** · [`examples/records-quota/main.go:178-180`](main.go#L178-L180)
 
 ```go
 func replaceContent(ctx context.Context, s *records.Store, f records.File, body string) (records.File, error) {
@@ -183,7 +190,7 @@ func replaceContent(ctx context.Context, s *records.Store, f records.File, body 
 <!-- /ds:block hash=f9992a -->
 
 <!-- ds:block id=repair-828jum3m -->
-**repair** · [`examples/records-quota/main.go:183-185`](main.go#L183-L185)
+**repair** · [`examples/records-quota/main.go:185-187`](main.go#L185-L187)
 
 ```go
 func repair(ctx context.Context, s *records.Store, q *quota.Plugin, scope string) (quota.Usage, error) {
@@ -198,6 +205,7 @@ func repair(ctx context.Context, s *records.Store, q *quota.Plugin, scope string
 |---|---|
 | `main.go` | The program: plans, the plugin, uploads, rollback, replace, trash, purge and recount |
 | `inflight.go` | The second half: reservations for uploads in flight, confirming under a reservation, releasing one, and `quota.usage_changed` events |
+| `admit.go` | An upload refused from its declared size before its bytes arrive: a chunked endpoint whose policy's `Admit` calls `quota`'s `Fits`; code: [`admitPolicy`](ds:block?id=admitpolicy-k7w3p9dx), [`chunkedEndpoint`](ds:block?id=chunkedendpoint-r2m8v4qe) |
 | `dimensions.go` | The third part: an organisation-wide cap and a content-class counter through `quota.WithDimensions`, read with `DimensionUsage` and rebuilt with `RecountDimensions`; code: [`orgDimensions`](ds:block?id=orgdimensions-q7m2x9ka), [`newOrgStore`](ds:block?id=neworgstore-p4v8c2nd), [`dimensionLine`](ds:block?id=dimensionline-h3w6t9rb) |
 | `main_test.go` | Runs the same steps, plus the file limit, an unknown scope, the zero usage of a new scope, `Recount` rebuilding a deleted row, and a workspace without an organisation refused |
 

@@ -9,7 +9,7 @@ The snippets come from `examples/concepts-uploads`. Run it with `go run ./concep
 Every path below keeps these, whatever the client sends:
 
 - The type is detected from the content's first bytes (`sniff.Detect`), never taken from the `Content-Type` header or the file name.
-- HTML, SVG, XML, JavaScript and executables (`upload.DefaultDenied`), and file names with a script or executable extension in any position (`upload.DefaultDeniedExtensions`, which catches `photo.php.jpg`), are refused unless the policy sets `AllowActiveContent`.
+- HTML, SVG, XML, JavaScript and executables (`upload.DefaultDenied`), and file names with a script or executable extension in any position (`upload.DefaultDeniedExtensions`, which catches `photo.php.jpg`), are refused unless the policy sets `AllowActiveContent` (or names the one type in `AllowActive`, or the one extension in `AllowExtensions`).
 - The size is counted while streaming, never taken from a header; nothing larger than `MaxSize` is stored.
 - A refused file leaves nothing on the disk: it is either never written or deleted before the error is returned.
 - The client's file name never reaches the key. It is reduced to a safe display name (`upload.SafeFilename`: base name only, no control characters, at most 255 bytes) and returned for your database.
@@ -45,6 +45,8 @@ var policy = upload.Policy{
 | `Allowed` | accepted MIME patterns (`image/*`, `application/pdf`, `*/*`); required, there is no accept-everything default |
 | `Denied` | refused patterns, checked after `Allowed`; `DefaultDenied` is always added |
 | `AllowActiveContent` | lifts `DefaultDenied` and `DefaultDeniedExtensions`, for an endpoint that must accept HTML or scripts and serves them from another origin |
+| `AllowActive` | the active types accepted while every other protection stays on (SVG for `contrib/svg`) |
+| `AllowExtensions` | the extensions of `DefaultDeniedExtensions` accepted in a name while every other stays refused (`.py` for a code-sharing app); every dotted segment is still checked, so `shell.php.py` is refused; each entry must be one of `DefaultDeniedExtensions`, else `Validate` is `invalid_argument`; see [Security](security.md#step-3--file-names) |
 | `Detector` | a `sniff.Detector` labelling formats the built-in detection does not know (DICOM, STL, Parquet), so `Allowed` can name them instead of `application/octet-stream`; consulted only when the bytes come back octet-stream, its answer still goes through `Allowed`, `Denied` and the active-content rule; see [Security](security.md#formats-the-detection-does-not-know) |
 | `Key` | a `KeyFunc` choosing the storage key from `Info{Filename, ContentType}`; nil means `RandomKey("")` |
 | `Visibility` | the stored files' visibility; empty means the disk's default |
@@ -54,6 +56,7 @@ var policy = upload.Policy{
 | `MatchExtension` | refuse a file whose name's extension means another type than its bytes (a PNG named `invoice.pdf`); unknown extensions pass |
 | `Process` | transform each accepted file before it is stored |
 | `Inspect` | examine each file once stored and before success is reported; an error deletes it |
+| `Admit` | an `Admitter`, `func(ctx, upload.Declared) error`, asked from what the client declares (name, type, size) whether a new upload may start, before a byte is staged or a URL signed; see [Refuse early from the declared size](#refuse-early-from-the-declared-size) |
 
 `Policy.Validate()` checks the policy itself (a size, at least one type, well-formed extensions, a known visibility). Every path calls it, so a misconfigured endpoint fails with `CodeInvalidArgument` instead of accepting everything; call it at start-up to fail earlier. `upload.RandomKey(dir)` names files with 128 random bits in lowercase base32 and the extension of the detected type (`uploads/3qx…7a.png`); a `KeyFunc` of your own sees only the file's `Info`, never the request, so to place keys per user build the `Policy` per request with a `KeyFunc` that closes over the user (`p.Key = upload.RandomKey("users/" + id)`); it must not trust `Info.Filename` beyond cosmetics.
 
@@ -291,6 +294,17 @@ func perRequest(ctx context.Context, out io.Writer) error {
 Check: `plan free: 413`, `plan paid: 201`, and `plan spammer: 503 retry-after="60"`. The rate limiter itself is yours (`golang.org/x/time/rate` per user, or a Redis counter shared by every instance); the resolver is the place it runs, before a byte of the body is read, so a refused client costs you one request header. Build the key layout here too (`p.Key = upload.RandomKey("users/" + id)`), since a `KeyFunc` never sees the request.
 
 The Uppy handler resolves every request of an upload separately (create, then complete, whose `Confirm` checks the assembled file), so the resolver must give one upload the same limits each time.
+
+### Refuse early from the declared size
+
+A resolver runs before the body is read, but it does not know the file's size: on most paths the client declares it inside the request (a chunk's total size field, the ticket request's JSON, tus's `Upload-Length`). `Policy.Admit` is asked once that is parsed, with an `upload.Declared{Filename, Path, ContentType, Size}` (the name made safe, the type as declared, the declared total size, already within `MaxSize`) and the request's context, so an upload that cannot fit in the user's quota is refused before it is streamed, stored, refused and deleted. Its error is returned as is: `quota_exceeded` answers `507` with its message. It runs:
+
+- in `Presign` (and so `PresignHandler`), after the request's other checks and before anything is signed;
+- in the chunked handler once per upload, when its first chunk to arrive opens it, with the declared total size: a refusal stages nothing and takes no `MaxUploadsPerOwner` slot;
+- in the Uppy handler's create step when the request carries `"size"` (Uppy's own client sends none; a custom `createMultipartUpload` can add `size: file.size`, which is then also held to `MaxSize` and `MinSize`);
+- in `contrib/tus` when an upload is created.
+
+`Receive`, the form handler and URL imports learn a file's size only by reading it, so they never call it; the size checks on the bytes, and a records quota's charge when the file is recorded, still apply there. `Admit` is advisory everywhere: the size is the client's word and concurrent uploads can pass one check together. With the records quota plugin, `Admit` calls `quota.Plugin.Fits`; see [Quota: Refuse an upload that cannot fit](../plugins/quota.md#refuse-an-upload-that-cannot-fit-before-it-arrives).
 
 ### Upload sessions: a token valid for a window
 
@@ -603,7 +617,7 @@ For very large files a browser uploads parts in parallel straight to the bucket.
 
 | Route | Does |
 |---|---|
-| `POST /multipart` | checks the declared type and name, creates the upload, returns `{"uploadId","key"}` |
+| `POST /multipart` | checks the declared type and name (and size, with `Policy.Admit`, when the request sends `"size"`), creates the upload, returns `{"uploadId","key"}` |
 | `GET /multipart/{id}/{part}?key=` | signs one part's PUT |
 | `GET /multipart/{id}?key=` | lists uploaded parts, for resuming |
 | `POST /multipart/{id}/complete?key=` | assembles the parts, then runs `Confirm` on the result and deletes it if refused |
@@ -640,7 +654,7 @@ Try it: [`examples/recipe-browser-direct-uploads`](../../examples/recipe-browser
 
 ## Step 6 — Resumable uploads (tus)
 
-Mobile clients on unreliable links resume where they stopped with the tus protocol. `contrib/tus` embeds tusd and promotes each finished upload through `Receive`, so the policy, `Process` and `Inspect` apply as on a form post. See [the tus reference](../../contrib/tus/README.md) and [Resumable uploads](../recipes/resumable-uploads.md).
+Mobile clients on unreliable links resume where they stopped with the tus protocol. `contrib/tus` embeds tusd and promotes each finished upload through `Receive`, so the policy, `Process` and `Inspect` apply as on a form post; `Policy.Admit` is asked when an upload is created, with its declared `Upload-Length`. See [the tus reference](../../contrib/tus/README.md) and [Resumable uploads](../recipes/resumable-uploads.md).
 
 ## Step 7 — Imports from a URL
 

@@ -373,6 +373,7 @@ Defaults and plugins that keep stored and served content safe.
 | Filename header-injection safety | `filesystem/upload`, `filesystem/fshttp` | [Security: Step 3 — File names](../concepts/security.md#step-3--file-names) | [recipe-mobile-uploads](../../examples/recipe-mobile-uploads) |
 | Sandboxing CSP on served files | `filesystem/fshttp` | [Security: Step 4 — Serving user content](../concepts/security.md#step-4--serving-user-content) | [concepts-serving](../../examples/concepts-serving) |
 | Executable deny-list | `filesystem/upload` | [Uploads: Step 1 — The policy](../concepts/uploads.md#step-1--the-policy) | [concepts-security](../../examples/concepts-security) |
+| One script extension allowed, the rest still refused | `filesystem/upload` | [Security: Step 3 — File names](../concepts/security.md#step-3--file-names) | [concepts-security](../../examples/concepts-security) |
 | Archive inspection | `filesystem/contrib/archive` | [Accepting archives safely: Step 1 — Inspect uploads](../plugins/archive.md#step-1--inspect-uploads) | [security-archive](../../examples/security-archive) |
 | Direct uploads re-validated on confirm | `filesystem/upload` | [Uploads: Step 4 — Direct uploads: Presign, then Confirm](../concepts/uploads.md#step-4--direct-uploads-presign-then-confirm) | [recipe-browser-direct-uploads](../../examples/recipe-browser-direct-uploads) |
 | One KMS key per tenant on a shared S3 disk | `filesystem/adapters/s3` | [Amazon S3: One KMS key per tenant on a shared disk](../adapters/s3.md#one-kms-key-per-tenant-on-a-shared-disk) | [adapters-s3](../../examples/adapters-s3) |
@@ -388,6 +389,7 @@ Limits per tenant and per user, usage events and egress.
 | Usage aggregation | `filesystem/records` | [Quota: Step 3 — Upload; past the limit is refused](../plugins/quota.md#step-3--upload-past-the-limit-is-refused) | [records-quota](../../examples/records-quota) |
 | Plan-based file size | `filesystem/upload` | [Uploads: Limits per user, plan or request](../concepts/uploads.md#limits-per-user-plan-or-request) | [concepts-uploads](../../examples/concepts-uploads) |
 | Egress metering | `filesystem/records/egress` | [Egress metering](../plugins/egress.md) | [records-egress](../../examples/records-egress) |
+| Over-quota uploads refused from the declared size, before any byte | `filesystem/upload`, `filesystem/records/quota` | [Quota: Refuse an upload that cannot fit, before it arrives](../plugins/quota.md#refuse-an-upload-that-cannot-fit-before-it-arrives) | [records-quota](../../examples/records-quota) |
 | Quota reservations for uploads in flight | `filesystem/records/quota` | [Quota: Reserve room for uploads in flight](../plugins/quota.md#reserve-room-for-uploads-in-flight) | [records-quota](../../examples/records-quota) |
 | Usage events for billing | `filesystem/records/quota` | [Quota: Usage events for billing](../plugins/quota.md#usage-events-for-billing) | [records-quota](../../examples/records-quota) |
 | File count limits | `filesystem/records/quota` | [Quota: Step 1 — Return a scope's limit](../plugins/quota.md#step-1--return-a-scopes-limit) | [records-quota](../../examples/records-quota) |

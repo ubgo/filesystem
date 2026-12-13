@@ -118,7 +118,7 @@ The type is detected from the bytes (and refined by the extension where that is 
 
 **`files named "photo.php.jpg" are refused: ".php" can be executed`**
 
-Every dotted segment of a name is checked against `upload.DefaultDeniedExtensions`, because some servers execute `shell.php.jpg`.
+Every dotted segment of a name is checked against `upload.DefaultDeniedExtensions`, because some servers execute `shell.php.jpg`. To accept one of them (`.py` on a code host), list it in `Policy.AllowExtensions`; the others stay refused in every segment.
 
 **`the name says application/pdf but the content is image/png`**
 

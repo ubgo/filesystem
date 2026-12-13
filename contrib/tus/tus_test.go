@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -166,6 +167,45 @@ func TestRefusals(t *testing.T) {
 	}
 	if n := sessions(t, e.tmp); n != 0 {
 		t.Errorf("%d session files left after a refusal", n)
+	}
+}
+
+// Policy.Admit sees what a creation declares and its refusal answers the
+// creation with its own status, before tusd opens a session.
+func TestAdmitOnCreate(t *testing.T) {
+	var seen []upload.Declared
+	p := images
+	p.Admit = func(_ context.Context, d upload.Declared) error {
+		seen = append(seen, d)
+		if d.Size > 100 {
+			return filesystem.Errorf(filesystem.CodeQuotaExceeded, "%d bytes do not fit", d.Size)
+		}
+		return nil
+	}
+	e := setup(t, fstus.Config{Policy: p})
+	if _, r := e.create(t, 101, map[string]string{fstus.MetaFilename: "trip/big.png", fstus.MetaFiletype: "image/png"}, nil); r.StatusCode != http.StatusInsufficientStorage {
+		t.Fatalf("over the room = %d", r.StatusCode)
+	}
+	if n := sessions(t, e.tmp); n != 0 {
+		t.Fatalf("%d session files after a refused creation", n)
+	}
+	loc, r := e.create(t, len(pngData), map[string]string{fstus.MetaFilename: "me.png", fstus.MetaFiletype: "image/png"}, nil)
+	if r.StatusCode != http.StatusCreated {
+		t.Fatalf("admitted creation = %d", r.StatusCode)
+	}
+	if r := e.send(t, loc, pngData); r.StatusCode != http.StatusNoContent {
+		t.Fatalf("upload = %d", r.StatusCode)
+	}
+	// A declared type the policy refuses never reaches Admit.
+	if _, r := e.create(t, 10, map[string]string{fstus.MetaFiletype: "text/html"}, nil); r.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("declared HTML = %d", r.StatusCode)
+	}
+	want := []upload.Declared{
+		{Filename: "big.png", Path: "trip/big.png", ContentType: "image/png", Size: 101},
+		{Filename: "me.png", Path: "me.png", ContentType: "image/png", Size: int64(len(pngData))},
+	}
+	if fmt.Sprint(seen) != fmt.Sprint(want) {
+		t.Fatalf("Admit saw %+v, want %+v", seen, want)
 	}
 }
 

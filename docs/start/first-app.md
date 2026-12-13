@@ -211,7 +211,7 @@ func photoPolicy() upload.Policy {
 - **The type comes from the content.** The first bytes are sniffed; the client's `Content-Type` header and the file name are never trusted. A text file named `cat.png` is `text/plain`.
 - **`MatchExtension`** refuses a file whose name claims another type than its bytes, such as a PNG named `beach.jpg`, so a download never arrives with a misleading extension.
 - **`MaxSize`** is counted while the bytes stream. Nothing larger than the limit is ever stored, whatever the request's `Content-Length` says.
-- **Active content is refused by default.** HTML, SVG, XML, executables and script names (`.php`, also hidden as `photo.php.jpg`) are refused even if `Allowed` would match them, unless the policy names the type in `AllowActive` (as `contrib/svg` does for SVG) or sets `AllowActiveContent`, which lifts every one of these rules.
+- **Active content is refused by default.** HTML, SVG, XML, executables and script names (`.php`, also hidden as `photo.php.jpg`) are refused even if `Allowed` would match them, unless the policy names the type in `AllowActive` (as `contrib/svg` does for SVG), names the extension in `AllowExtensions` (`.py` for a code-sharing app), or sets `AllowActiveContent`, which lifts every one of these rules.
 - **`RandomKey(rolePhotos)`** stores each photo as `photos/<random>.<extension of the detected type>`. The client's file name is kept in the row for display, made safe with `upload.SafeFilename`, and never reaches the key, so two users uploading `IMG_0001.jpg` cannot collide and a name like `../../etc/passwd` cannot travel anywhere.
 
 ## Step 7 — Routes and the signed-in user

@@ -638,6 +638,42 @@ func (p *Plugin) Usage(ctx context.Context, s *records.Store, scope string) (Usa
 	return p.usage(ctx, s, scopeCounter(scope))
 }
 
+// Fits reports, without changing anything, whether one more file of size
+// bytes fits in scope's limit now: CodeQuotaExceeded, naming the limit,
+// when the scope's usage plus its open reservations (Reserve) plus size
+// would pass the byte limit, or one more file would pass the file limit;
+// nil when it fits or the scope has no limit. A LimitFunc error is
+// returned as is; a negative size is CodeInvalidArgument.
+//
+// It is for refusing an upload before its bytes arrive, from the size the
+// client declares (upload.Policy.Admit), so an upload that cannot fit is
+// not streamed, stored and then refused. It is advisory: it holds nothing,
+// so concurrent uploads that each fit can together pass the limit, and
+// the charge when a file is recorded (BeforeCreate) still decides. Use
+// Reserve where room must be held for an upload in flight. Only the
+// scope's own limit is checked: uploader limits (WithUploaderLimits) and
+// dimensions (WithDimensions) depend on the recorded file and are left to
+// the charge.
+func (p *Plugin) Fits(ctx context.Context, s *records.Store, scope string, size int64) error {
+	if size < 0 {
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "quota: a file of %d bytes", size)
+	}
+	limit, err := p.limits(ctx, scope)
+	if err != nil || limit == (Limit{}) {
+		return err
+	}
+	c := scopeCounter(scope)
+	u, err := p.usage(ctx, s, c)
+	if err != nil {
+		return err
+	}
+	u.Bytes += u.Reserved
+	if exceeds(u, size, limit) {
+		return exceeded(c.name, limit, u, size, 1)
+	}
+	return nil
+}
+
 // UploaderUsage returns what uploader stores in scope (files' own bytes
 // and count; held objects are the scope's only). An uploader with no
 // files, or a Plugin without WithUploaderLimits, uses nothing.

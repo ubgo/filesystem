@@ -47,6 +47,8 @@ func TestRun(t *testing.T) {
 		"second ticket while the first holds the room: quota_exceeded",
 		"reserved 15 of 25 bytes", "confirmed: 5 bytes used, 0 reserved",
 		"abandoned ticket released: true", "usage events: 5 bytes (5)",
+		"declared 20 with 15 left: 507 quota_exceeded, 0 objects staged",
+		"declared 10:           201, free-admit: 20 of 25 bytes, 2 of 3 files",
 		"org over its plan:     quota_exceeded",
 		"  org:initech: 18 bytes, 2 files", "  type:initech-north:text: 12 bytes, 1 files",
 		"rows deleted, then RecountDimensions:",

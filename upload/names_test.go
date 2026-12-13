@@ -131,3 +131,80 @@ func TestExecutableNamesAreRefused(t *testing.T) {
 		t.Fatalf("%d objects", n)
 	}
 }
+
+// AllowExtensions exempts the listed extensions of DefaultDeniedExtensions
+// and nothing else: every dotted segment is still checked, so a listed
+// extension cannot carry another script extension in with it.
+func TestAllowExtensions(t *testing.T) {
+	p := upload.Policy{MaxSize: 1 << 10, Allowed: []string{"text/plain"}, AllowExtensions: []string{".py"}}
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"notes.py", "NOTES.PY", "lib/util.py", "notes.py.txt", ".py"} {
+		if err := p.AcceptsName(name, "text/plain"); err != nil {
+			t.Errorf("%q refused: %v", name, err)
+		}
+	}
+	for _, name := range []string{"shell.php.py", "x.py.php", "notes.PY.Php", ".htaccess", "run.sh", "a.exe", "tool.pyc.exe", "shell.php"} {
+		if err := p.AcceptsName(name, "text/plain"); filesystem.CodeOf(err) != filesystem.CodeRejected {
+			t.Errorf("%q accepted: %v", name, err)
+		}
+	}
+	// Listed in another case, compared without case.
+	upper := p
+	upper.AllowExtensions = []string{".PY"}
+	if err := upper.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := upper.AcceptsName("notes.py", "text/plain"); err != nil {
+		t.Errorf("upper-case entry = %v", err)
+	}
+	// Two listed extensions, each exempt, still not a third.
+	two := p
+	two.AllowExtensions = []string{".py", ".rb"}
+	if err := two.AcceptsName("notes.py.rb", "text/plain"); err != nil {
+		t.Errorf("two listed = %v", err)
+	}
+	if err := two.AcceptsName("notes.py.pl", "text/plain"); filesystem.CodeOf(err) != filesystem.CodeRejected {
+		t.Errorf("an unlisted third = %v", err)
+	}
+	// A wrong entry fails Validate, so the misconfiguration shows at start.
+	for _, bad := range []string{"py", ".", "", "*", ".*", ".p*", ".py.php", ".a/b", `.a\b`, ".pyx", ".pdf", ".txt"} {
+		q := p
+		q.AllowExtensions = []string{bad}
+		if err := q.Validate(); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+			t.Errorf("AllowExtensions %q accepted: %v", bad, err)
+		}
+	}
+}
+
+// The exemption holds on the upload paths, and the type rules still apply
+// to the bytes: a .py file of HTML is refused as HTML.
+func TestAllowExtensionsOnEveryPath(t *testing.T) {
+	ctx := t.Context()
+	p := upload.Policy{MaxSize: 1 << 10, Allowed: []string{"text/*"}, AllowExtensions: []string{".py"}}
+	disk := newDisk(t, memory.New())
+	res, err := upload.Receive(ctx, disk, strings.NewReader("print('hello')\n"), "notes.py", p)
+	if err != nil || res.Filename != "notes.py" {
+		t.Fatalf("Receive notes.py = %+v, %v", res, err)
+	}
+	_, err = upload.Receive(ctx, disk, strings.NewReader("print('hello')\n"), "shell.php.py", p)
+	wantCode(t, err, filesystem.CodeRejected)
+	_, err = upload.Receive(ctx, disk, strings.NewReader(htmlData), "page.py", p)
+	wantCode(t, err, filesystem.CodeRejected)
+	if n := countKeys(t, disk); n != 1 {
+		t.Fatalf("%d objects, want only notes.py", n)
+	}
+	// Without the list the same file is refused, as before.
+	strict := p
+	strict.AllowExtensions = nil
+	_, err = upload.Receive(ctx, disk, strings.NewReader("print('hello')\n"), "notes.py", strict)
+	wantCode(t, err, filesystem.CodeRejected)
+
+	signing := newDisk(t, presigning{memory.New()})
+	if _, err := upload.Presign(ctx, signing, upload.TicketRequest{Filename: "notes.py", ContentType: "text/plain", Size: 10}, p, time.Minute); err != nil {
+		t.Fatalf("Presign notes.py = %v", err)
+	}
+	_, err = upload.Presign(ctx, signing, upload.TicketRequest{Filename: "x.py.php", ContentType: "text/plain", Size: 10}, p, time.Minute)
+	wantCode(t, err, filesystem.CodeRejected)
+}

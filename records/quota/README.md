@@ -13,7 +13,7 @@ The package is part of the records module, which requires only `github.com/ubgo/
 ## Wire it
 
 <!-- ds:block id=newstore-cnhfwgs6 -->
-**newStore** · [`examples/records-quota/main.go:101-118`](../../examples/records-quota/main.go#L101-L118)
+**newStore** · [`examples/records-quota/main.go:103-120`](../../examples/records-quota/main.go#L103-L120)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*records.Store, *quota.Plugin, error) {
@@ -77,6 +77,7 @@ Typed columns for queries of your own: `quota.Table`, `quota.Scope`, `quota.Byte
 | `UploaderLimitFunc` | `func(ctx, scope, uploader) (Limit, error)`; `uploader` is `""` for files recorded without an actor |
 | `(*Plugin).UploaderUsage(ctx, s, scope, uploader)` | One uploader's usage in a scope (files only, never held objects); zero when it has none or the option is off |
 | `(*Plugin).RecountUploader(ctx, s, scope, uploader)` | Rebuilds one uploader's row from `fs_files` and returns it |
+| `(*Plugin).Fits(ctx, s, scope, size)` | Read-only: `CodeQuotaExceeded` (naming the limit) when the scope's usage plus its open reservations plus `size` would pass the byte limit, or one more file would pass the file limit; nil when it fits or the scope has no limit; the `LimitFunc`'s error as is; a negative `size` is `CodeInvalidArgument`. For `upload.Policy.Admit`, to refuse an upload from its declared size before its bytes arrive. Advisory: it holds nothing, so concurrent uploads can pass it together and the charge at record time decides; checks the scope's limit only (not uploader limits or dimensions) |
 | `(*Plugin).Reserve(ctx, s, scope, n, ttl)` | Holds `n` bytes of the scope's byte limit for an upload in flight (presigned PUT, tus), with one conditional `UPDATE`; `CodeQuotaExceeded` past the limit. Returns a `Reservation{ID, Scope, Bytes, ExpiresAt}` |
 | `WithReservation(ctx, id)` | The file recorded with this context uses the reservation up in its own transaction: its real size is charged and the reservation let go in one `UPDATE` (the commit) |
 | `(*Plugin).Release(ctx, s, scope, id)` | Ends an open reservation without a file; reports whether it was open |
