@@ -259,6 +259,7 @@ Files as rows in your database, attached to your models.
 | Opaque public file IDs | `filesystem/records` | [Files: Opaque public file IDs](../records/files.md#opaque-public-file-ids) | [records-files](../../examples/records-files) |
 | Extracted media metadata (analysers) | `filesystem/contrib/imaging/dimensions`, `video`, `pdf` | [Image dimensions](../plugins/dimensions.md) | [records-dimensions](../../examples/records-dimensions) |
 | Alt text, caption and title | `filesystem/records` | [Files: Alt text, caption and title](../records/files.md#alt-text-caption-and-title) | [records-files](../../examples/records-files) |
+| Rename a file's display name, with an event and audit entry | `filesystem/records` | [Files: Rename a file](../records/files.md#rename-a-file) | [records-audit](../../examples/records-audit) |
 | Custom properties on a file | `filesystem/records` | [Events and hooks: Step 4 — Stamp and guard files](../records/events-and-hooks.md#step-4--stamp-and-guard-files) | [records-events](../../examples/records-events) |
 | Polymorphic attachments to any owner | `filesystem/records` | [Attachments: Step 2 — Attach files](../records/attachments.md#step-2--attach-files) | [records-attachments](../../examples/records-attachments) |
 | Named roles (collections) | `filesystem/records` | [Attachments: Step 1 — Register owner types and single roles](../records/attachments.md#step-1--register-owner-types-and-single-roles) | [records-attachments](../../examples/records-attachments) |

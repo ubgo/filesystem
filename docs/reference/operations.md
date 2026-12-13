@@ -70,12 +70,13 @@ An interceptor keyed on `Mutating`, `Key`, `Target` and `Keys` therefore sees ev
 | `file.status_changed` | `EventFileStatusChanged` | `SetStatus`, `PassScan`, `FailScan` | `FileID` |
 | `file.released` | `EventFileReleased` | `PassScan`, `Scan` (a quarantined file whose scan passed), right after its `file.status_changed` | `FileID` |
 | `file.moved` | `EventFileMoved` | `MoveFile` | `FileID`; `Detail` with `records.DetailFrom` and `records.DetailTo` |
+| `file.renamed` | `EventFileRenamed` | `Rename` | `FileID`; `Detail` with `records.DetailName` (new) and `records.DetailFrom` (old) |
 | `file.purged` | `EventFilePurged` | `Purge`, and through it `SweepTrash`, `PurgeOwner` and `SetAttachment` with `PreviousPurge` | `FileID`; also stands for the file's attachments, which go with it without events of their own |
 | `attachment.created` | `EventAttachmentCreated` | `Attach`; `SetAttachment` | `FileID`, `AttachmentID`, `Owner`, `Role` |
 | `attachment.deleted` | `EventAttachmentDeleted` | `Detach`; `SetAttachment` (the previous file); `PurgeOwner` (each attachment) | `FileID`, `AttachmentID`, `Owner`, `Role` |
 | `attachments.reordered` | `EventAttachmentsOrdered` | `Reorder` | `Owner`, `Role` |
 
-No event is emitted for a change that changes nothing: trashing a file already in the trash, restoring a live file, detaching an unknown attachment, or setting the attachment a single role already holds.
+No event is emitted for a change that changes nothing: trashing a file already in the trash, restoring a live file, renaming a file to its current name, detaching an unknown attachment, or setting the attachment a single role already holds.
 
 A compound call emits the events of its parts in order. `PurgeOwner` of a user with one avatar emits `attachment.deleted`, then `file.purged`; `SetAttachment` replacing an avatar with `PreviousPurge` emits `attachment.deleted` (old), `attachment.created` (new), then `file.purged` (old file, when nothing else uses it).
 

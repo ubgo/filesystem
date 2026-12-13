@@ -343,3 +343,28 @@ func TestLogsFileMoved(t *testing.T) {
 		t.Fatalf("entry = %+v", moved)
 	}
 }
+
+// TestLogsFileRenamed: a rename is logged with its actor and both names,
+// and a rename that is refused or changes nothing logs nothing.
+func TestLogsFileRenamed(t *testing.T) {
+	e := newEnv(t)
+	ctx := audit.WithActor(t.Context(), "user:alice")
+	f := e.file(ctx, t, scope, "draft.txt")
+	if _, err := e.store.Rename(ctx, scope, f.ID, "Q3 plan.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.store.Rename(ctx, scope, f.ID, "Q3 plan.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.store.Rename(ctx, scope, f.ID, "a/b.txt"); filesystem.CodeOf(err) != filesystem.CodeInvalidArgument {
+		t.Fatalf("Rename(a/b.txt) = %v", err)
+	}
+	page := e.entries(t, audit.Query{Scope: scope, FileID: f.ID})
+	if got := render(page); got != "user:alice file.renamed; user:alice file.created" {
+		t.Fatalf("entries: %s", got)
+	}
+	renamed := page.Entries[0]
+	if renamed.Detail[records.DetailName] != "Q3 plan.txt" || renamed.Detail[records.DetailFrom] != f.Filename {
+		t.Fatalf("entry = %+v", renamed)
+	}
+}

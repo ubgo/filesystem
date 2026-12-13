@@ -19,15 +19,15 @@ go run ./records-events
 ```
 
 ```text
-changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged <nil>
-sent: 13
-rolled back: handler failed; rows 13, sent 13
+changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.renamed file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged <nil>
+sent: 14
+rolled back: handler failed; rows 14, sent 14
 purge under hold: permission; metadata map[classification:internal legal_hold:true]
 replace text with PNG: rejected
 ```
 
-1. One file goes through every kind of change. The changelog plugin writes one row per event inside the change's transaction, so its table lists all twelve kinds in thirteen rows (the file is quarantined for a rescan and released, two status changes followed by `file.released`), and thirteen notifications are sent after their commits.
-2. An upload inside a transaction that then fails rolls the changelog row back with the file, and its notification is never sent: still thirteen rows, thirteen sent.
+1. One file goes through every kind of change. The changelog plugin writes one row per event inside the change's transaction, so its table lists all thirteen kinds in fourteen rows (the file is quarantined for a rescan and released, two status changes followed by `file.released`), and fourteen notifications are sent after their commits.
+2. An upload inside a transaction that then fails rolls the changelog row back with the file, and its notification is never sent: still fourteen rows, fourteen sent.
 3. The guard stamped `classification=internal` on the file when it was created; a file marked `legal_hold=true` cannot be purged (`permission`).
 4. Replacing a text file with a PNG is refused by the type lock (`rejected`).
 
@@ -158,7 +158,7 @@ func newStore(ctx context.Context, db *sql.DB, log *Changelog) (*records.Store, 
 <!-- /ds:block hash=e67b61 -->
 
 <!-- ds:block id=everykind-nd3v32m9 -->
-**everyKind** · [`examples/records-events/main.go:213-248`](main.go#L213-L248)
+**everyKind** · [`examples/records-events/main.go:213-249`](main.go#L213-L249)
 
 ```go
 func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
@@ -179,6 +179,7 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("hello again"), "", textPolicy)
 			return err
 		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "greeting.txt"); return err },
 		func() error {
 			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
 			return err
@@ -198,10 +199,10 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 	return f, nil
 }
 ```
-<!-- /ds:block hash=22e10c -->
+<!-- /ds:block hash=a0d5a1 -->
 
 <!-- ds:block id=rolledback-94kuxr9u -->
-**rolledBack** · [`examples/records-events/main.go:253-260`](main.go#L253-L260)
+**rolledBack** · [`examples/records-events/main.go:254-261`](main.go#L254-L261)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {

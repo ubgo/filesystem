@@ -1,4 +1,4 @@
-# docsync refs format=2 extract=6 repo=filesystem commit=8aba4f2 scanned_at=2026-12-10T10:43:02Z
+# docsync refs format=2 extract=6 repo=filesystem commit=f79fed4 scanned_at=2026-12-13T09:37:49Z
 id	repo	doc	line	verb	carrier	acked_hash	seen_hash	sentence_hash	env	args
 newpolicy-3jkc4cve	filesystem	contrib/archive/README.md	11	block	block		efd50c954bb0a11eca718a7bb12c6db88b0e70bc8312e46e54d39bb71be7d7f5			id=newpolicy-3jkc4cve
 newrouter-h2hv55wp	filesystem	contrib/chi/README.md	11	block	block		562b4622af9f3f511f3acb96e5aa00c8160e5e473133ecee173a411d48a26bd7			id=newrouter-h2hv55wp
@@ -442,14 +442,14 @@ newstore-4az2gwj7	filesystem	docs/plugins/audit.md	15	block	block		d590423c5a68c
 newpluginwithownkey-ss59fp5h	filesystem	docs/plugins/audit.md	41	block	block		70ffae23dfbd906cf8d9d6b30b1bbe7503e4dd923f77012a20ef99e392bb25d7			id=newpluginwithownkey-ss59fp5h
 toolongactor-vjp5uu4w	filesystem	docs/plugins/audit.md	60	block	block		fb76274ba9611094e4e067cae0c71c51550318341238cce89d658d0a276cf88a			id=toolongactor-vjp5uu4w
 everychange-aq6m25az	filesystem	docs/plugins/audit.md	78	block	block	fbe57658a011c4fab62d3fa8bc61390f883ceea0c80aa8e5ce9422e0b37b582f	13964887ad76301c6e8f8370cbb8443c80dc3322cd1f06789c76fd5191f6daba			id=everychange-aq6m25az
-history-23qsz95p	filesystem	docs/plugins/audit.md	141	block	block		78dc272d6b86462855eabbed169fe75ea714ef533cb73add55f7fb6601e01025			id=history-23qsz95p
-activity-n7j5jaye	filesystem	docs/plugins/audit.md	176	block	block		31cbdc525b1f1efe8d98b503743a452c22f6d61794064cac2437a9db3f6c0b2d			id=activity-n7j5jaye
-rolledback-df6ptbdc	filesystem	docs/plugins/audit.md	204	block	block		5ea3a8d80c617d177787392e90bc75fc300f7f98783476893ad561f9f4421cfa			id=rolledback-df6ptbdc
-prune-vhnhy5ef	filesystem	docs/plugins/audit.md	228	block	block		c6ea2252251b55ef12e411840143a887607be7e327877b5276d76345f3c97233			id=prune-vhnhy5ef
-newchainedplugin-t6w2k8qm	filesystem	docs/plugins/audit.md	263	block	block		221deadba8542c6d5f36dd9324652415c6af8104480173b1e6327e8e35b9516b			id=newchainedplugin-t6w2k8qm
-follow-c9n4v7hx	filesystem	docs/plugins/audit.md	282	block	block		d1ce52cdc411b6623d1b64572b0ab8efe1017c0860263d5d511a443622549b8c			id=follow-c9n4v7hx
-verify-k3p8w5rc	filesystem	docs/plugins/audit.md	309	block	block		d4afa99b872aa8eed8f80dff916fa0400169c1d60645c72338ffcb4a56b30cc6			id=verify-k3p8w5rc
-rotatedring-m5c9x2hq	filesystem	docs/plugins/audit.md	365	block	link		976e7927ee92f8576a8ce3d7b9b6735c29a7690ba661d68a6b6c9cb062820205	f14781d9bcbfca3cb8fe1ab2678231abebd087c239fb2fa837c28472b1496536		id=rotatedring-m5c9x2hq
+history-23qsz95p	filesystem	docs/plugins/audit.md	137	block	block		78dc272d6b86462855eabbed169fe75ea714ef533cb73add55f7fb6601e01025			id=history-23qsz95p
+activity-n7j5jaye	filesystem	docs/plugins/audit.md	173	block	block		31cbdc525b1f1efe8d98b503743a452c22f6d61794064cac2437a9db3f6c0b2d			id=activity-n7j5jaye
+rolledback-df6ptbdc	filesystem	docs/plugins/audit.md	201	block	block		5ea3a8d80c617d177787392e90bc75fc300f7f98783476893ad561f9f4421cfa			id=rolledback-df6ptbdc
+prune-vhnhy5ef	filesystem	docs/plugins/audit.md	225	block	block		c6ea2252251b55ef12e411840143a887607be7e327877b5276d76345f3c97233			id=prune-vhnhy5ef
+newchainedplugin-t6w2k8qm	filesystem	docs/plugins/audit.md	260	block	block		221deadba8542c6d5f36dd9324652415c6af8104480173b1e6327e8e35b9516b			id=newchainedplugin-t6w2k8qm
+follow-c9n4v7hx	filesystem	docs/plugins/audit.md	279	block	block		d1ce52cdc411b6623d1b64572b0ab8efe1017c0860263d5d511a443622549b8c			id=follow-c9n4v7hx
+verify-k3p8w5rc	filesystem	docs/plugins/audit.md	306	block	block		d4afa99b872aa8eed8f80dff916fa0400169c1d60645c72338ffcb4a56b30cc6			id=verify-k3p8w5rc
+rotatedring-m5c9x2hq	filesystem	docs/plugins/audit.md	362	block	link		976e7927ee92f8576a8ce3d7b9b6735c29a7690ba661d68a6b6c9cb062820205	f14781d9bcbfca3cb8fe1ab2678231abebd087c239fb2fa837c28472b1496536		id=rotatedring-m5c9x2hq
 newvault-hmqdk5pv	filesystem	docs/plugins/crypt.md	29	block	block		a360d965858ce9388b6ba82b42153f705aea559df45292c83c05eed85b5b231a			id=newvault-hmqdk5pv
 writeencrypted-m5c9w2tq	filesystem	docs/plugins/crypt.md	53	block	block		fe1662fa0471cf0f817e1c763ff59fa3a3742947e351193f8f597eb8bfb06b89			id=writeencrypted-m5c9w2tq
 rotatetenant-ns8jhjmy	filesystem	docs/plugins/crypt.md	95	block	block		e0b4daaa3436e746dfd829d32474e107d100c5956f828ff647122129d1a83241			id=rotatetenant-ns8jhjmy
@@ -815,10 +815,10 @@ changelog-onevent-smrprhjr	filesystem	docs/records/events-and-hooks.md	47	block	
 changelog-contribution-6oktsmxc	filesystem	docs/records/events-and-hooks.md	66	block	block		7a5fee0ec33b4fa5fb33a7810b0bb3210a42bfed07f80262529be947e50582da			id=changelog-contribution-6oktsmxc
 newstore-9yrcnb6u	filesystem	docs/records/events-and-hooks.md	85	block	block	e67b61250ec8af05f3dd7455caa7f9a2c41dd70647552c3de20e2df93bce0d89	aae3a042660973984c476db54db5a35595c10a1837aaa921af3aa1df75f3671b			id=newstore-9yrcnb6u
 everykind-nd3v32m9	filesystem	docs/records/events-and-hooks.md	119	block	block	22e10c36d6c0b04aabb403291d24e602897abee4219bb3738d207b2ef9225076	6ec1df4715be84ef6550cc4df24f914da60fbdfae5890245223f548775b17dba			id=everykind-nd3v32m9
-rolledback-94kuxr9u	filesystem	docs/records/events-and-hooks.md	215	block	block		458206d9f8dd85fbcadc42c765d116682e326319d2b6f3ccd65120d3d3e81b30			id=rolledback-94kuxr9u
-guard-beforecreate-abrznwmq	filesystem	docs/records/events-and-hooks.md	236	block	block		f01504ce13c63303f8459990ee959d6459c1b018b673d33eb458ba522dad00d5			id=guard-beforecreate-abrznwmq
-guard-beforepurge-nq6eteax	filesystem	docs/records/events-and-hooks.md	253	block	block		3c84aa0eb99f646e5c16c1d7ec1bbf85e149a76a12478d1ecb1dda75e8ad9194			id=guard-beforepurge-nq6eteax
-typelock-beforereplace-947bgqwy	filesystem	docs/records/events-and-hooks.md	274	block	block		2cee6f54d9646becda56f21212f47a6861ef513e2377d9b9785d26499eb7fb7a			id=typelock-beforereplace-947bgqwy
+rolledback-94kuxr9u	filesystem	docs/records/events-and-hooks.md	217	block	block		458206d9f8dd85fbcadc42c765d116682e326319d2b6f3ccd65120d3d3e81b30			id=rolledback-94kuxr9u
+guard-beforecreate-abrznwmq	filesystem	docs/records/events-and-hooks.md	238	block	block		f01504ce13c63303f8459990ee959d6459c1b018b673d33eb458ba522dad00d5			id=guard-beforecreate-abrznwmq
+guard-beforepurge-nq6eteax	filesystem	docs/records/events-and-hooks.md	255	block	block		3c84aa0eb99f646e5c16c1d7ec1bbf85e149a76a12478d1ecb1dda75e8ad9194			id=guard-beforepurge-nq6eteax
+typelock-beforereplace-947bgqwy	filesystem	docs/records/events-and-hooks.md	276	block	block		2cee6f54d9646becda56f21212f47a6861ef513e2377d9b9785d26499eb7fb7a			id=typelock-beforereplace-947bgqwy
 newdisks-ke5p8pyb	filesystem	docs/records/files.md	15	block	block		8f4830c4a9ba2d46fd733fb1d07d3097e36595961223038c1472c9de175ce8a5			id=newdisks-ke5p8pyb
 opensqlite-cjy2vqp7	filesystem	docs/records/files.md	40	block	block		d52e2bd1d8fbc5a3932a2e55de0de49a4987bd7d47e4bdd0008d437e83fbf045			id=opensqlite-cjy2vqp7
 newstore-c3s67q5f	filesystem	docs/records/files.md	61	block	block		a22ffba85122b3ffdcd0eedb59aa18d1ce43454af2a843bd29da16e15acbf704			id=newstore-c3s67q5f
@@ -836,10 +836,10 @@ newfullstore-p3v7hx2c	filesystem	docs/records/files.md	372	block	block		b3e78bdb
 opaqueid-r8kz2m4q	filesystem	docs/records/files.md	401	block	block		0398f93073c60eacdc1a8092771c83eba479dd9370b862fea6dcc70e99b4f690			id=opaqueid-r8kz2m4q
 requestcontext-b6wq9n3t	filesystem	docs/records/files.md	433	block	block		9a6f4fa52233618ff1c71a7065fd376bf7c98001be9a9cfc44c20fe79e20ae5b			id=requestcontext-b6wq9n3t
 newsessionstore-m8x3k7wd	filesystem	docs/records/files.md	461	block	link		694cc809198822ac83f420d69cdbb9fe8b061227639c8a3bf3a361296d21c28d	bdfe973a743dffd409ba1a88465ca945cb7427b3712574c5c5775357cc0a4f5b		id=newsessionstore-m8x3k7wd
-uploaddedup-x2m9c7kd	filesystem	docs/records/files.md	474	block	block		a5f1b363db449e83205e5219adf176fe67261281d493b2ec477fe8a1cd1c13e6			id=uploaddedup-x2m9c7kd
-blobpolicy-k7t3w9qe	filesystem	docs/records/files.md	486	block	block		b4618398e147f7b50cf7abf678763f085d82407d173b64edb63e28ac76bf5d23			id=blobpolicy-k7t3w9qe
-purgeifunused-h9c4r2vn	filesystem	docs/records/files.md	519	block	block		bf712f379ecf171b73046a16b8b7fe18e83268f8a025984dd6dc3d498481595a			id=purgeifunused-h9c4r2vn
-embedonpost-q5j8m2xw	filesystem	docs/records/files.md	545	block	block		80dd048e4f81e58377fc201536e2d825ebdf84484e806f2007d0f0b2cd5fb4c7			id=embedonpost-q5j8m2xw
+uploaddedup-x2m9c7kd	filesystem	docs/records/files.md	482	block	block		a5f1b363db449e83205e5219adf176fe67261281d493b2ec477fe8a1cd1c13e6			id=uploaddedup-x2m9c7kd
+blobpolicy-k7t3w9qe	filesystem	docs/records/files.md	494	block	block		b4618398e147f7b50cf7abf678763f085d82407d173b64edb63e28ac76bf5d23			id=blobpolicy-k7t3w9qe
+purgeifunused-h9c4r2vn	filesystem	docs/records/files.md	527	block	block		bf712f379ecf171b73046a16b8b7fe18e83268f8a025984dd6dc3d498481595a			id=purgeifunused-h9c4r2vn
+embedonpost-q5j8m2xw	filesystem	docs/records/files.md	553	block	block		80dd048e4f81e58377fc201536e2d825ebdf84484e806f2007d0f0b2cd5fb4c7			id=embedonpost-q5j8m2xw
 policy-wvgc7kq3	filesystem	docs/records/http-endpoints.md	17	block	block		523b376a37c49bd01e518c0f650d005d1ce10bbb29baa6e697221e738903fab6			id=policy-wvgc7kq3
 newdisks-y73hs4nf	filesystem	docs/records/http-endpoints.md	33	block	block		568c80e85127350626ba3442281d27c81512c4afa357e6d045e8a200e327b8c5			id=newdisks-y73hs4nf
 newstore-peccqhpr	filesystem	docs/records/http-endpoints.md	52	block	block		7d9526f1687b3c577a89a3a943c51707f7c778890edff7c4f8d67bcbc643c7ce			id=newstore-peccqhpr
@@ -1539,15 +1539,15 @@ gallerynames-webyqs5u	filesystem	examples/records-attachments/README.md	116	bloc
 movelasttofront-fmtnaguu	filesystem	examples/records-attachments/README.md	136	block	block		b130c7c042acff32562e973bf450510fa6ca35bb718b95a74aa0855d967d040f			id=movelasttofront-fmtnaguu
 setavatar-9td4hpat	filesystem	examples/records-attachments/README.md	153	block	block		3478502e1d2e6793ee36b7d847847f5a0ec92183ec814fa473e2983d49eae4f0			id=setavatar-9td4hpat
 sharedfiledemo-u3hcfqef	filesystem	examples/records-attachments/README.md	163	block	block		b2608df18e02c14a8cfadfb23f943692c5269244f6a49350fe9ce53e4719820f			id=sharedfiledemo-u3hcfqef
-newstore-4az2gwj7	filesystem	examples/records-audit/README.md	65	block	block		d590423c5a68ce8a24cd4dc8880ea1692e355285cfbc39a388fc36cd8a06c879			id=newstore-4az2gwj7
-newpluginwithownkey-ss59fp5h	filesystem	examples/records-audit/README.md	85	block	block		70ffae23dfbd906cf8d9d6b30b1bbe7503e4dd923f77012a20ef99e392bb25d7			id=newpluginwithownkey-ss59fp5h
-everychange-aq6m25az	filesystem	examples/records-audit/README.md	102	block	block	fbe57658a011c4fab62d3fa8bc61390f883ceea0c80aa8e5ce9422e0b37b582f	13964887ad76301c6e8f8370cbb8443c80dc3322cd1f06789c76fd5191f6daba			id=everychange-aq6m25az
-history-23qsz95p	filesystem	examples/records-audit/README.md	151	block	block		78dc272d6b86462855eabbed169fe75ea714ef533cb73add55f7fb6601e01025			id=history-23qsz95p
-activity-n7j5jaye	filesystem	examples/records-audit/README.md	162	block	block		31cbdc525b1f1efe8d98b503743a452c22f6d61794064cac2437a9db3f6c0b2d			id=activity-n7j5jaye
-rolledback-df6ptbdc	filesystem	examples/records-audit/README.md	186	block	block		5ea3a8d80c617d177787392e90bc75fc300f7f98783476893ad561f9f4421cfa			id=rolledback-df6ptbdc
-toolongactor-vjp5uu4w	filesystem	examples/records-audit/README.md	202	block	block		fb76274ba9611094e4e067cae0c71c51550318341238cce89d658d0a276cf88a			id=toolongactor-vjp5uu4w
-prune-vhnhy5ef	filesystem	examples/records-audit/README.md	216	block	block		c6ea2252251b55ef12e411840143a887607be7e327877b5276d76345f3c97233			id=prune-vhnhy5ef
-newrotatedplugin-v2k7r4wn	filesystem	examples/records-audit/README.md	232	block	link		1862bf3bf8d7896d90f4a3081d6abe1245fba530e5afebb35099e5cd9b078c12	8a82ea54f44e7fadf8c8f72fc5f624529d33956023d3e042ca13416f7a51eb78		id=newrotatedplugin-v2k7r4wn
+newstore-4az2gwj7	filesystem	examples/records-audit/README.md	66	block	block		d590423c5a68ce8a24cd4dc8880ea1692e355285cfbc39a388fc36cd8a06c879			id=newstore-4az2gwj7
+newpluginwithownkey-ss59fp5h	filesystem	examples/records-audit/README.md	86	block	block		70ffae23dfbd906cf8d9d6b30b1bbe7503e4dd923f77012a20ef99e392bb25d7			id=newpluginwithownkey-ss59fp5h
+everychange-aq6m25az	filesystem	examples/records-audit/README.md	103	block	block	fbe57658a011c4fab62d3fa8bc61390f883ceea0c80aa8e5ce9422e0b37b582f	13964887ad76301c6e8f8370cbb8443c80dc3322cd1f06789c76fd5191f6daba			id=everychange-aq6m25az
+history-23qsz95p	filesystem	examples/records-audit/README.md	148	block	block		78dc272d6b86462855eabbed169fe75ea714ef533cb73add55f7fb6601e01025			id=history-23qsz95p
+activity-n7j5jaye	filesystem	examples/records-audit/README.md	159	block	block		31cbdc525b1f1efe8d98b503743a452c22f6d61794064cac2437a9db3f6c0b2d			id=activity-n7j5jaye
+rolledback-df6ptbdc	filesystem	examples/records-audit/README.md	183	block	block		5ea3a8d80c617d177787392e90bc75fc300f7f98783476893ad561f9f4421cfa			id=rolledback-df6ptbdc
+toolongactor-vjp5uu4w	filesystem	examples/records-audit/README.md	199	block	block		fb76274ba9611094e4e067cae0c71c51550318341238cce89d658d0a276cf88a			id=toolongactor-vjp5uu4w
+prune-vhnhy5ef	filesystem	examples/records-audit/README.md	213	block	block		c6ea2252251b55ef12e411840143a887607be7e327877b5276d76345f3c97233			id=prune-vhnhy5ef
+newrotatedplugin-v2k7r4wn	filesystem	examples/records-audit/README.md	229	block	link		1862bf3bf8d7896d90f4a3081d6abe1245fba530e5afebb35099e5cd9b078c12	8a82ea54f44e7fadf8c8f72fc5f624529d33956023d3e042ca13416f7a51eb78		id=newrotatedplugin-v2k7r4wn
 newstore-mk9e9dyp	filesystem	examples/records-dimensions/README.md	39	block	block		8930da296b2b36e60b747a81dff48c6719c4d7e4a4cdc59cfcaa09d4d4eedb51			id=newstore-mk9e9dyp
 uploadandmeasure-2szbd73c	filesystem	examples/records-dimensions/README.md	58	block	block		9c8cda717f73df1c7bcc8a7ee36445cdd852fbf8aedfd4e7d9750e9447b49dc0			id=uploadandmeasure-2szbd73c
 replaceandmeasure-zhdjsmdx	filesystem	examples/records-dimensions/README.md	76	block	block		6993b17c4f602c072b70a91fc71f69231b7e3fc8a7d519606f3a85c63dddd5f5			id=replaceandmeasure-zhdjsmdx
@@ -1563,7 +1563,7 @@ guard-beforepurge-nq6eteax	filesystem	examples/records-events/README.md	102	bloc
 typelock-beforereplace-947bgqwy	filesystem	examples/records-events/README.md	117	block	block		2cee6f54d9646becda56f21212f47a6861ef513e2377d9b9785d26499eb7fb7a			id=typelock-beforereplace-947bgqwy
 newstore-9yrcnb6u	filesystem	examples/records-events/README.md	132	block	block	e67b61250ec8af05f3dd7455caa7f9a2c41dd70647552c3de20e2df93bce0d89	aae3a042660973984c476db54db5a35595c10a1837aaa921af3aa1df75f3671b			id=newstore-9yrcnb6u
 everykind-nd3v32m9	filesystem	examples/records-events/README.md	160	block	block	22e10c36d6c0b04aabb403291d24e602897abee4219bb3738d207b2ef9225076	6ec1df4715be84ef6550cc4df24f914da60fbdfae5890245223f548775b17dba			id=everykind-nd3v32m9
-rolledback-94kuxr9u	filesystem	examples/records-events/README.md	203	block	block		458206d9f8dd85fbcadc42c765d116682e326319d2b6f3ccd65120d3d3e81b30			id=rolledback-94kuxr9u
+rolledback-94kuxr9u	filesystem	examples/records-events/README.md	204	block	block		458206d9f8dd85fbcadc42c765d116682e326319d2b6f3ccd65120d3d3e81b30			id=rolledback-94kuxr9u
 newdisks-ke5p8pyb	filesystem	examples/records-files/README.md	69	block	block		8f4830c4a9ba2d46fd733fb1d07d3097e36595961223038c1472c9de175ce8a5			id=newdisks-ke5p8pyb
 opensqlite-cjy2vqp7	filesystem	examples/records-files/README.md	90	block	block		d52e2bd1d8fbc5a3932a2e55de0de49a4987bd7d47e4bdd0008d437e83fbf045			id=opensqlite-cjy2vqp7
 newstore-c3s67q5f	filesystem	examples/records-files/README.md	105	block	block		a22ffba85122b3ffdcd0eedb59aa18d1ce43454af2a843bd29da16e15acbf704			id=newstore-c3s67q5f

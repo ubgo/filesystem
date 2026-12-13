@@ -1,0 +1,36 @@
+func everyChange(ctx context.Context, s *records.Store, actor string) (records.File, error) {
+	ctx = audit.WithActor(ctx, actor)
+	post := records.Owner{Type: ownerPost, ID: postID}
+	f, err := s.Upload(ctx, tenant, diskName, strings.NewReader("draft one"), "notes.txt", textPolicy) // file.created
+	if err != nil {
+		return records.File{}, err
+	}
+	a, err := s.Attach(ctx, tenant, f.ID, post, roleGallery) // attachment.created
+	if err != nil {
+		return records.File{}, err
+	}
+	steps := []func() error{
+		func() error { return s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}) }, // attachments.reordered
+		func() error { // file.replaced
+			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy)
+			return err
+		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "minutes.txt"); return err }, // file.renamed
+		func() error { // file.status_changed
+			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
+			return err
+		},
+		func() error { _, err := s.PassScan(ctx, tenant, f.ID); return err },                    // file.status_changed, file.released
+		func() error { return s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic) }, // file.visibility_changed
+		func() error { _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); return err },       // file.moved
+		func() error { return s.Detach(ctx, tenant, a.ID) },                                     // attachment.deleted
+		func() error { return s.Trash(ctx, tenant, f.ID) },                                      // file.trashed
+		func() error { return s.Restore(ctx, tenant, f.ID) },                                    // file.restored
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return records.File{}, err
+		}
+	}
+	return f, s.Purge(ctx, tenant, f.ID) // file.purged
+}

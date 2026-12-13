@@ -35,6 +35,9 @@ const (
 	// EventFileMoved is a file's object moved to another disk (MoveFile);
 	// Detail has DetailFrom and DetailTo, the disk names.
 	EventFileMoved EventKind = "file.moved"
+	// EventFileRenamed is a file's display name changed (Rename); Detail
+	// has DetailName, the new name, and DetailFrom, the old one.
+	EventFileRenamed EventKind = "file.renamed"
 	// EventFilePurged also stands for the purged file's attachments, which
 	// go with it without events of their own.
 	EventFilePurged         EventKind = "file.purged"
@@ -45,7 +48,7 @@ const (
 
 // EventKindValues lists every EventKind.
 var EventKindValues = []EventKind{
-	EventFileCreated, EventFileTrashed, EventFileRestored, EventFileReplaced, EventFileVisibilityChanged, EventFileStatusChanged, EventFileReleased, EventFileMoved, EventFilePurged,
+	EventFileCreated, EventFileTrashed, EventFileRestored, EventFileReplaced, EventFileVisibilityChanged, EventFileStatusChanged, EventFileReleased, EventFileMoved, EventFileRenamed, EventFilePurged,
 	EventAttachmentCreated, EventAttachmentDeleted, EventAttachmentsOrdered,
 }
 
@@ -56,6 +59,8 @@ var EventKindValues = []EventKind{
 //     file.purged: FileID and File.
 //   - file.moved: FileID, File (on its new disk) and Detail with
 //     DetailFrom and DetailTo.
+//   - file.renamed: FileID, File (with its new name) and Detail with
+//     DetailName and DetailFrom.
 //   - attachment.created, attachment.deleted: FileID, File, AttachmentID,
 //     Owner and Role.
 //   - attachments.reordered: Owner and Role.
@@ -63,7 +68,7 @@ var EventKindValues = []EventKind{
 //     whatever that plugin documents, usually FileID, Subject and Detail.
 //
 // ID, Kind, Scope and At are always set. The Store's own kinds never set
-// Subject, and only file.moved sets Detail.
+// Subject, and only file.moved and file.renamed set Detail.
 type Event struct {
 	// ID identifies the event for consumers that may see it more than once
 	// (webhook deliveries, billing feeds): a consumer that keeps the IDs it
@@ -100,17 +105,20 @@ type Event struct {
 // Store.Conn) commit or roll back with it, and an error rolls the change
 // back. Work that must not run for a rolled-back change, such as calling
 // a webhook, belongs in Store.AfterCommit. Trashing a trashed file,
-// restoring a live one and detaching an unknown attachment change nothing
-// and have no event.
+// restoring a live one, renaming a file to its own name and detaching an
+// unknown attachment change nothing and have no event.
 type EventHooks interface {
 	OnEvent(ctx context.Context, s *Store, e Event) error
 }
 
 // Detail keys of the Store's own events.
 const (
-	// DetailFrom and DetailTo are the old and new disk of file.moved.
+	// DetailFrom and DetailTo are the old and new disk of file.moved;
+	// DetailFrom is also the old display name of file.renamed.
 	DetailFrom = "from"
 	DetailTo   = "to"
+	// DetailName is the new display name of file.renamed.
+	DetailName = "name"
 )
 
 // MaxEventKindBytes is the longest event kind: the width of an indexed

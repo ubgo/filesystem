@@ -35,7 +35,7 @@ type embedded struct {
 // URL through Store.URL, its name, size and type) without reading
 // fs_files. It holds what a reader needs and carries EmbedVersion. The
 // copy goes stale when the file changes: keep it in sync with an
-// EventHooks plugin that re-embeds on file.replaced,
+// EventHooks plugin that re-embeds on file.replaced, file.renamed,
 // file.visibility_changed, file.moved and file.released (whose release
 // hooks may set metadata), and clears it on file.trashed and
 // file.purged. fs_files stays the source of truth.

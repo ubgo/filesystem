@@ -13,7 +13,7 @@ The package is in the records module, which requires only `github.com/ubgo/sqlb`
 ## Wire it
 
 <!-- ds:block id=newstore-4az2gwj7 -->
-**newStore** · [`examples/records-audit/main.go:97-107`](../../examples/records-audit/main.go#L97-L107)
+**newStore** · [`examples/records-audit/main.go:99-109`](../../examples/records-audit/main.go#L99-L109)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *audit.Plugin) (*records.Store, error) {
@@ -42,7 +42,7 @@ Entries outlive their files: there is no foreign key, and nothing deletes them e
 
 Entries list by `(at, id)`. An ID is `aud_`, the plugin's write sequence in 16 hex digits, then 26 random base32 characters, so entries stamped with the same microsecond list in the order this process wrote them; between two processes writing in the same microsecond the order is not defined.
 
-Every event kind is recorded: the Store's (`file.created`, `file.trashed`, `file.restored`, `file.replaced`, `file.visibility_changed`, `file.status_changed`, `file.released`, `file.moved`, `file.purged`, `attachment.created`, `attachment.deleted`, `attachments.reordered`) and every kind a plugin emits with `Store.Emit` (`folders.*`, `tags.*`, `share.*`), with the event's `Subject` and `Detail`. Plugin operations that emit no event are not.
+Every event kind is recorded: the Store's (`file.created`, `file.trashed`, `file.restored`, `file.replaced`, `file.visibility_changed`, `file.status_changed`, `file.released`, `file.moved`, `file.renamed`, `file.purged`, `attachment.created`, `attachment.deleted`, `attachments.reordered`) and every kind a plugin emits with `Store.Emit` (`folders.*`, `tags.*`, `share.*`), with the event's `Subject` and `Detail`. Plugin operations that emit no event are not.
 
 ## Options
 
