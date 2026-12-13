@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## core v0.1.4, records v0.1.13, contrib/tus v0.1.2 (2026-12-13)
+
 records: `Store.Rename(ctx, scope, id, filename, opts...)` changes a live file's display name (`File.Filename`) and emits the new event kind `file.renamed`. Use case: a team drive or file manager (a workspace's files in folders) lets a user rename a file, but records had no way to change a file's name after upload: the folders plugin renames folders, `Replace` changes content, and nothing renamed a file, so an application had to write `fs_files` behind the Store's back, skipping events and with them the audit log, webhooks and search indexes.
 
 - Only the name changes: the key, content type, size, disk and visibility stay, so renaming `notes.txt` to `notes.html` does not change the recorded type or how the file is served.
