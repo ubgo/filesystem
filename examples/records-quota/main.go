@@ -2,7 +2,9 @@
 // limits per scope taken from the scope's plan, uploads refused past a
 // limit, usage that counts trashed files and releases purged ones, a
 // replacement charged by its size difference, a rolled-back upload that
-// un-charges itself, and Recount after a manual repair.
+// un-charges itself, Recount after a manual repair, and an upload refused
+// from its declared size before its bytes arrive (upload.Policy.Admit
+// with quota's Fits).
 //
 //	go run ./records-quota
 //
@@ -54,7 +56,7 @@ var (
 
 // planOf is the app's lookup of a scope's plan; a real app reads its
 // billing table here.
-var planOf = map[string]quota.Limit{freeTenant: freePlan, proTenant: proPlan, inflightTenant: freePlan}
+var planOf = map[string]quota.Limit{freeTenant: freePlan, proTenant: proPlan, inflightTenant: freePlan, admitTenant: freePlan}
 
 // inflightTenant is the free-plan scope of the reservations demo
 // (inflight.go), apart so the first half's usage does not show.
@@ -203,6 +205,9 @@ func run(ctx context.Context, w io.Writer, dir string) error {
 		return err
 	}
 	if err := inflight(ctx, w, db, disks); err != nil {
+		return err
+	}
+	if err := admitDemo(ctx, w, s, q); err != nil {
 		return err
 	}
 	return orgCounters(ctx, w, dir)

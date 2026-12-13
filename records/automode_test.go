@@ -241,11 +241,40 @@ func isNamingRename(c migrate.Change) bool {
 	return c.Kind == migrate.ChangeRenameTable || c.Kind == migrate.ChangeRenameIndex
 }
 
+// laterAdditions are the objects bundled owners declared after the
+// numbered releases and the naming convention (generation 3 on), by the
+// tail of their object text so prefixed names match too: a database an
+// earlier release made gains them on its next start, and only by adding.
+var laterAdditions = []string{
+	// folders generation 3: folder trash.
+	`fs_folders" column "trashed_at"`,
+	`fs_folders" column "trashed_from"`,
+	`fs_folders" column "trashed_path"`,
+	`fs_folder_files" column "trashed_with"`,
+	`fsfolderfile_scope_trashed_with"`,
+	`fs_folder_trash_paths"`,
+}
+
+// isLaterAddition reports whether c adds one of laterAdditions.
+func isLaterAddition(c migrate.Change) bool {
+	switch c.Kind {
+	case migrate.ChangeCreateTable, migrate.ChangeAddColumn, migrate.ChangeAddIndex:
+	default:
+		return false
+	}
+	for _, a := range laterAdditions {
+		if strings.HasSuffix(c.Object, a) {
+			return true
+		}
+	}
+	return false
+}
+
 // wantAdoptedWithOnlyRenames runs Migrate on a database ran left and
 // requires what the move promises: every numbered row adopted as a
 // baseline row of its owner, no change to any table but renames to the convention's
-// names (isNamingRename) and acl's one-time drop of its narrower key under its
-// convention name, one state row per owner, the earlier ledger untouched, a
+// names (isNamingRename), the additions of later generations (isLaterAddition)
+// and acl's one-time drop of its narrower key under its convention name, one state row per owner, the earlier ledger untouched, a
 // second run that writes nothing, and the database exactly as a fresh
 // install by fresh (the same plugins and options) makes it.
 func wantAdoptedWithOnlyRenames(t *testing.T, db *sql.DB, s *records.Store, ran []numberedRun, earlier string, fresh func(db *sql.DB) *records.Store) {
@@ -260,11 +289,13 @@ func wantAdoptedWithOnlyRenames(t *testing.T, db *sql.DB, s *records.Store, ran 
 		// is a finding: the declarations must say what every release made.
 		t.Fatalf("adoption left findings: %+v", res.Findings)
 	}
-	recorded, renamed := 0, 0 // statements recorded as a numbered migration's work, without running; renames
+	recorded, renamed, added := 0, 0, 0 // statements recorded as a numbered migration's work, without running; renames; later additions
 	for _, c := range res.Applied {
 		switch {
 		case isNamingRename(c):
 			renamed++
+		case isLaterAddition(c):
+			added++
 		case c.Object == `statement "acl_grants_drop_named_resource_key"`:
 			recorded++ // it finds nothing: the narrower key had its earlier name
 		case len(c.Script) != 0 || !strings.Contains(c.Detail, "recorded without running"):
@@ -301,8 +332,8 @@ func wantAdoptedWithOnlyRenames(t *testing.T, db *sql.DB, s *records.Store, ran 
 	if got := len(rowsOf(rows, "state")); got != len(cs) {
 		t.Fatalf("%d state rows, want one per owner (%d)", got, len(cs))
 	}
-	if got := len(rows); got != len(ran)+len(cs)+recorded+renamed {
-		t.Fatalf("%d ledger rows, want %d baseline + %d state + %d statements + %d renames", got, len(ran), len(cs), recorded, renamed)
+	if got := len(rows); got != len(ran)+len(cs)+recorded+renamed+added {
+		t.Fatalf("%d ledger rows, want %d baseline + %d state + %d statements + %d renames + %d later additions", got, len(ran), len(cs), recorded, renamed, added)
 	}
 	if after := countRows(t, db, earlier); after != before {
 		t.Fatalf("the earlier ledger %s went from %d to %d rows", earlier, before, after)
@@ -594,7 +625,7 @@ func TestAutoMode_TheAppsOneAuto(t *testing.T) {
 	}
 	var changed migrate.Changes // besides the renames to the convention's names
 	for _, c := range res.Applied {
-		if !isNamingRename(c) {
+		if !isNamingRename(c) && !isLaterAddition(c) {
 			changed = append(changed, c)
 		}
 	}
@@ -696,7 +727,7 @@ func TestAutoMode_Concurrent(t *testing.T) {
 				adopted += len(results[i].Adopted)
 				for _, c := range results[i].Applied {
 					applied[c.Owner+" "+c.Object]++
-					if released && !isNamingRename(c) {
+					if released && !isNamingRename(c) && !isLaterAddition(c) {
 						t.Errorf("released: instance %d changed %s %s beyond the convention's names", i, c.Owner, c.Object)
 					}
 				}
@@ -1003,7 +1034,7 @@ func TestAutoMode_ANumberedReleaseStartingBeside(t *testing.T) {
 				t.Fatalf("Migrate after the numbered release = adopted %d, applied %v, %v", len(res.Adopted), res.Applied.Text(), err)
 			}
 			for _, c := range res.Applied {
-				if !isNamingRename(c) {
+				if !isNamingRename(c) && !isLaterAddition(c) {
 					t.Fatalf("Migrate after the numbered release changed %s %s beyond the convention's names", c.Owner, c.Object)
 				}
 			}

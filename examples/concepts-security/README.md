@@ -30,6 +30,11 @@ name .htaccess: "rejected"
 name setup.exe: "rejected"
 name holiday.jpg: ""
 PNG named invoice.pdf with MatchExtension: filesystem: rejected: the name says application/pdf but the content is image/png
+code host, name notes.py: ""
+code host, name shell.php.py: "rejected"
+code host, name notes.py.php: "rejected"
+code host, name .htaccess: "rejected"
+code host, AllowExtensions .pdf: invalid_argument
 header with CRLF: invalid_argument
 PublicAddr(127.0.0.1): false
 PublicAddr(10.0.0.8): false
@@ -67,7 +72,7 @@ DSN error: filesystem: invalid_key: disk media: key contains a ".." segment (pas
 
 1. A key with `..` is refused, never resolved.
 2. `sniff.Detect` reads the bytes: a PNG named `invoice.pdf` is a PNG, HTML named `photo.jpg` is HTML and active. The name only refines a generic answer and never into an active type, so plain text named `page.html` stays `text/plain`. An `image/*` policy refuses SVG because it is active content.
-3. Script and executable extensions are refused in any position of the name (`shell.php.jpg`), and `MatchExtension` refuses a name that claims a different type than the bytes.
+3. Script and executable extensions are refused in any position of the name (`shell.php.jpg`), and `MatchExtension` refuses a name that claims a different type than the bytes. A code-sharing app lists `.py` in `AllowExtensions`: `notes.py` passes, while `shell.php.py`, `notes.py.php` and `.htaccess` are still refused, and an entry that is not a refused extension (`.pdf`) fails `Validate`.
 4. A stored header value with CR or LF is refused, so it cannot add a header of its own when served.
 5. `upload.PublicAddr` refuses loopback, private, link-local (cloud metadata), carrier-grade NAT, IPv4-mapped, NAT64 and unique-local addresses; URL imports check this at dial time, after DNS and for every redirect.
 6. Signed URLs must expire, within seven days (`MaxPresignExpiry`); HMAC keys must be at least 32 bytes; a disk with no signer says `unsupported` rather than inventing a link.
@@ -83,7 +88,7 @@ DSN error: filesystem: invalid_key: disk media: key contains a ".." segment (pas
 Traversal, refused by the disk before the driver.
 
 <!-- ds:block id=traversal-vtm67qpc -->
-**traversal** · [`examples/concepts-security/main.go:87-90`](main.go#L87-L90)
+**traversal** · [`examples/concepts-security/main.go:88-91`](main.go#L88-L91)
 
 ```go
 func traversal(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -96,7 +101,7 @@ func traversal(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
 Detection from the bytes, and the images-only policy refusing an SVG.
 
 <!-- ds:block id=detection-cq5kkx8x -->
-**detection** · [`examples/concepts-security/main.go:95-104`](main.go#L95-L104)
+**detection** · [`examples/concepts-security/main.go:96-105`](main.go#L96-L105)
 
 ```go
 func detection(out io.Writer) {
@@ -115,7 +120,7 @@ func detection(out io.Writer) {
 File-name checks, including `MatchExtension`.
 
 <!-- ds:block id=names-5fjd9yyp -->
-**names** · [`examples/concepts-security/main.go:109-117`](main.go#L109-L117)
+**names** · [`examples/concepts-security/main.go:110-118`](main.go#L110-L118)
 
 ```go
 func names(out io.Writer) {
@@ -130,10 +135,27 @@ func names(out io.Writer) {
 ```
 <!-- /ds:block hash=85ac2c -->
 
+A code-sharing app's policy: `AllowExtensions` lets `.py` through and keeps every other script name out.
+
+<!-- ds:block id=codehost-t6n2w8fj -->
+**codeHost** · [`examples/concepts-security/main.go:125-132`](main.go#L125-L132)
+
+```go
+func codeHost(out io.Writer) {
+	p := upload.Policy{MaxSize: 1 << 20, Allowed: []string{"text/plain"}, AllowExtensions: []string{".py"}}
+	for _, n := range []string{"notes.py", "shell.php.py", "notes.py.php", ".htaccess"} {
+		fmt.Fprintf(out, "code host, name %s: %q\n", n, filesystem.CodeOf(p.AcceptsName(n, "text/plain")))
+	}
+	p.AllowExtensions = []string{".pdf"}
+	fmt.Fprintf(out, "code host, AllowExtensions .pdf: %s\n", filesystem.CodeOf(p.Validate()))
+}
+```
+<!-- /ds:block hash=8994b1 -->
+
 A `Content-Disposition` value carrying a second header.
 
 <!-- ds:block id=headerinjection-4se5g2gk -->
-**headerInjection** · [`examples/concepts-security/main.go:122-126`](main.go#L122-L126)
+**headerInjection** · [`examples/concepts-security/main.go:137-141`](main.go#L137-L141)
 
 ```go
 func headerInjection(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -147,7 +169,7 @@ func headerInjection(ctx context.Context, disk *filesystem.Disk, out io.Writer) 
 The address check URL imports run at dial time.
 
 <!-- ds:block id=ssrf-zsbvsyea -->
-**ssrf** · [`examples/concepts-security/main.go:131-135`](main.go#L131-L135)
+**ssrf** · [`examples/concepts-security/main.go:146-150`](main.go#L146-L150)
 
 ```go
 func ssrf(out io.Writer) {
@@ -161,7 +183,7 @@ func ssrf(out io.Writer) {
 The limits on signed URLs and signing keys.
 
 <!-- ds:block id=signing-aaf37gtf -->
-**signing** · [`examples/concepts-security/main.go:140-149`](main.go#L140-L149)
+**signing** · [`examples/concepts-security/main.go:155-164`](main.go#L155-L164)
 
 ```go
 func signing(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -180,7 +202,7 @@ func signing(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
 The stand-in scanner, then scanning wired into an upload policy as an `Inspect` hook, which fails closed.
 
 <!-- ds:block id=demoscanner-79yz8hz2 -->
-**demoScanner** · [`examples/concepts-security/main.go:158-172`](main.go#L158-L172)
+**demoScanner** · [`examples/concepts-security/main.go:173-187`](main.go#L173-L187)
 
 ```go
 func demoScanner(down bool) scan.Scanner {
@@ -202,7 +224,7 @@ func demoScanner(down bool) scan.Scanner {
 <!-- /ds:block hash=f7bf90 -->
 
 <!-- ds:block id=scanning-rsgwpjcn -->
-**scanning** · [`examples/concepts-security/main.go:178-194`](main.go#L178-L194)
+**scanning** · [`examples/concepts-security/main.go:193-209`](main.go#L193-L209)
 
 ```go
 func scanning(ctx context.Context, _ *filesystem.Disk, out io.Writer) {
@@ -228,7 +250,7 @@ func scanning(ctx context.Context, _ *filesystem.Disk, out io.Writer) {
 Re-encoding a photo with a `Process` hook so nothing smuggled after the image is stored.
 
 <!-- ds:block id=stripmetadata-9nbz8sj2 -->
-**stripMetadata** · [`examples/concepts-security/main.go:222-240`](main.go#L222-L240)
+**stripMetadata** · [`examples/concepts-security/main.go:237-255`](main.go#L237-L255)
 
 ```go
 func stripMetadata(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {

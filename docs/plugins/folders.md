@@ -13,7 +13,7 @@ You will have virtual folders: a tree of named folders per scope, a place in it 
 Pass `folders.New()` to `records.WithPlugins`. `Migrate` creates `fs_folders` (the tree) and `fs_folder_files` (which folder each file is in).
 
 <!-- ds:block id=newstore-q3g7kahh -->
-**newStore** · [`examples/records-folders/main.go:72-81`](../../examples/records-folders/main.go#L72-L81)
+**newStore** · [`examples/records-folders/main.go:73-82`](../../examples/records-folders/main.go#L73-L82)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, fp *folders.Plugin) (*records.Store, error) {
@@ -36,7 +36,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, fp *fo
 `Create(ctx, store, scope, parent, name)` makes a folder in `parent`. The root of every scope is `folders.RootID` (`""`); it has no row, and a top-level folder's `ParentID` is `RootID`.
 
 <!-- ds:block id=maketree-y2vgw4k8 -->
-**makeTree** · [`examples/records-folders/main.go:89-100`](../../examples/records-folders/main.go#L89-L100)
+**makeTree** · [`examples/records-folders/main.go:90-101`](../../examples/records-folders/main.go#L90-L101)
 
 ```go
 func makeTree(ctx context.Context, s *records.Store, fp *folders.Plugin) (tree, error) {
@@ -63,7 +63,7 @@ Folders nest at most `folders.MaxDepth` (32) deep, counting a top-level folder a
 `Path(ctx, store, scope, id)` returns the folders from the top level down to `id`; the root's path is empty.
 
 <!-- ds:block id=breadcrumbs-v8yjxw4t -->
-**breadcrumbs** · [`examples/records-folders/main.go:104-114`](../../examples/records-folders/main.go#L104-L114)
+**breadcrumbs** · [`examples/records-folders/main.go:105-115`](../../examples/records-folders/main.go#L105-L115)
 
 ```go
 func breadcrumbs(ctx context.Context, s *records.Store, fp *folders.Plugin, id string) (string, error) {
@@ -89,7 +89,7 @@ Check: the program prints `breadcrumbs: My Drive / Projects / Website / Assets`.
 `Put(ctx, store, scope, fileID, folder)` moves a file into a folder, or back to the root with `RootID`. A file that was never put anywhere is in the root. `FolderOf(ctx, store, scope, fileID)` returns the folder a file is in (`RootID` for the root). Uploading straight into a folder is an upload and a `Put` in one transaction, so a failed `Put` leaves no stray file in the root:
 
 <!-- ds:block id=uploadinto-dszbu3j3 -->
-**uploadInto** · [`examples/records-folders/main.go:119-129`](../../examples/records-folders/main.go#L119-L129)
+**uploadInto** · [`examples/records-folders/main.go:120-130`](../../examples/records-folders/main.go#L120-L130)
 
 ```go
 func uploadInto(ctx context.Context, s *records.Store, fp *folders.Plugin, folder, name string) (records.File, error) {
@@ -113,7 +113,7 @@ func uploadInto(ctx context.Context, s *records.Store, fp *folders.Plugin, folde
 `Files(ctx, store, folder, fq)` lists the files directly in a folder with exactly the order, pagination and trash filter of `records.Store.Files` (`fq.Scope` is the scope; `fq.Trashed` lists the folder's trashed files instead). Under the hood it adds one condition to `fq.Filters`, so you can combine it with filters of your own, such as a [tag filter](tags.md).
 
 <!-- ds:block id=listfolder-9ydubcfn -->
-**listFolder** · [`examples/records-folders/main.go:134-150`](../../examples/records-folders/main.go#L134-L150)
+**listFolder** · [`examples/records-folders/main.go:135-151`](../../examples/records-folders/main.go#L135-L151)
 
 ```go
 func listFolder(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string) ([]string, int, error) {
@@ -143,7 +143,7 @@ Check: with a page size of 2, the program prints `Assets holds [icons.txt hero.t
 `Rename(ctx, store, scope, id, name)` renames a folder; a sibling with the new name is `exists`, and renaming to the current name succeeds. `Move(ctx, store, scope, id, parent)` puts a folder, with everything in it, under another parent (`RootID` for the top level). It refuses, with nothing changed:
 
 <!-- ds:block id=refusedmoves-2bvp46qf -->
-**refusedMoves** · [`examples/records-folders/main.go:155-162`](../../examples/records-folders/main.go#L155-L162)
+**refusedMoves** · [`examples/records-folders/main.go:156-163`](../../examples/records-folders/main.go#L156-L163)
 
 ```go
 func refusedMoves(ctx context.Context, s *records.Store, fp *folders.Plugin, t tree) (intoSelf, clash filesystem.Code, err error) {
@@ -163,10 +163,10 @@ Two moves racing each other in separate transactions (A into B while B moves int
 
 ## Step 7 — Delete a folder
 
-`Delete(ctx, store, scope, id)` removes an empty folder. A folder holding subfolders or live files is `invalid_argument`; delete or move its contents first (the plugin never deletes files on your behalf). Files of the folder that are in the trash do not block it: they move to the root, so restoring one later never points into a folder that is gone.
+`Delete(ctx, store, scope, id)` removes an empty folder. A folder holding subfolders or live files is `invalid_argument`; delete or move its contents first (the plugin never deletes files on your behalf), or trash the whole folder instead ([Trash a folder](#trash-a-folder)). Files of the folder that are in the trash do not block it: they move to the root, so restoring one later never points into a folder that is gone. With `folders.WithRestorePaths()` they remember the folder's path instead, and restoring one recreates it ([below](#a-file-whose-folder-was-deleted)).
 
 <!-- ds:block id=emptyanddelete-9738wmwq -->
-**emptyAndDelete** · [`examples/records-folders/main.go:168-178`](../../examples/records-folders/main.go#L168-L178)
+**emptyAndDelete** · [`examples/records-folders/main.go:169-179`](../../examples/records-folders/main.go#L169-L179)
 
 ```go
 func emptyAndDelete(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string, f records.File) (refused filesystem.Code, after string, err error) {
@@ -186,7 +186,7 @@ func emptyAndDelete(ctx context.Context, s *records.Store, fp *folders.Plugin, f
 The demo moves two files out first, then deletes:
 
 <!-- ds:block id=demodelete-7zswsmpu -->
-**demoDelete** · [`examples/records-folders/main.go:258-282`](../../examples/records-folders/main.go#L258-L282)
+**demoDelete** · [`examples/records-folders/main.go:262-286`](../../examples/records-folders/main.go#L262-L286)
 
 ```go
 func demoDelete(ctx context.Context, w io.Writer, s *records.Store, fp *folders.Plugin, t tree, files []records.File) error {
@@ -224,7 +224,7 @@ Check: `delete with logo.txt inside: invalid_argument; after trashing it: delete
 `folders.CheckName(name)` is what `Create` and `Rename` apply: 1 to 255 characters (`MaxNameChars`) of valid UTF-8, no `/`, no control characters, no leading or trailing spaces, and not `.` or `..`. These are the names that survive a download as a zip archive or a sync to a real file system. Call it in your form validation to report errors before any database work:
 
 <!-- ds:block id=checknames-etmkda6d -->
-**checkNames** · [`examples/records-folders/main.go:186-196`](../../examples/records-folders/main.go#L186-L196)
+**checkNames** · [`examples/records-folders/main.go:187-197`](../../examples/records-folders/main.go#L187-L197)
 
 ```go
 func checkNames(names ...string) []string {
@@ -242,6 +242,104 @@ func checkNames(names ...string) []string {
 <!-- /ds:block hash=f4cf22 -->
 
 Check: `names: ["Reports 2026"=ok "a/b"=invalid_argument ".."=invalid_argument " padded"=invalid_argument]`.
+
+## Trash a folder
+
+A file manager's "move to trash" on a folder takes everything in it along, and "restore" brings back the same tree. `TrashFolder(ctx, store, scope, id)` does that as one item: the folder, its subfolders and their live files (each trashed with `Store.Trash`, so it keeps its object and still counts against a [quota](quota.md)). The folder leaves its parent, so a new folder can take its name. `RestoreFolder(ctx, store, scope, id)` puts the tree back with the files trashed with it and returns the folder as it is now:
+
+<!-- ds:block id=trashandrestore-p3k8w2vd -->
+**trashAndRestore** · [`examples/records-folders/trash.go:44-52`](../../examples/records-folders/trash.go#L44-L52)
+
+```go
+func trashAndRestore(ctx context.Context, s *records.Store, fp *folders.Plugin, clients folders.Folder) (folders.Folder, error) {
+	if err := fp.TrashFolder(ctx, s, tenant, clients.ID); err != nil {
+		return folders.Folder{}, err
+	}
+	if _, err := fp.Create(ctx, s, tenant, clients.ParentID, clients.Name); err != nil {
+		return folders.Folder{}, err
+	}
+	return fp.RestoreFolder(ctx, s, tenant, clients.ID)
+}
+```
+<!-- /ds:block hash=bced3f -->
+
+Check: the demo prints `restored as "Clients (restored)", Acme holds [invoice.txt contract.txt]`: a new "Clients" took the name while the old one was in the trash, so the restored folder is renamed.
+
+The restore rule, the same for a folder and for a file:
+
+- It goes back to the folder it came from when that folder is live, wherever it has moved or been renamed since.
+- When that folder is in the trash or was deleted, it goes to the same path by name: each folder of the path is the live folder of that name under the one before (by the [name key](#case-insensitive-names) when one is set), and a missing one is created (with its `folders.created` event).
+- A restored folder whose name is taken is renamed `name (restored)`, then `name (restored 2)` and so on (`folders.RestoredSuffix`), cut to fit 255 characters.
+- A restore that would nest deeper than 32 levels (its old parent moved deeper meanwhile) is `invalid_argument`; move the parent up and retry.
+
+Inside the trash nothing changes: creating, renaming, moving or deleting a folder in a trashed folder, putting a file or adding a shortcut there is `invalid_argument`. `Folder` still answers for a trashed folder (`Folder.InTrash()`, `TrashedAt`, and `TrashedFrom`, the parent it goes back to, on the folder that was trashed), `Path` gives breadcrumbs from the trashed folder down, and `Files` with `Trashed: true` lists what it holds. Trashing a folder already in the trash does nothing.
+
+Files trashed on their own before the folder stay separate items, so the trash page lists the trashed folders and those files, not the files inside a trashed folder:
+
+<!-- ds:block id=trashview-r7c2n5je -->
+**trashView** · [`examples/records-folders/trash.go:18-38`](../../examples/records-folders/trash.go#L18-L38)
+
+```go
+func trashView(ctx context.Context, s *records.Store, fp *folders.Plugin) (string, error) {
+	dirs, err := fp.TrashedFolders(ctx, s, tenant)
+	if err != nil {
+		return "", err
+	}
+	files, err := fp.TrashedFiles(ctx, s, records.FileQuery{Scope: tenant})
+	if err != nil {
+		return "", err
+	}
+	var items []string
+	for _, d := range dirs {
+		items = append(items, d.Name+"/")
+	}
+	for _, f := range files.Files {
+		items = append(items, f.Filename)
+	}
+	if len(items) == 0 {
+		return "empty", nil
+	}
+	return strings.Join(items, ", "), nil
+}
+```
+<!-- /ds:block hash=5bb1ae -->
+
+`FolderOrigin(ctx, store, scope, id)` and `FileOrigin(ctx, store, scope, fileID)` give each item's "was in" column: the folder names, top level down, of where it goes back by the restore rule, also when that folder is in the trash or was deleted (`[]` for the root).
+
+A file restored on its own with `Store.Restore` while its folder is in the trash goes back to the same path by the rule above (the plugin's `OnEvent` hook moves it), so it never hides inside the trash; it no longer comes back with the folder.
+
+`PurgeFolder(ctx, store, scope, id)` deletes a trashed folder for good: its subtree, and the files trashed with it through `Store.Purge`, objects included (deleted once the transaction commits). Files of it that were trashed on their own stay in the trash, as when their folder is deleted. Purging a live folder, or a folder inside a trashed one, is `invalid_argument`. For a trash retention period, schedule `folders.Plugin.SweepTrash(ctx, store, cutoff)` beside `Store.SweepTrash` with the same cutoff, the folder sweep first: each folder then goes with its files in one transaction.
+
+Events: `folders.trashed`, `folders.restored` and `folders.purged`, with `Subject` the folder and `Detail` `parent`, `name`, `files` (the files it took along) and, for a folder restored under another name, `from`; each file it takes along also has its `file.trashed`, `file.restored` or `file.purged`.
+
+### A file whose folder was deleted
+
+`Delete` has always moved the trashed files of a folder it deletes to the root. With `folders.WithRestorePaths()` it remembers each one's folder path instead (`fs_folder_trash_paths`), and restoring the file recreates the path and puts it back:
+
+<!-- ds:block id=restoreintodeleted-m6t4q9xa -->
+**restoreIntoDeleted** · [`examples/records-folders/trash.go:58-73`](../../examples/records-folders/trash.go#L58-L73)
+
+```go
+func restoreIntoDeleted(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string, f records.File) ([]folders.Folder, error) {
+	if err := s.Trash(ctx, tenant, f.ID); err != nil {
+		return nil, err
+	}
+	if err := fp.Delete(ctx, s, tenant, folder); err != nil {
+		return nil, err
+	}
+	if err := s.Restore(ctx, tenant, f.ID); err != nil {
+		return nil, err
+	}
+	home, err := fp.FolderOf(ctx, s, tenant, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	return fp.Path(ctx, s, tenant, home)
+}
+```
+<!-- /ds:block hash=43085f -->
+
+Check: `todo.txt restored into "Notes", a new folder: true`.
 
 ## Case-insensitive names
 
@@ -310,7 +408,7 @@ shown, err := p.FolderShortcutsIn(ctx, store, scope, boardPack.ID) // list besid
 
 ## The tables
 
-`fs_folders` and `fs_folder_files`, created by the migration `folders/0001_folders`, `fs_folder_locks`, created by `folders/0002_folder_locks`, `fs_folder_shortcuts`, created by `folders/0003_folder_shortcuts`, and `fs_folder_folder_shortcuts`, created by `folders/0004_folder_folder_shortcuts`:
+`fs_folders` and `fs_folder_files`, created by the migration `folders/0001_folders`, `fs_folder_locks`, created by `folders/0002_folder_locks`, `fs_folder_shortcuts`, created by `folders/0003_folder_shortcuts`, and `fs_folder_folder_shortcuts`, created by `folders/0004_folder_folder_shortcuts`; generation 3 adds the trash columns and `fs_folder_trash_paths`, which `Migrate` adds to an earlier database in place:
 
 | Table | Column | Holds |
 |---|---|---|
@@ -319,32 +417,40 @@ shown, err := p.FolderShortcutsIn(ctx, store, scope, boardPack.ID) // list besid
 | | `parent_id` | the parent folder, `""` for top level (never `NULL`, so sibling uniqueness holds on every engine) |
 | | `name` | up to 255 characters |
 | | `created_at` | UTC, microseconds |
+| | `trashed_at` | `NULL` on a live folder; set on a trashed folder and on every folder inside it |
+| | `trashed_from` | `NULL` but on the folder `TrashFolder` trashed: the parent it goes back to (its `parent_id` is then an internal marker, so it leaves its parent's children) |
+| | `trashed_path` | `NULL` but on that folder: its parent's path by name, refreshed when that parent is deleted, for the restore rule |
 | `fs_folder_files` | `file_id` | primary key: a file has at most one home folder |
 | | `scope` | the scope |
 | | `folder_id` | the folder; files in the root have no row |
+| | `trashed_with` | the folder whose `TrashFolder` trashed the file, `""` otherwise; indexed on `(scope, trashed_with)` |
 | `fs_folder_locks` | `scope` | primary key: one row per scope whose tree has changed |
 | | `version` | counts the changes of shape; bumping it (one upsert) is what locks the scope's tree until the transaction ends |
 | `fs_folder_shortcuts` | `scope`, `folder_id`, `file_id` | primary key together: one shortcut of a file per folder (`WithShortcuts`) |
 | | `created_at` | UTC, microseconds |
 | `fs_folder_folder_shortcuts` | `scope`, `folder_id`, `target_id` | primary key together: folder `target_id` shown in folder `folder_id` (`WithFolderShortcuts`); indexed on `(scope, target_id)` |
 | | `created_at` | UTC, microseconds |
+| `fs_folder_trash_paths` | `file_id` | primary key: a trashed file whose folder was deleted (`WithRestorePaths`) |
+| | `scope` | the scope |
+| | `path` | the folder's names from the top level down, joined with `/` |
 
-Indexes: `fsfolder_scope_parent_id_name` unique on `(scope, parent_id, name)`; `fsfolderfile_scope_folder_id` on `(scope, folder_id)`; `fsfoldershortcut_scope_file_id` on `(scope, file_id)`.
+Indexes: `fsfolder_scope_parent_id_name` unique on `(scope, parent_id, name)`; `fsfolderfile_scope_folder_id` on `(scope, folder_id)`; `fsfolderfile_scope_trashed_with` on `(scope, trashed_with)`; `fsfoldershortcut_scope_file_id` on `(scope, file_id)`.
 
 ## With other plugins and the core
 
-- Trash and restore do not move files: a trashed file keeps its folder and comes back there, unless its folder was deleted meanwhile, in which case it is already in the root.
+- Trash and restore do not move files: a trashed file keeps its folder and comes back there. If its folder was deleted meanwhile it is already in the root (or, with `WithRestorePaths`, comes back to the folder's path, recreated); if its folder is in the trash it comes back to the folder's path ([Trash a folder](#trash-a-folder)).
+- A trashed folder's files are trashed files: they count against a [quota](quota.md) until purged, `Store.SweepTrash` purges them on its schedule (`folders.Plugin.SweepTrash` then removes the empty folder rows), and the [acl](acl.md) chain of a trashed folder is the place it was trashed from. Its [share](share.md) links answer `not_found` until it is restored.
 - Purge removes the file's place (`BeforePurge`), in the purge transaction.
 - `Replace`, `SetVisibility` and versions keep the file's ID, so the file stays in its folder.
 - Folders are per scope. `Put` refuses a folder of another scope with `not_found`, and so does every lookup.
-- Every change emits a `records.Event` inside its transaction, through `Store.Emit`, so `EventHooks` plugins and webhooks see it: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted` (`Subject` is the folder) and `folders.file_put` (`FileID`). `Detail` carries the new and old place or name under the keys `folders.DetailParent`, `DetailName`, `DetailFolder` and `DetailFrom`; the full table is in [Events and hooks](../records/events-and-hooks.md#events-from-plugins). A call that changes nothing (a rename to the current name, a move or `Put` to where it already is) emits nothing, and a hook's error rolls the change back. The [audit](audit.md) log writes one entry per event with its kind, file, actor, time, `Subject` and `Detail`.
+- Every change emits a `records.Event` inside its transaction, through `Store.Emit`, so `EventHooks` plugins and webhooks see it: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted`, `folders.trashed`, `folders.restored`, `folders.purged` (`Subject` is the folder) and `folders.file_put` (`FileID`). `Detail` carries the new and old place or name under the keys `folders.DetailParent`, `DetailName`, `DetailFolder` and `DetailFrom`; the full table is in [Events and hooks](../records/events-and-hooks.md#events-from-plugins). A call that changes nothing (a rename to the current name, a move or `Put` to where it already is) emits nothing, and a hook's error rolls the change back. The [audit](audit.md) log writes one entry per event with its kind, file, actor, time, `Subject` and `Detail`.
 - Combine a folder with [tags](tags.md) in one listing by putting both filters in one `records.FileQuery`; the folder filter is what `Files` adds, so call `store.Files` yourself with both.
 - With [quota](quota.md), folders cost nothing: they are rows, not bytes.
 
 ## What can go wrong
 
 - `exists` — a sibling already has that name (`Create`, `Rename`, `Move`). On Postgres the failed statement aborts the transaction, so if you called it inside your own `store.Tx`, that transaction must end too.
-- `invalid_argument` — a bad name, a move into the folder's own subtree, a tree deeper than 32, or a delete of a non-empty folder.
+- `invalid_argument` — a bad name, a move into the folder's own subtree, a tree deeper than 32, a delete of a non-empty folder, a change in or into a folder in the trash, a restore or purge of a folder inside a trashed folder (restore or purge that one), a purge of a live folder, or a restore that would nest deeper than 32.
 - `not_found` — an unknown folder or file, or one of another scope.
 - `unknown` with "deeper than 32, or in a cycle" — something wrote a cycle into `fs_folders` outside the plugin (concurrent moves through the plugin are serialized); repair by moving one folder back to the root.
 - `not_found` from `Rename` for a folder you just listed: a `Delete` removed it in between; nothing was renamed and no event was emitted.
@@ -354,5 +460,5 @@ Indexes: `fsfolder_scope_parent_id_name` unique on `(scope, parent_id, name)`; `
 
 - [Tags](tags.md): labels across folders, and the filter that combines with a folder listing.
 - [Files](../records/files.md): `FileQuery`, cursors and filters, which `Files` builds on.
-- [Lifecycle](../records/lifecycle.md): trash, restore and purge.
+- [Lifecycle](../records/lifecycle.md): trash, restore and purge of a file.
 - The plugin's [README](../../records/folders/README.md) is the reference for its tables and Go API.

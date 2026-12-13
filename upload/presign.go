@@ -85,7 +85,9 @@ type Ticket struct {
 // (see filesystem.PresignOptions.Headers) refuses with CodeUnsupported
 // rather than issue a ticket that would lose them. A request asking for a
 // visibility (TicketRequest.Visibility) has it signed the same way;
-// public needs Policy.AllowPublic (CodePermission otherwise).
+// public needs Policy.AllowPublic (CodePermission otherwise). Policy.Admit
+// runs last, after every other check of the request and before anything
+// is signed; its error is returned as is.
 func Presign(ctx context.Context, disk *filesystem.Disk, req TicketRequest, p Policy, expires time.Duration) (Ticket, error) {
 	if err := p.Validate(); err != nil {
 		return Ticket{}, err
@@ -111,6 +113,12 @@ func Presign(ctx context.Context, disk *filesystem.Disk, req TicketRequest, p Po
 	}
 	if p.Collision != CollisionOverwrite {
 		return Ticket{}, filesystem.Errorf(filesystem.CodeUnsupported, "a presigned upload replaces any object at its key; collision policy %q needs Receive or the Uppy handler", p.Collision)
+	}
+	// Last of the checks, so a malformed request is refused for what it
+	// is before Admit (often a database read) runs, and before anything
+	// is signed.
+	if err := p.admit(ctx, declare(req.Filename, req.ContentType, req.Size)); err != nil {
+		return Ticket{}, err
 	}
 	info := Info{Filename: SafeFilename(req.Filename), ContentType: req.ContentType}
 	headers, err := p.headers(info)

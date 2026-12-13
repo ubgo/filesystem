@@ -1,0 +1,9 @@
+func trashAndRestore(ctx context.Context, s *records.Store, fp *folders.Plugin, clients folders.Folder) (folders.Folder, error) {
+	if err := fp.TrashFolder(ctx, s, tenant, clients.ID); err != nil {
+		return folders.Folder{}, err
+	}
+	if _, err := fp.Create(ctx, s, tenant, clients.ParentID, clients.Name); err != nil {
+		return folders.Folder{}, err
+	}
+	return fp.RestoreFolder(ctx, s, tenant, clients.ID)
+}

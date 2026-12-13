@@ -64,6 +64,7 @@ func run(ctx context.Context, out io.Writer) error {
 	traversal(ctx, disk, out)
 	detection(out)
 	names(out)
+	codeHost(out)
 	headerInjection(ctx, disk, out)
 	ssrf(out)
 	signing(ctx, disk, out)
@@ -114,6 +115,20 @@ func names(out io.Writer) {
 	strict.MatchExtension = true
 	err := strict.AcceptsName("invoice.pdf", "image/png")
 	fmt.Fprintf(out, "PNG named invoice.pdf with MatchExtension: %v\n", err)
+}
+
+// codeHost accepts Python sources for a code-sharing app: AllowExtensions
+// exempts ".py" alone from the script-name rule, so every other script
+// extension, in any segment of the name, is still refused, and a listed
+// entry that is not a refused extension fails Validate.
+// ds:def id=codehost-t6n2w8fj
+func codeHost(out io.Writer) {
+	p := upload.Policy{MaxSize: 1 << 20, Allowed: []string{"text/plain"}, AllowExtensions: []string{".py"}}
+	for _, n := range []string{"notes.py", "shell.php.py", "notes.py.php", ".htaccess"} {
+		fmt.Fprintf(out, "code host, name %s: %q\n", n, filesystem.CodeOf(p.AcceptsName(n, "text/plain")))
+	}
+	p.AllowExtensions = []string{".pdf"}
+	fmt.Fprintf(out, "code host, AllowExtensions .pdf: %s\n", filesystem.CodeOf(p.Validate()))
 }
 
 // headerInjection: stored HTTP header values may not contain CR or LF,

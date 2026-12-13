@@ -17,8 +17,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -136,32 +138,28 @@ func everyChange(ctx context.Context, s *records.Store, actor string) (records.F
 	if err != nil {
 		return records.File{}, err
 	}
-	if err := s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}); err != nil { // attachments.reordered
-		return records.File{}, err
+	steps := []func() error{
+		func() error { return s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}) }, // attachments.reordered
+		func() error { // file.replaced
+			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy)
+			return err
+		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "minutes.txt"); return err }, // file.renamed
+		func() error { // file.status_changed
+			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
+			return err
+		},
+		func() error { _, err := s.PassScan(ctx, tenant, f.ID); return err },                    // file.status_changed, file.released
+		func() error { return s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic) }, // file.visibility_changed
+		func() error { _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); return err },       // file.moved
+		func() error { return s.Detach(ctx, tenant, a.ID) },                                     // attachment.deleted
+		func() error { return s.Trash(ctx, tenant, f.ID) },                                      // file.trashed
+		func() error { return s.Restore(ctx, tenant, f.ID) },                                    // file.restored
 	}
-	if _, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy); err != nil { // file.replaced
-		return records.File{}, err
-	}
-	if _, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan"); err != nil { // file.status_changed
-		return records.File{}, err
-	}
-	if _, err := s.PassScan(ctx, tenant, f.ID); err != nil { // file.status_changed, file.released
-		return records.File{}, err
-	}
-	if err := s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic); err != nil { // file.visibility_changed
-		return records.File{}, err
-	}
-	if _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); err != nil { // file.moved
-		return records.File{}, err
-	}
-	if err := s.Detach(ctx, tenant, a.ID); err != nil { // attachment.deleted
-		return records.File{}, err
-	}
-	if err := s.Trash(ctx, tenant, f.ID); err != nil { // file.trashed
-		return records.File{}, err
-	}
-	if err := s.Restore(ctx, tenant, f.ID); err != nil { // file.restored
-		return records.File{}, err
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return records.File{}, err
+		}
 	}
 	return f, s.Purge(ctx, tenant, f.ID) // file.purged
 }
@@ -263,8 +261,10 @@ func demo(ctx context.Context, w io.Writer, s *records.Store, au *audit.Plugin) 
 	fmt.Fprintf(w, "history of the purged file (%d entries, newest first):\n", len(entries))
 	for _, e := range entries {
 		line := fmt.Sprintf("  %-24s actor=%s owner=%s/%s role=%s", e.Kind, e.Actor, e.Owner.Type, e.Owner.ID, e.Role)
-		if len(e.Detail) > 0 {
-			line += fmt.Sprintf(" from=%s to=%s", e.Detail[records.DetailFrom], e.Detail[records.DetailTo])
+		// The particulars of file.moved (DetailFrom, DetailTo) and
+		// file.renamed (DetailFrom, DetailName), in key order.
+		for _, k := range slices.Sorted(maps.Keys(e.Detail)) {
+			line += fmt.Sprintf(" %s=%s", k, e.Detail[k])
 		}
 		fmt.Fprintln(w, line)
 	}

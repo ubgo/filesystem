@@ -9,7 +9,7 @@ The concepts are in [Security](../docs/concepts/security.md#scanning-fails-close
 Plugging a scanner into a policy (the guide uses a stand-in scanner; production passes `scan.Clamd{Network: "tcp", Address: "127.0.0.1:3310"}`):
 
 <!-- ds:block id=scanning-rsgwpjcn -->
-**scanning** · [`examples/concepts-security/main.go:178-194`](../examples/concepts-security/main.go#L178-L194)
+**scanning** · [`examples/concepts-security/main.go:193-209`](../examples/concepts-security/main.go#L193-L209)
 
 ```go
 func scanning(ctx context.Context, _ *filesystem.Disk, out io.Writer) {

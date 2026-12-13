@@ -1,8 +1,9 @@
 // Command records-folders shows the folders plugin of the records Store on
 // SQLite and an in-memory disk: building a folder tree, breadcrumbs,
 // putting files in folders and listing a folder page by page, renaming,
-// moving (and the moves it refuses), deleting a folder, and the names it
-// accepts.
+// moving (and the moves it refuses), deleting a folder, the names it
+// accepts, shortcuts, and folder trash (trash a folder with everything in
+// it, restore it, purge it).
 //
 //	go run ./records-folders
 //
@@ -214,7 +215,10 @@ func run(ctx context.Context, w io.Writer, dir string) error {
 	if err := demo(ctx, w, s, fp); err != nil {
 		return err
 	}
-	return caseNamesThenShortcuts(ctx, w, dir)
+	if err := caseNamesThenShortcuts(ctx, w, dir); err != nil {
+		return err
+	}
+	return folderTrash(ctx, w, dir)
 }
 
 // demo is run's body once the Store exists.

@@ -423,7 +423,7 @@ Three facts are recorded with every file without extra work, so an admin screen 
 
 | Field | Set from | Notes |
 |---|---|---|
-| `File.Filename` | `NewFile.Filename`, or the `filename` argument of `Upload` | The original name, cleaned by `upload.SafeFilename`, kept apart from `File.Key`. The key is chosen by your policy (random, content-addressed, by tenant) and never has to hold a client's name; the name is shown to users and used in `DownloadURL`'s `Content-Disposition`. Renaming the file changes the row, not the object. |
+| `File.Filename` | `NewFile.Filename`, or the `filename` argument of `Upload` | The original name, cleaned by `upload.SafeFilename`, kept apart from `File.Key`. The key is chosen by your policy (random, content-addressed, by tenant) and never has to hold a client's name; the name is shown to users and used in `DownloadURL`'s `Content-Disposition`. `Rename` changes it, not the object ([Rename a file](#rename-a-file)). |
 | `File.UploadedBy` | `NewFile.UploadedBy`, else `Store.Actor(ctx)`: the actor of `records.WithActor(ctx, actor)`, or of `records.WithActorFunc`'s lookup, else `""` | At most `records.MaxActorBytes` (191). A replacement keeps it. The [audit plugin](../plugins/audit.md) reads the same actor. |
 | `File.CreatedAt` | The Store's clock (`records.WithClock` in tests) | UTC at microsecond precision. The listing sorts by it. |
 | `File.Source` | `NewFile.Source`, else `records.WithSource(ctx, src)` | `Channel` (up to 64 bytes), `Client` (255) and `IP` (64). Values are the app's; the library never interprets them. |
@@ -459,6 +459,14 @@ The IP is personal data, so it is dropped before the row is written unless the S
 Check: the demo prints `uploaded by user:bob via ios app/3.2 from 203.0.113.7`. The test `TestSourceIPDroppedByDefault` shows the same context on a Store without `WithSourceIP` keeps the channel and drops the IP.
 
 Try it: [`examples/records-files`](../../examples/records-files) runs this section in `session.go` ([`newSessionStore`](ds:block?id=newsessionstore-m8x3k7wd)): `go run ./records-files` from `examples/`.
+
+## Rename a file
+
+A file manager lets a user rename a file in place. `store.Rename(ctx, scope, id, "Q3 report.pdf")` changes `File.Filename`, the display name, and returns the file as the rename left it. Nothing else changes: the key, the content type, the size, the disk and the visibility stay, so renaming `notes.txt` to `notes.html` neither changes the type the content was recorded as nor how `URL` and `DownloadURL` serve it (the download offers the new name). The row is locked for the change, inside one transaction, and it emits `file.renamed` with `Detail` holding the new name (`records.DetailName`) and the old one (`records.DetailFrom`), so the [audit log](../plugins/audit.md), webhooks and search indexes see it. A hook's error rolls the rename back. Do not update `fs_files.filename` yourself: that change would reach none of them.
+
+The new name must be one an upload would keep as it is, the rule of `upload.SafeFilename`: 1 to 255 bytes of valid UTF-8, no `/` or `\`, no control characters, no leading or trailing space, and not `.` or `..`. Anything else is `invalid_argument`, never cleaned into a name the user did not type. A file of another scope, an unknown ID and a trashed file are `not_found` (restore it first). Renaming a file to its current name changes nothing and emits nothing. `records.IfUnchanged(sha256)` renames only while the file still has the content the caller read, else `records.ErrChanged` (`conflict`).
+
+Names are not unique: two files of a scope may share one, as two uploads of `photo.jpg` do. A folder tree that wants unique names in a folder checks its siblings before calling `Rename`; the [folders](../plugins/folders.md) plugin's own names apply to folders only.
 
 ## Deduplicated uploads and shared objects
 
@@ -559,7 +567,7 @@ func embedOnPost(f records.File) (records.File, json.RawMessage, error) {
 
 It keeps what a reader needs: ID, scope, disk, key, name, type, size, digest, visibility, metadata and creation time. Pass the unembedded `File` to `Store.URL` to build its link. `Unembed` refuses JSON that is not an embedded file with `invalid_argument`, and a newer version (written by a newer library) with `unsupported`, so a row is never misread after a downgrade.
 
-The copy goes stale when the file changes. Keep it in sync with an `EventHooks` plugin that re-embeds on `file.replaced`, `file.visibility_changed`, `file.moved` and `file.released` (whose release hooks may set metadata), and clears it on `file.trashed` and `file.purged`; `fs_files` stays the source of truth. [Events and hooks](events-and-hooks.md) shows how to write one.
+The copy goes stale when the file changes. Keep it in sync with an `EventHooks` plugin that re-embeds on `file.replaced`, `file.renamed`, `file.visibility_changed`, `file.moved` and `file.released` (whose release hooks may set metadata), and clears it on `file.trashed` and `file.purged`; `fs_files` stays the source of truth. [Events and hooks](events-and-hooks.md) shows how to write one.
 
 Check: the demo prints `embedded 404 bytes, v1=true, back "Quarterly report.txt"`.
 
@@ -572,6 +580,7 @@ Check: the demo prints `embedded 404 bytes, v1=true, back "Quarterly report.txt"
 - `invalid_argument: records: limit … is not in [0, 1000]`: a client passed its own page size; clamp it before calling `Files`.
 - A listing that skips or repeats files: the cursor was reused with different `Filters` or another scope.
 - `invalid_argument` naming `alt`, `caption` or `title`: the text is over its limit or holds control characters, from `SetText` or from `Metadata` given to `CreateFile`.
+- `invalid_argument` from `Rename`: the name has a `/`, `\` or control character, surrounding spaces, is empty, `.` or `..`, or is over 255 bytes; `not_found`: the file is in the trash or in another scope.
 - `conflict` from `SetVisibility` on a file whose object other files share: give the Store `WithVisibilityDisks`, or keep shared objects at one visibility.
 - An object still on the disk after its last file was purged: a rolled-back content-addressed upload leaves its object for `SweepOrphans`, by design.
 - `unsupported` from `Unembed`: the row was written by a newer library version; upgrade before reading it.

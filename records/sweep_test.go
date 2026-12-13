@@ -22,6 +22,7 @@ func (e *env) state(t *testing.T) string {
 	for _, q := range []string{
 		"SELECT " + records.ColFileID + ", CASE WHEN " + records.ColFileDeletedAt + " IS NULL THEN 'live' ELSE 'trash' END FROM " + records.TableNameFiles + " ORDER BY 1",
 		"SELECT " + records.ColFileKey + ", " + records.ColFileVisibility + " FROM " + records.TableNameFiles + " ORDER BY 1",
+		"SELECT " + records.ColFileID + ", " + records.ColFileFilename + " FROM " + records.TableNameFiles + " ORDER BY 1",
 		"SELECT " + records.ColAttachmentID + ", " + records.ColAttachmentPosition + " FROM " + records.TableNameAttachments + " ORDER BY 1",
 	} {
 		rows, err := e.db.Query(q)
@@ -104,6 +105,7 @@ func TestFaultSweep(t *testing.T) {
 			_, err := e.store.Replace(ctx, "t", a.ID, strings.NewReader(pngData+"-v2"), "", policy)
 			return err
 		}},
+		{"rename", func() error { _, err := e.store.Rename(ctx, "t", a.ID, "renamed.png"); return err }},
 		{"set attachment", func() error {
 			_, err := e.store.SetAttachment(ctx, "t", a.ID, records.Owner{Type: "user", ID: "u"}, "avatar", records.PreviousPurge)
 			return err

@@ -73,7 +73,7 @@ The clock (`records.WithClock`) is there so the demo can age the trash; producti
 
 ## Step 2 — Trash and restore
 
-`Trash(ctx, scope, id)` sets the file's `DeletedAt`. The file stays stored and stays attached, but `Files` (unless `Trashed: true`) and `Attachments` no longer list it. `Restore(ctx, scope, id)` clears `DeletedAt`, and the file reappears in its folder, its tags and its owners' lists exactly where it was.
+`Trash(ctx, scope, id)` sets the file's `DeletedAt`. The file stays stored and stays attached, but `Files` (unless `Trashed: true`) and `Attachments` no longer list it. `Restore(ctx, scope, id)` clears `DeletedAt`, and the file reappears in its folder, its tags and its owners' lists exactly where it was. With the [folders](../plugins/folders.md#trash-a-folder) plugin, a whole folder goes to the trash and comes back as one item (`TrashFolder`, `RestoreFolder`), and a file whose folder is in the trash restores to that folder's path.
 
 A public file's object stops answering at its public URL while it is trashed. With `WithVisibilityDisks` the object moves to the private disk (the row's `Disk` changes, its `Visibility` stays `public`) and `Restore` moves it back; otherwise its disk makes it private in place and `Restore` makes it public again. The object changes before the row and is put back if the transaction fails, as with `SetVisibility`. A disk without the `SetVisibility` capability cannot hide one object, so there the object stays as it is: keep public files on their own disk with `WithVisibilityDisks`. The versions plugin moves or hides a file's kept versions the same way; a signed URL issued before the trash still works until it expires.
 

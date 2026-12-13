@@ -1,0 +1,21 @@
+func trashView(ctx context.Context, s *records.Store, fp *folders.Plugin) (string, error) {
+	dirs, err := fp.TrashedFolders(ctx, s, tenant)
+	if err != nil {
+		return "", err
+	}
+	files, err := fp.TrashedFiles(ctx, s, records.FileQuery{Scope: tenant})
+	if err != nil {
+		return "", err
+	}
+	var items []string
+	for _, d := range dirs {
+		items = append(items, d.Name+"/")
+	}
+	for _, f := range files.Files {
+		items = append(items, f.Filename)
+	}
+	if len(items) == 0 {
+		return "empty", nil
+	}
+	return strings.Join(items, ", "), nil
+}

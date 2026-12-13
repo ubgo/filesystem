@@ -38,8 +38,8 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"history of the purged file (12 entries", "activity of user:alice: 13 entries in 5 pages",
-		"activity after the rollback: 13 entries", "long actor: invalid_argument", "pruned 14 entries",
+		"history of the purged file (13 entries", "activity of user:alice: 14 entries in 5 pages",
+		"activity after the rollback: 14 entries", "long actor: invalid_argument", "pruned 15 entries",
 		"change feed: 1:file.created, 2:file.replaced, 4:file.trashed (reads left out)",
 		"next poll from the stored cursor: 5:file.restored",
 		"verify: 5 entries, err=<nil>",
@@ -48,6 +48,7 @@ func TestRun(t *testing.T) {
 		`rotated chain: 2:file.replaced key="2026-10" source="ios" "app/3.2" ip=""`,
 		"verify across the rotation: 2 entries, err=<nil>",
 		"file.moved               actor=user:alice owner=/ role= from=media to=archive",
+		"file.renamed             actor=user:alice owner=/ role= from=notes.txt name=minutes.txt",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())

@@ -87,8 +87,8 @@ type Config struct {
 	// Disk receives finished uploads. Required.
 	Disk *filesystem.Disk
 	// Policy is checked when an upload is created (declared size and type,
-	// the client's word) and enforced when it finishes (the bytes).
-	// Required.
+	// the client's word, and Policy.Admit with them) and enforced when it
+	// finishes (the bytes). Required.
 	Policy upload.Policy
 	// TempDir holds unfinished upload sessions on local disk, with
 	// tusd's filestore, and their locks, with tusd's filelocker, which
@@ -333,8 +333,10 @@ func reject(err error, status int) handler.Error {
 }
 
 // preCreate refuses uploads the policy cannot accept from what the client
-// declares: no length, a length over the resolved policy's MaxSize, or a
-// refused type. Authorisation ran before tusd (see authorize).
+// declares: no length, a length over the resolved policy's MaxSize, a
+// refused type, or one the policy's Admit refuses (a quota the declared
+// length would pass), before tusd creates the session. Authorisation ran
+// before tusd (see authorize).
 func (b *bridge) preCreate(hook handler.HookEvent) (handler.HTTPResponse, handler.FileInfoChanges, error) {
 	none := handler.HTTPResponse{}
 	if hook.Upload.SizeIsDeferred {
@@ -354,6 +356,13 @@ func (b *bridge) preCreate(hook handler.HookEvent) (handler.HTTPResponse, handle
 	if t := hook.Upload.MetaData[MetaFiletype]; t != "" {
 		if err := p.Accepts(t); err != nil {
 			return none, handler.FileInfoChanges{}, reject(err, http.StatusUnsupportedMediaType)
+		}
+	}
+	if p.Admit != nil {
+		name := hook.Upload.MetaData[MetaFilename]
+		d := upload.Declared{Filename: upload.SafeFilename(name), Path: upload.SafePath(name), ContentType: hook.Upload.MetaData[MetaFiletype], Size: hook.Upload.Size}
+		if err := p.Admit(hook.Context, d); err != nil {
+			return none, handler.FileInfoChanges{}, reject(err, fshttp.StatusOf(err))
 		}
 	}
 	if b.cfg.StampMetadata == nil {

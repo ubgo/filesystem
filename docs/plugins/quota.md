@@ -15,7 +15,7 @@ The limit is enforced inside the transaction that records the file, with one con
 `quota.New` takes a `quota.LimitFunc`: given a scope, return its `quota.Limit{Bytes, Files}`. A zero field means unlimited in that dimension, so `quota.Limit{}` only counts. Return an error to refuse the upload outright (an unknown scope, a suspended account); the error reaches the caller unchanged.
 
 <!-- ds:block id=limits-du27j4uv -->
-**limits** · [`examples/records-quota/main.go:66-72`](../../examples/records-quota/main.go#L66-L72)
+**limits** · [`examples/records-quota/main.go:68-74`](../../examples/records-quota/main.go#L68-L74)
 
 ```go
 func limits(_ context.Context, scope string) (quota.Limit, error) {
@@ -37,7 +37,7 @@ Install it with `records.WithPlugins` and run `Migrate`, which creates `fs_quota
 The plugin stamps usage rows with the Store's clock (`records.WithClock`); `quota.WithClock(now)` gives it a clock of its own for a test. Reservation IDs come from the Store's generator (`records.WithIDs`, through `Store.NewID`).
 
 <!-- ds:block id=newstore-cnhfwgs6 -->
-**newStore** · [`examples/records-quota/main.go:101-118`](../../examples/records-quota/main.go#L101-L118)
+**newStore** · [`examples/records-quota/main.go:103-120`](../../examples/records-quota/main.go#L103-L120)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager) (*records.Store, *quota.Plugin, error) {
@@ -68,7 +68,7 @@ Check: `Migrate` reports `table "fs_quota_usages"` among the changes it applied 
 Nothing changes in how files are recorded: `Upload` and `CreateFile` run the plugin's `BeforeCreate` hook, which charges the size and one file to the scope or fails the call with `CodeQuotaExceeded`. A refused upload stores nothing: `Upload` deletes the object it had written.
 
 <!-- ds:block id=uploadtext-8afxkytn -->
-**uploadText** · [`examples/records-quota/main.go:123-125`](../../examples/records-quota/main.go#L123-L125)
+**uploadText** · [`examples/records-quota/main.go:125-127`](../../examples/records-quota/main.go#L125-L127)
 
 ```go
 func uploadText(ctx context.Context, s *records.Store, scope, body string) (records.File, error) {
@@ -80,7 +80,7 @@ func uploadText(ctx context.Context, s *records.Store, scope, body string) (reco
 A scope's usage row is created by its first upload. Two first uploads of the same scope at the same moment race to create it; the loser fails with `CodeUnavailable` (on Postgres a failed statement aborts the transaction, so the plugin cannot retry in place). Retry that one code:
 
 <!-- ds:block id=uploadwithretry-g656j6mk -->
-**uploadWithRetry** · [`examples/records-quota/main.go:131-140`](../../examples/records-quota/main.go#L131-L140)
+**uploadWithRetry** · [`examples/records-quota/main.go:133-142`](../../examples/records-quota/main.go#L133-L142)
 
 ```go
 func uploadWithRetry(ctx context.Context, s *records.Store, scope, body string) (records.File, error) {
@@ -99,7 +99,7 @@ func uploadWithRetry(ctx context.Context, s *records.Store, scope, body string) 
 Show usage with `Usage`; a scope that never uploaded uses nothing (a zero `quota.Usage`, no error):
 
 <!-- ds:block id=usageline-m7guc4ar -->
-**usageLine** · [`examples/records-quota/main.go:144-154`](../../examples/records-quota/main.go#L144-L154)
+**usageLine** · [`examples/records-quota/main.go:146-156`](../../examples/records-quota/main.go#L146-L156)
 
 ```go
 func usageLine(ctx context.Context, s *records.Store, q *quota.Plugin, scope string) (string, error) {
@@ -128,7 +128,7 @@ Check: the 19-byte third upload is refused with `quota_exceeded` and the usage s
 The charge is a row update in the upload's transaction, so it commits or rolls back with the file row. When a request uploads inside `Store.Tx` and then fails, the row, the charge and the object all go:
 
 <!-- ds:block id=uploadthenfail-9vecxbsh -->
-**uploadThenFail** · [`examples/records-quota/main.go:162-169`](../../examples/records-quota/main.go#L162-L169)
+**uploadThenFail** · [`examples/records-quota/main.go:164-171`](../../examples/records-quota/main.go#L164-L171)
 
 ```go
 func uploadThenFail(ctx context.Context, s *records.Store, scope string) error {
@@ -151,7 +151,7 @@ after a rollback:      acme: 18 of 25 bytes, 2 of 3 files
 `Replace` and `ReplaceObject` run the plugin's `BeforeReplace` hook (`records.ReplaceHooks`): the new content's size minus the old one's is charged. Growth that would pass the byte limit is refused with `CodeQuotaExceeded` and the file keeps its content; a shrink is credited. The file count does not change, because it is the same file.
 
 <!-- ds:block id=replacecontent-v8pf85nf -->
-**replaceContent** · [`examples/records-quota/main.go:176-178`](../../examples/records-quota/main.go#L176-L178)
+**replaceContent** · [`examples/records-quota/main.go:178-180`](../../examples/records-quota/main.go#L178-L180)
 
 ```go
 func replaceContent(ctx context.Context, s *records.Store, f records.File, body string) (records.File, error) {
@@ -191,7 +191,7 @@ If your product promises "deleted files do not count", purge on delete, or sched
 `Recount` rebuilds a scope's usage from `fs_files` (trashed files included), plus, with `WithHeldObjects`, the bytes plugins hold in the scope, and returns it. Run it after editing `fs_files` by hand, after installing the plugin on a Store that already has files (their scopes have no usage row, or one that misses the older files), or from an admin "recalculate" button.
 
 <!-- ds:block id=repair-828jum3m -->
-**repair** · [`examples/records-quota/main.go:183-185`](../../examples/records-quota/main.go#L183-L185)
+**repair** · [`examples/records-quota/main.go:185-187`](../../examples/records-quota/main.go#L185-L187)
 
 ```go
 func repair(ctx context.Context, s *records.Store, q *quota.Plugin, scope string) (quota.Usage, error) {
@@ -355,6 +355,56 @@ Check: the example reserves 15 bytes and prints `second ticket while the first h
 
 Reserved bytes count against the byte limit for every other upload and reservation (the check and the hold are one conditional `UPDATE`, so concurrent reservations never promise more than the limit). A file larger than its reservation passes only if the scope has room for the difference; a smaller one frees the rest. Reservations hold bytes only; files are counted when recorded. `Usage.Reserved` shows what is held, and `Recount` keeps it. `n` and `ttl` must be positive (`invalid_argument`).
 
+## Refuse an upload that cannot fit, before it arrives
+
+The charge happens when the file is recorded, so an upload that cannot fit is streamed, stored, refused and deleted: a 2 GB video sent by a user with 100 MB left uploads in full before it fails. Every upload path where the client declares the size first (a chunked upload's total size, a presign ticket request, a tus creation, an Uppy create step that sends one) asks the policy's `upload.Policy.Admit` before any byte is staged or any URL signed. `Fits(ctx, store, scope, size)` is the quota's answer to it: `quota_exceeded` when the scope's usage plus its open reservations plus `size` would pass the byte limit, or one more file would pass the file limit, and nothing otherwise. It only reads. The example's `admit.go` walks it on a free-plan scope (25 bytes) with a chunked upload endpoint.
+
+**1. Ask the quota from the policy.** `Admit` gets the request's context (where an authentication middleware put the user's scope) and what the client declared:
+
+<!-- ds:block id=admitpolicy-k7w3p9dx -->
+**admitPolicy** · [`examples/records-quota/admit.go:48-54`](../../examples/records-quota/admit.go#L48-L54)
+
+```go
+func admitPolicy(s *records.Store, q *quota.Plugin) upload.Policy {
+	p := textPolicy
+	p.Admit = func(ctx context.Context, d upload.Declared) error {
+		return q.Fits(ctx, s, scopeOf(ctx), d.Size)
+	}
+	return p
+}
+```
+<!-- /ds:block hash=8242d4 -->
+
+**2. Use the policy on the endpoint.** The chunked handler puts each new upload to `Admit` when its first chunk arrives, with the declared total size: a refusal answers `507` with `quota_exceeded` and leaves nothing in staging, not even a slot of the owner's `MaxUploadsPerOwner`. The stored file is recorded as before, and its charge still decides:
+
+<!-- ds:block id=chunkedendpoint-r2m8v4qe -->
+**chunkedEndpoint** · [`examples/records-quota/admit.go:60-76`](../../examples/records-quota/admit.go#L60-L76)
+
+```go
+func chunkedEndpoint(s *records.Store, q *quota.Plugin) (http.Handler, error) {
+	disk, err := s.Disks().Disk(diskName)
+	if err != nil {
+		return nil, err
+	}
+	return upload.Chunked(disk, admitPolicy(s, q), upload.ChunkedOptions{
+		Staging: stagingDir,
+		Owner:   func(r *http.Request) (string, error) { return scopeOf(r.Context()), nil },
+		OnStored: func(ctx context.Context, _ *http.Request, f upload.Result) error {
+			_, err := s.CreateFile(ctx, records.NewFile{
+				Scope: scopeOf(ctx), Disk: diskName, Key: f.Key, Filename: f.Filename,
+				ContentType: f.ContentType, Size: f.Size, SHA256: f.SHA256,
+			})
+			return err
+		},
+	})
+}
+```
+<!-- /ds:block hash=e8d449 -->
+
+Check: with 10 of 25 bytes stored the example prints `declared 20 with 15 left: 507 quota_exceeded, 0 objects staged`, then `declared 10:           201, free-admit: 20 of 25 bytes, 2 of 3 files`.
+
+`Fits` is advisory: the declared size is the client's word, and two uploads that each fit can together pass the limit, because nothing is held. The charge when the file is recorded (`BeforeCreate`) stays the rule, so an upload that lied about its size or lost a race is still refused, only later. Where room must be held between the ticket and the recorded file, use `Reserve` (above) instead. `Fits` checks the scope's own limit: uploader limits (`WithUploaderLimits`) and dimensions (`WithDimensions`) depend on the recorded file and are left to the charge. A scope without a limit always fits; the `LimitFunc`'s error is returned as is, and a negative size is `invalid_argument`.
+
 ## Usage events for billing
 
 With `quota.WithUsageEvents()` every change to a scope's usage (an upload, a growing or shrinking replacement, a purge, a held object) emits `quota.usage_changed` through `Store.Emit`, inside the change's transaction, so a rolled-back upload never bills. Off by default: it adds one read and one event to every change.
@@ -416,7 +466,7 @@ Applications may read them (a usage column on an admin list, a join for a report
 
 ## What can go wrong
 
-- `quota_exceeded` from `Upload`, `CreateFile`, `Replace` or `versions.Restore` — the scope is at its limit. Over HTTP, [recordshttp](../records/http-endpoints.md) answers `507 Insufficient Storage` with the plugin's message, which names the limit the upload passes (bytes, files, or both).
+- `quota_exceeded` from `Upload`, `CreateFile`, `Replace`, `versions.Restore`, or an upload endpoint whose `Admit` calls `Fits` — the scope is at its limit. Over HTTP, [recordshttp](../records/http-endpoints.md) answers `507 Insufficient Storage` with the plugin's message, which names the limit the upload passes (bytes, files, or both).
 - `unavailable` on a scope's very first upload — a concurrent first upload created the usage row; retry (step 3). Over HTTP it is `503`.
 - The `LimitFunc`'s own error — returned as is; `recordshttp` maps it by its code like any other error.
 - Usage drifted from the files — you changed `fs_files` outside the Store, or installed the plugin after the files; run `Recount`.

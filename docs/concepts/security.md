@@ -29,7 +29,7 @@ The snippets come from `examples/concepts-security`, which triggers each default
 Every key passes `CleanKey` before a driver sees it. A `..` segment is refused, never resolved, so there is no input for which `uploads/<user input>` means a file outside `uploads/`. On local disk every operation additionally goes through an `os.Root`, which refuses any path (symlinks included) that leaves the disk's directory, so even a bug that bypassed the Disk could not escape. See [Keys](keys.md).
 
 <!-- ds:block id=traversal-vtm67qpc -->
-**traversal** · [`examples/concepts-security/main.go:87-90`](../../examples/concepts-security/main.go#L87-L90)
+**traversal** · [`examples/concepts-security/main.go:88-91`](../../examples/concepts-security/main.go#L88-L91)
 
 ```go
 func traversal(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -48,7 +48,7 @@ Check: `traversal key: invalid_key`.
 A client chooses its `Content-Type` header and its file name, so neither says what a file is. `sniff.Detect(head, name)` reads the first 512 bytes, the same window browsers sniff. The name is consulted only to refine a generic answer (plain text into CSV, JSON or Markdown; a zip into DOCX, XLSX, PPTX or EPUB) from a fixed table, and never into a type a browser would execute. SVG is recognised specifically, because `net/http` calls it plain text or XML and it can carry script.
 
 <!-- ds:block id=detection-cq5kkx8x -->
-**detection** · [`examples/concepts-security/main.go:95-104`](../../examples/concepts-security/main.go#L95-L104)
+**detection** · [`examples/concepts-security/main.go:96-105`](../../examples/concepts-security/main.go#L96-L105)
 
 ```go
 func detection(out io.Writer) {
@@ -72,7 +72,7 @@ detect page.html -> text/plain; charset=utf-8 (active: false)
 policy allowing image/* and an SVG: rejected
 ```
 
-The last line matters: `image/*` matches `image/svg+xml`, and the policy still refuses it, because `DefaultDenied` applies after `Allowed`. Only `AllowActiveContent` lifts it.
+The last line matters: `image/*` matches `image/svg+xml`, and the policy still refuses it, because `DefaultDenied` applies after `Allowed`. Only `AllowActiveContent` lifts it, or `AllowActive` for the one type it names.
 
 ### MIME helpers
 
@@ -121,7 +121,7 @@ Try it: [`examples/concepts-security`](../../examples/concepts-security) runs th
 Script and executable extensions are refused in every dotted segment of the name, not only the last, because some servers execute `shell.php.jpg`; dot-files such as `.htaccess` are checked whole. `MatchExtension` additionally refuses a name that claims another type than the bytes, so a PNG cannot be stored as `invoice.pdf` and later opened by a PDF reader that trusts the extension. `Extensions` restricts the accepted extensions outright.
 
 <!-- ds:block id=names-5fjd9yyp -->
-**names** · [`examples/concepts-security/main.go:109-117`](../../examples/concepts-security/main.go#L109-L117)
+**names** · [`examples/concepts-security/main.go:110-118`](../../examples/concepts-security/main.go#L110-L118)
 
 ```go
 func names(out io.Writer) {
@@ -137,6 +137,25 @@ func names(out io.Writer) {
 <!-- /ds:block hash=85ac2c -->
 
 Check: `name shell.php.jpg: "rejected"`, `name .htaccess: "rejected"`, `name setup.exe: "rejected"`, `name holiday.jpg: ""`, and `the name says application/pdf but the content is image/png`.
+
+An app that hosts code needs one script extension, not all of them: a code-sharing app accepts Python sources, while a `.php` or `.exe` upload must stay refused. `AllowExtensions` names the extensions of `DefaultDeniedExtensions` the policy accepts, and nothing else: every dotted segment is still checked, so a listed extension cannot carry another in with it. It is to the name rules what `AllowActive` is to the type rules, and the narrow alternative to `AllowActiveContent`, which lifts every refusal at once. The bytes still go through `Allowed` and the active-content rule, so a `.py` file holding HTML is refused as HTML. Each entry must be one of `DefaultDeniedExtensions` (compared without case), so a typo fails `Validate` at start with `invalid_argument` rather than doing nothing:
+
+<!-- ds:block id=codehost-t6n2w8fj -->
+**codeHost** · [`examples/concepts-security/main.go:125-132`](../../examples/concepts-security/main.go#L125-L132)
+
+```go
+func codeHost(out io.Writer) {
+	p := upload.Policy{MaxSize: 1 << 20, Allowed: []string{"text/plain"}, AllowExtensions: []string{".py"}}
+	for _, n := range []string{"notes.py", "shell.php.py", "notes.py.php", ".htaccess"} {
+		fmt.Fprintf(out, "code host, name %s: %q\n", n, filesystem.CodeOf(p.AcceptsName(n, "text/plain")))
+	}
+	p.AllowExtensions = []string{".pdf"}
+	fmt.Fprintf(out, "code host, AllowExtensions .pdf: %s\n", filesystem.CodeOf(p.Validate()))
+}
+```
+<!-- /ds:block hash=8994b1 -->
+
+Check: `code host, name notes.py: ""`, then `"rejected"` for `shell.php.py`, `notes.py.php` and `.htaccess`, and `code host, AllowExtensions .pdf: invalid_argument`.
 
 The name is display data in any case: `upload.SafeFilename` keeps the base name only, strips control characters and caps it at 255 bytes, and `upload.RandomKey` never puts it in the key.
 
@@ -177,7 +196,7 @@ The sandbox also stops browsers showing a PDF inline (their PDF viewers are plug
 Stored HTTP header values (`Cache-Control`, `Content-Disposition`, `Content-Encoding`) may not contain CR or LF, which would let a value add a header of its own when the object is served:
 
 <!-- ds:block id=headerinjection-4se5g2gk -->
-**headerInjection** · [`examples/concepts-security/main.go:122-126`](../../examples/concepts-security/main.go#L122-L126)
+**headerInjection** · [`examples/concepts-security/main.go:137-141`](../../examples/concepts-security/main.go#L137-L141)
 
 ```go
 func headerInjection(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -197,7 +216,7 @@ Check: `header with CRLF: invalid_argument`.
 `upload.FromURL` and `upload.Fetch` connect only to public internet addresses. The check runs in the dialer, after DNS resolution and for every connection including redirects, so a hostname that resolves to an internal address, or re-resolves to one between checks (DNS rebinding), is refused. No proxy is used, only `http` and `https` without credentials are fetched, redirects are capped at five and the fetch at one minute. `upload.PublicAddr` is the predicate; use it wherever your server connects to an address a user chose (webhooks, link previews).
 
 <!-- ds:block id=ssrf-zsbvsyea -->
-**ssrf** · [`examples/concepts-security/main.go:131-135`](../../examples/concepts-security/main.go#L131-L135)
+**ssrf** · [`examples/concepts-security/main.go:146-150`](../../examples/concepts-security/main.go#L146-L150)
 
 ```go
 func ssrf(out io.Writer) {
@@ -219,7 +238,7 @@ Check: every address but the last prints `false`: loopback, a private network, c
 A signed URL needs an expiry in `(0, MaxPresignExpiry]`; there is no default and no "never". Seven days is the S3 SigV4 limit, and a link that must live longer is a public file. HMAC secrets must be at least 32 bytes. The signature covers the method, disk, key, expiry and response overrides, a failed check answers 403 without saying which part failed, and a disk with neither a backend signer nor a `URLSigner` refuses to issue links rather than inventing one.
 
 <!-- ds:block id=signing-aaf37gtf -->
-**signing** · [`examples/concepts-security/main.go:140-149`](../../examples/concepts-security/main.go#L140-L149)
+**signing** · [`examples/concepts-security/main.go:155-164`](../../examples/concepts-security/main.go#L155-L164)
 
 ```go
 func signing(ctx context.Context, disk *filesystem.Disk, out io.Writer) {
@@ -246,7 +265,7 @@ A signed PUT authorises bytes at a key; it does not check them. Direct uploads a
 `scan.Inspect(scanner)` plugs a `scan.Scanner` into `Policy.Inspect`, so every upload path scans the stored file before reporting success. An infected file is `rejected` and deleted. A scan that could not run (the daemon is down, a timeout) is `unavailable`, and the file is deleted too: a file is accepted only on a clean verdict. `scan.Clamd{Network: "tcp", Address: "127.0.0.1:3310"}` talks to ClamAV's daemon; the demo uses a stand-in scanner so it runs anywhere.
 
 <!-- ds:block id=demoscanner-79yz8hz2 -->
-**demoScanner** · [`examples/concepts-security/main.go:158-172`](../../examples/concepts-security/main.go#L158-L172)
+**demoScanner** · [`examples/concepts-security/main.go:173-187`](../../examples/concepts-security/main.go#L173-L187)
 
 ```go
 func demoScanner(down bool) scan.Scanner {
@@ -268,7 +287,7 @@ func demoScanner(down bool) scan.Scanner {
 <!-- /ds:block hash=f7bf90 -->
 
 <!-- ds:block id=scanning-rsgwpjcn -->
-**scanning** · [`examples/concepts-security/main.go:178-194`](../../examples/concepts-security/main.go#L178-L194)
+**scanning** · [`examples/concepts-security/main.go:193-209`](../../examples/concepts-security/main.go#L193-L209)
 
 ```go
 func scanning(ctx context.Context, _ *filesystem.Disk, out io.Writer) {
@@ -306,7 +325,7 @@ An application that prefers to stay up while its scanner is down wraps the `Scan
 Phones record the GPS position in every photo, and cameras their serial number; image viewers ignore anything appended after the image, which is where payloads hide. `imaging.Sanitize(imaging.Options{})` is a `Processor` that re-encodes photos before they are stored: the EXIF orientation is applied, and everything else the file carried is dropped. JPEG stays JPEG; PNG, WebP, BMP and TIFF become PNG. An image that does not decode, or that declares more pixels than the limit (a pixel bomb), is refused.
 
 <!-- ds:block id=stripmetadata-9nbz8sj2 -->
-**stripMetadata** · [`examples/concepts-security/main.go:222-240`](../../examples/concepts-security/main.go#L222-L240)
+**stripMetadata** · [`examples/concepts-security/main.go:237-255`](../../examples/concepts-security/main.go#L237-L255)
 
 ```go
 func stripMetadata(ctx context.Context, disk *filesystem.Disk, out io.Writer) error {
@@ -394,7 +413,7 @@ Your own code can still leak them: a signed URL is a credential until it expires
 ## Pitfalls
 
 - Calling the driver directly. Every check on this page lives in the `Disk` and the `upload` package; a `Driver` call skips traversal checks, size caps and detection. Applications hold a `*filesystem.Disk`.
-- `AllowActiveContent` on an endpoint whose files are served from your application's origin. It re-opens stored cross-site scripting; serve such files from a separate domain, or not at all.
+- `AllowActiveContent` on an endpoint whose files are served from your application's origin. It re-opens stored cross-site scripting; serve such files from a separate domain, or not at all. To accept one script extension (`.py` on a code host) or one active type (SVG), list it in `AllowExtensions` or `AllowActive` instead and keep every other refusal.
 - `*/*` in `Policy.Allowed` because "the scanner will catch it". Active content is still refused, but archives, office documents with macros and executables renamed to something harmless are not. Allow the types the feature needs.
 - A presigned upload recorded without `Confirm`. The bucket holds whatever the client sent until `Confirm` reads it; a signed PUT authorises bytes, it does not check them.
 - Building keys from the client's file name, or taking the extension from it. Use `RandomKey` or a key of your own with `sniff.Extension` of the detected type.

@@ -114,10 +114,10 @@ Check: `Migrate` creates the changelog's table, owner `acme/changelog`, beside t
 
 ## Step 2 — See every event kind
 
-One run that uploads, attaches, reorders, trashes, restores, replaces, quarantines the file for a rescan and releases it (`PassScan`), publishes, moves it to another disk, detaches and purges:
+One run that uploads, attaches, reorders, trashes, restores, replaces, renames, quarantines the file for a rescan and releases it (`PassScan`), publishes, moves it to another disk, detaches and purges:
 
 <!-- ds:block id=everykind-nd3v32m9 -->
-**everyKind** · [`examples/records-events/main.go:213-248`](../../examples/records-events/main.go#L213-L248)
+**everyKind** · [`examples/records-events/main.go:213-249`](../../examples/records-events/main.go#L213-L249)
 
 ```go
 func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
@@ -138,6 +138,7 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("hello again"), "", textPolicy)
 			return err
 		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "greeting.txt"); return err },
 		func() error {
 			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
 			return err
@@ -157,9 +158,9 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 	return f, nil
 }
 ```
-<!-- /ds:block hash=22e10c -->
+<!-- /ds:block hash=a0d5a1 -->
 
-Check: `changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged`, and `sent: 13`. The two `file.status_changed` are the file quarantined for a rescan and its release, which `file.released` follows.
+Check: `changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.renamed file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged`, and `sent: 14`. The two `file.status_changed` are the file quarantined for a rescan and its release, which `file.released` follows.
 
 ## The events
 
@@ -171,6 +172,7 @@ Check: `changelog: file.created attachment.created attachments.reordered file.tr
 | `file.trashed` | `Trash`, `SetAttachment` with `PreviousTrash` | `FileID`, `File` |
 | `file.restored` | `Restore` | `FileID`, `File` |
 | `file.replaced` | `Replace`, `ReplaceObject`, `versions.Restore` | `FileID`, `File` |
+| `file.renamed` | `Rename` | `FileID`, `File` (with its new name), `Detail` with `records.DetailName`, the new display name, and `records.DetailFrom`, the old one; see [Rename a file](files.md#rename-a-file) |
 | `file.visibility_changed` | `SetVisibility` | `FileID`, `File` |
 | `file.moved` | `MoveFile` | `FileID`, `File` (on its new disk), `Detail` with `records.DetailFrom` and `records.DetailTo`, the old and new disk names; see [Lifecycle](lifecycle.md#move-a-file-to-another-disk) |
 | `file.status_changed` | `SetStatus`, `PassScan`, `FailScan` | `FileID`, `File` (its new `Status` and `StatusDetail`); see [Processing status](processing-status.md) |
@@ -182,18 +184,21 @@ Check: `changelog: file.created attachment.created attachments.reordered file.tr
 
 `Event.File` is a `*records.File`: the file as the change left it (trashed with its `DeletedAt`, the new content, the new visibility or status), or as it was for `file.purged`, whose row is gone. A hook, a webhook or a log has the file's name, size, type and status without a query of its own. It is nil for `attachments.reordered`, and for a plugin's event unless that plugin sets it. Hooks share it, so they must not change it.
 
-Changes that change nothing emit nothing: trashing a trashed file, restoring a live one, detaching an unknown attachment, setting the current visibility or status, setting the attachment that is already the role's only file.
+Changes that change nothing emit nothing: trashing a trashed file, restoring a live one, renaming a file to its current name, detaching an unknown attachment, setting the current visibility or status, setting the attachment that is already the role's only file.
 
 ### Events from plugins
 
-Plugins report their own changes through the same hooks, so an audit log or a webhook sees a folder move, a tag or a share link the way it sees an upload. Their kinds are named `<plugin name>.<action>`, and they use two more fields of `records.Event`: `Subject`, the ID of what the event is about when it is not a file (a folder, a share link), and `Detail`, a `map[string]string` of particulars under keys the plugin exports as constants. The Store's own kinds never set `Subject`; only `file.moved` sets `Detail` (`records.DetailFrom` and `records.DetailTo`). The bundled plugins emit:
+Plugins report their own changes through the same hooks, so an audit log or a webhook sees a folder move, a tag or a share link the way it sees an upload. Their kinds are named `<plugin name>.<action>`, and they use two more fields of `records.Event`: `Subject`, the ID of what the event is about when it is not a file (a folder, a share link), and `Detail`, a `map[string]string` of particulars under keys the plugin exports as constants. The Store's own kinds never set `Subject`; only `file.moved` (`records.DetailFrom` and `records.DetailTo`) and `file.renamed` (`records.DetailName` and `records.DetailFrom`) set `Detail`. The bundled plugins emit:
 
 | Kind | Emitted by | Fields |
 |---|---|---|
 | `folders.created`, `folders.deleted` | `folders.Create`, `folders.Delete` | `Subject` (the folder); `Detail` `parent`, `name` |
 | `folders.renamed` | `folders.Rename` | `Subject`; `Detail` `name` (new), `from` (old) |
 | `folders.moved` | `folders.Move` | `Subject`; `Detail` `parent` (new), `from` (old parent) |
-| `folders.file_put` | `folders.Put` | `FileID`; `Detail` `folder` (new), `from` (old); the root is `""` |
+| `folders.file_put` | `folders.Put`, and a `Store.Restore` that puts a file back at its folder's path | `FileID`; `Detail` `folder` (new), `from` (old); the root is `""` |
+| `folders.trashed` | `folders.TrashFolder` | `Subject`; `Detail` `parent` (where it was), `name`, `files` (files trashed with it) |
+| `folders.restored` | `folders.RestoreFolder` | `Subject`; `Detail` `parent` (where it is now), `name` (its name now), `files`, and `from` (its name in the trash) when it was renamed |
+| `folders.purged` | `folders.PurgeFolder`, `folders.Plugin.SweepTrash` | `Subject`; `Detail` `name`, `files` (files purged with it) |
 | `folders.shortcut_added`, `folders.shortcut_removed` | `folders.AddShortcut`; `folders.RemoveShortcut`, and a `Put` or `Delete` that removes a shortcut (`WithShortcuts`) | `FileID`; `Detail` `folder` |
 | `tags.added`, `tags.removed` | `tags.Set`, `tags.Add`, `tags.Remove` | `FileID`; `Detail` `tag`; one event per tag |
 | `tags.renamed` | `tags.Rename` | `Detail` `tag` (new), `from` (old) |
@@ -213,7 +218,7 @@ The event carries IDs, not the file: a hook that needs the row reads it with `s.
 An `OnEvent` error rolls the change back, so do not call slow or external services there: a webhook that times out would undo the user's upload, and one that succeeded would announce a change a later step rolled back. Queue that work with `s.AfterCommit(ctx, fn)`, which runs `fn` after the commit and never after a rollback.
 
 <!-- ds:block id=rolledback-94kuxr9u -->
-**rolledBack** · [`examples/records-events/main.go:253-260`](../../examples/records-events/main.go#L253-L260)
+**rolledBack** · [`examples/records-events/main.go:254-261`](../../examples/records-events/main.go#L254-L261)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {

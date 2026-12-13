@@ -12,6 +12,9 @@
 //	POST /folders                    {"parent": "", "name": "Contracts"}
 //	POST /files?folder={id}          multipart form, field "file"
 //	GET  /folders/{id}/files         files in a folder ("root" for the top)
+//	POST /folders/{id}/trash         the folder, with everything in it, to the trash
+//	POST /folders/{id}/restore       back from the trash, the same tree
+//	GET  /trash                      trashed folders, then files trashed on their own
 //	PUT  /files/{id}                 new content; the old one becomes a version
 //	GET  /files/{id}/versions        previous contents, newest first
 //	POST /versions/{id}/restore      make a version current again
@@ -182,6 +185,9 @@ func New(ctx context.Context, dataDir, base string, secret []byte) (*App, error)
 	mux.HandleFunc("POST /folders", a.createFolder)
 	mux.HandleFunc("POST /files", a.uploadFile)
 	mux.HandleFunc("GET /folders/{id}/files", a.listFolder)
+	mux.HandleFunc("POST /folders/{id}/trash", a.trashFolder)
+	mux.HandleFunc("POST /folders/{id}/restore", a.restoreFolder)
+	mux.HandleFunc("GET /trash", a.listTrash)
 	mux.HandleFunc("PUT /files/{id}", a.replaceFile)
 	mux.HandleFunc("GET /files/{id}/versions", a.listVersions)
 	mux.HandleFunc("POST /versions/{id}/restore", a.restoreVersion)
@@ -263,6 +269,53 @@ func (a *App) createFolder(w http.ResponseWriter, r *http.Request) {
 	handle(w, r, func(ctx context.Context, ws string, in folderRequest) (folderResponse, error) {
 		f, err := a.Folders.Create(ctx, a.Store, ws, folderParam(in.Parent), in.Name)
 		return folderResponse{ID: f.ID, Parent: f.ParentID, Name: f.Name}, err
+	})
+}
+
+// trashFolder takes a folder to the trash with its subfolders and files,
+// as one item; its name is free again in its parent.
+// ds:def id=app-trashfolder-v5n2k8rq
+func (a *App) trashFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (none, error) {
+		return none{}, a.Folders.TrashFolder(ctx, a.Store, ws, r.PathValue("id"))
+	})
+}
+
+// restoreFolder brings a trashed folder back with the files trashed with
+// it: to its parent, or to the same path recreated, renamed
+// "name (restored)" where its name was taken meanwhile.
+// ds:def id=app-restorefolder-h7w3c9tx
+func (a *App) restoreFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (folderResponse, error) {
+		f, err := a.Folders.RestoreFolder(ctx, a.Store, ws, r.PathValue("id"))
+		return folderResponse{ID: f.ID, Parent: f.ParentID, Name: f.Name}, err
+	})
+}
+
+// trashResponse is the trash page: each trashed folder as one item, then
+// the files trashed on their own.
+type trashResponse struct {
+	Folders []folderResponse `json:"folders"`
+	Files   []fileResponse   `json:"files"`
+}
+
+// listTrash lists the trash of the workspace.
+// ds:def id=app-listtrash-b4q8z2mf
+func (a *App) listTrash(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (trashResponse, error) {
+		out := trashResponse{Folders: []folderResponse{}, Files: []fileResponse{}}
+		dirs, err := a.Folders.TrashedFolders(ctx, a.Store, ws)
+		if err != nil {
+			return out, err
+		}
+		for _, d := range dirs {
+			out.Folders = append(out.Folders, folderResponse{ID: d.ID, Parent: *d.TrashedFrom, Name: d.Name})
+		}
+		page, err := a.Folders.TrashedFiles(ctx, a.Store, records.FileQuery{Scope: ws, Cursor: r.URL.Query().Get("cursor")})
+		for _, f := range page.Files {
+			out.Files = append(out.Files, toResponse(f))
+		}
+		return out, err
 	})
 }
 

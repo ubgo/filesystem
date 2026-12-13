@@ -16,9 +16,9 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged <nil>",
-		"sent: 13",
-		"rolled back: handler failed; rows 13, sent 13",
+		"changelog: file.created attachment.created attachments.reordered file.trashed file.restored file.replaced file.renamed file.status_changed file.status_changed file.released file.visibility_changed file.moved attachment.deleted file.purged <nil>",
+		"sent: 14",
+		"rolled back: handler failed; rows 14, sent 14",
 		"purge under hold: permission; metadata map[classification:internal legal_hold:true]",
 		"replace text with PNG: rejected",
 	} {

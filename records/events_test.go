@@ -80,7 +80,7 @@ func TestEvents(t *testing.T) {
 	if got := r.log(names); got != want {
 		t.Fatalf("events:\n got  %s\n want %s", got, want)
 	}
-	if len(records.EventKindValues) != 12 {
+	if len(records.EventKindValues) != 13 {
 		t.Fatalf("EventKindValues lists %d kinds", len(records.EventKindValues))
 	}
 }
@@ -147,6 +147,9 @@ func TestEventRefusalRollsBack(t *testing.T) {
 					kept, _ := me.fast.Exists(ctx, mf.Key)
 					return got.Disk == "fast" && !copied && kept
 				}
+			case records.EventFileRenamed:
+				_, err = e.store.Rename(ctx, "t", f.ID, "renamed.png")
+				check = func() bool { got, _ := e.store.File(ctx, "t", f.ID); return got.Filename == f.Filename }
 			case records.EventFilePurged:
 				err = e.store.Purge(ctx, "t", f.ID)
 				check = func() bool { _, err := e.store.File(ctx, "t", f.ID); return err == nil && countObjects(t, e.disk) == 1 }

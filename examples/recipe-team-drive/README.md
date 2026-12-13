@@ -102,12 +102,30 @@ curl -s localhost:8110/activity -H 'X-Workspace: studio'
 [{"at":"2026-10-06T03:16:22.274197Z","actor":"user:alice","kind":"file.created","file_id":"fil_bvyejrbyivprhmyankg46epbyj"},{"at":"2026-10-06T03:16:22.209911Z","actor":"","kind":"share.downloaded","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe","subject":"shr_wen5c6awjxb23zgt5wqa4h2job","detail":{"downloads":"1"}},{"at":"2026-10-06T03:16:22.197755Z","actor":"user:alice","kind":"share.created","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe","subject":"shr_wen5c6awjxb23zgt5wqa4h2job","detail":{"expires_at":"2026-10-06T04:16:22.197472Z","max_downloads":"1"}},{"at":"2026-10-06T03:16:22.172573Z","actor":"user:alice","kind":"file.replaced","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe"},{"at":"2026-10-06T03:16:22.141991Z","actor":"user:bob","kind":"file.replaced","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe"},{"at":"2026-10-06T03:16:22.092814Z","actor":"user:alice","kind":"folders.file_put","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe","detail":{"folder":"fld_ecay3a2uz3wx3ipkq5u5q67ggf","from":""}},{"at":"2026-10-06T03:16:22.092534Z","actor":"user:alice","kind":"file.created","file_id":"fil_szmo2iutqwix76wvdcll7wvlpe"},{"at":"2026-10-06T03:16:22.070087Z","actor":"user:alice","kind":"folders.created","subject":"fld_ecay3a2uz3wx3ipkq5u5q67ggf","detail":{"name":"Contracts","parent":""}}]
 ```
 
+6. Alice trashes the folder. The trash lists it as one item; a new `Contracts` can take its name meanwhile, and the restore brings the old one back renamed, with its file:
+
+```sh
+curl -s -X POST localhost:8110/folders/fld_6xxutiimcwdu7nacwkjp5vu5qz/trash -H 'X-Workspace: studio' -H 'X-User: alice'
+curl -s localhost:8110/trash -H 'X-Workspace: studio'
+curl -s -X POST localhost:8110/folders -H 'X-Workspace: studio' -H 'X-User: alice' -d '{"parent":"","name":"Contracts"}'
+curl -s -X POST localhost:8110/folders/fld_6xxutiimcwdu7nacwkjp5vu5qz/restore -H 'X-Workspace: studio' -H 'X-User: alice'
+curl -s localhost:8110/folders/fld_6xxutiimcwdu7nacwkjp5vu5qz/files -H 'X-Workspace: studio'
+```
+
+```text
+{}
+{"folders":[{"id":"fld_6xxutiimcwdu7nacwkjp5vu5qz","parent":"","name":"Contracts"}],"files":[]}
+{"id":"fld_zrwrm6ug2k6y4knpvyyfwnbdf4","parent":"","name":"Contracts"}
+{"id":"fld_6xxutiimcwdu7nacwkjp5vu5qz","parent":"","name":"Contracts (restored)"}
+[{"id":"fil_ws3ws7otu4nunpxymamzpe4aay","filename":"offer.txt","size":11,"uploaded_by":"user:alice"}]
+```
+
 ## The code
 
 `plans` and `planLimit` give each workspace its plan's limit. The limit is asked on every upload, so a plan change applies at once.
 
 <!-- ds:block id=plans-mjbvbvf8 -->
-**plans** · [`examples/recipe-team-drive/main.go:83-86`](main.go#L83-L86)
+**plans** · [`examples/recipe-team-drive/main.go:86-89`](main.go#L86-L89)
 
 ```go
 var plans = map[string]quota.Limit{
@@ -118,7 +136,7 @@ var plans = map[string]quota.Limit{
 <!-- /ds:block hash=a8d3b9 -->
 
 <!-- ds:block id=planlimit-cfcrukp2 -->
-**planLimit** · [`examples/recipe-team-drive/main.go:95-100`](main.go#L95-L100)
+**planLimit** · [`examples/recipe-team-drive/main.go:98-103`](main.go#L98-L103)
 
 ```go
 func planLimit(_ context.Context, workspace string) (quota.Limit, error) {
@@ -133,7 +151,7 @@ func planLimit(_ context.Context, workspace string) (quota.Limit, error) {
 `policy` accepts documents and images, never active content.
 
 <!-- ds:block id=policy-vhwdjca2 -->
-**policy** · [`examples/recipe-team-drive/main.go:104-108`](main.go#L104-L108)
+**policy** · [`examples/recipe-team-drive/main.go:107-111`](main.go#L107-L111)
 
 ```go
 var policy = upload.Policy{
@@ -147,7 +165,7 @@ var policy = upload.Policy{
 `newPlugins` builds the five plugins (versions keeps five per file), and `openStore` installs them on one `records.Store`; `Migrate` creates each plugin's tables.
 
 <!-- ds:block id=newplugins-99f3mrb9 -->
-**newPlugins** · [`examples/recipe-team-drive/main.go:124-134`](main.go#L124-L134)
+**newPlugins** · [`examples/recipe-team-drive/main.go:127-137`](main.go#L127-L137)
 
 ```go
 func newPlugins() (*App, error) {
@@ -165,7 +183,7 @@ func newPlugins() (*App, error) {
 <!-- /ds:block hash=4c122c -->
 
 <!-- ds:block id=app-openstore-uzs4x4gh -->
-**App.openStore** · [`examples/recipe-team-drive/main.go:139-168`](main.go#L139-L168)
+**App.openStore** · [`examples/recipe-team-drive/main.go:142-171`](main.go#L142-L171)
 
 ```go
 func (a *App) openStore(ctx context.Context, dataDir, base string, secret []byte) (*filesystem.Manager, *signedurl.Signer, error) {
@@ -204,7 +222,7 @@ func (a *App) openStore(ctx context.Context, dataDir, base string, secret []byte
 `withActor` records the signed-in user as the actor of every change the request makes, which `File.UploadedBy` and the audit log read. `handle` runs a JSON handler in the request's workspace.
 
 <!-- ds:block id=withactor-r6bu5mf8 -->
-**withActor** · [`examples/recipe-team-drive/main.go:200-207`](main.go#L200-L207)
+**withActor** · [`examples/recipe-team-drive/main.go:206-213`](main.go#L206-L213)
 
 ```go
 func withActor(next http.Handler) http.Handler {
@@ -219,7 +237,7 @@ func withActor(next http.Handler) http.Handler {
 <!-- /ds:block hash=bd6688 -->
 
 <!-- ds:block id=handle-ttrqu2ur -->
-**handle** · [`examples/recipe-team-drive/main.go:228-247`](main.go#L228-L247)
+**handle** · [`examples/recipe-team-drive/main.go:234-253`](main.go#L234-L253)
 
 ```go
 func handle[In, Out any](w http.ResponseWriter, r *http.Request, fn func(ctx context.Context, ws string, in In) (Out, error)) {
@@ -248,7 +266,7 @@ func handle[In, Out any](w http.ResponseWriter, r *http.Request, fn func(ctx con
 `store` uploads into a folder in one transaction: the file row, its quota charge and its audit row, and the folder placement commit together. A full workspace or an unknown folder rolls back and deletes the stored bytes.
 
 <!-- ds:block id=app-store-yfye774s -->
-**App.store** · [`examples/recipe-team-drive/main.go:274-287`](main.go#L274-L287)
+**App.store** · [`examples/recipe-team-drive/main.go:327-340`](main.go#L327-L340)
 
 ```go
 func (a *App) store(ctx context.Context, ws, folder string, body io.Reader, filename string) (records.File, error) {
@@ -271,7 +289,7 @@ func (a *App) store(ctx context.Context, ws, folder string, body io.Reader, file
 `replaceFile` puts new content under the same file ID, and the versions plugin keeps the old content; `restoreVersion` makes a version current again.
 
 <!-- ds:block id=app-replacefile-3fex6my6 -->
-**App.replaceFile** · [`examples/recipe-team-drive/main.go:336-354`](main.go#L336-L354)
+**App.replaceFile** · [`examples/recipe-team-drive/main.go:389-407`](main.go#L389-L407)
 
 ```go
 func (a *App) replaceFile(w http.ResponseWriter, r *http.Request) {
@@ -297,7 +315,7 @@ func (a *App) replaceFile(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=4d200f -->
 
 <!-- ds:block id=app-restoreversion-czm9ymqs -->
-**App.restoreVersion** · [`examples/recipe-team-drive/main.go:397-402`](main.go#L397-L402)
+**App.restoreVersion** · [`examples/recipe-team-drive/main.go:450-455`](main.go#L450-L455)
 
 ```go
 func (a *App) restoreVersion(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +330,7 @@ func (a *App) restoreVersion(w http.ResponseWriter, r *http.Request) {
 `shareFile` creates an expiring link with an optional download limit; the lifetime must be between one second and seven days. The token appears in the answer once; only its hash is stored.
 
 <!-- ds:block id=app-sharefile-fgqxyp5e -->
-**App.shareFile** · [`examples/recipe-team-drive/main.go:418-427`](main.go#L418-L427)
+**App.shareFile** · [`examples/recipe-team-drive/main.go:471-480`](main.go#L471-L480)
 
 ```go
 func (a *App) shareFile(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +349,7 @@ func (a *App) shareFile(w http.ResponseWriter, r *http.Request) {
 `activity` reads the workspace's audit log and `usage` its quota.
 
 <!-- ds:block id=app-activity-sjmebe8n -->
-**App.activity** · [`examples/recipe-team-drive/main.go:443-452`](main.go#L443-L452)
+**App.activity** · [`examples/recipe-team-drive/main.go:496-505`](main.go#L496-L505)
 
 ```go
 func (a *App) activity(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +366,7 @@ func (a *App) activity(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=ef3d12 -->
 
 <!-- ds:block id=app-usage-amdzfg2p -->
-**App.usage** · [`examples/recipe-team-drive/main.go:463-472`](main.go#L463-L472)
+**App.usage** · [`examples/recipe-team-drive/main.go:516-525`](main.go#L516-L525)
 
 ```go
 func (a *App) usage(w http.ResponseWriter, r *http.Request) {
@@ -367,7 +385,7 @@ func (a *App) usage(w http.ResponseWriter, r *http.Request) {
 `writeError` maps the error code to an HTTP status (`404`, `409`, `507`) with a JSON body.
 
 <!-- ds:block id=writeerror-3zdpmjfy -->
-**writeError** · [`examples/recipe-team-drive/main.go:483-486`](main.go#L483-L486)
+**writeError** · [`examples/recipe-team-drive/main.go:536-539`](main.go#L536-L539)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {

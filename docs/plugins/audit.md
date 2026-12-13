@@ -6,14 +6,14 @@ You will have an append-only log of every change the records Store makes to file
 
 - A Store, as in [Files](../records/files.md). The plugin needs no other plugin.
 - The example is [`examples/records-audit`](../../examples/records-audit): `go run ./records-audit` in `examples/` prints every step below; `go test ./records-audit` runs them.
-- What is logged: one entry per [event](../records/events-and-hooks.md): the Store's twelve kinds, and every kind a plugin emits with `Store.Emit` (the [folders](folders.md), [tags](tags.md) and [share](share.md) plugins' `folders.*`, `tags.*` and `share.*`, listed under [Events from plugins](../records/events-and-hooks.md#events-from-plugins)). What is not logged: reads (`File`, `Files`, `URL`), plugin changes that emit no event (quota recounts, variant generation), and anything the app writes to the `fs_` tables behind the Store's back.
+- What is logged: one entry per [event](../records/events-and-hooks.md): the Store's thirteen kinds, and every kind a plugin emits with `Store.Emit` (the [folders](folders.md), [tags](tags.md) and [share](share.md) plugins' `folders.*`, `tags.*` and `share.*`, listed under [Events from plugins](../records/events-and-hooks.md#events-from-plugins)). What is not logged: reads (`File`, `Files`, `URL`), plugin changes that emit no event (quota recounts, variant generation), and anything the app writes to the `fs_` tables behind the Store's back.
 
 ## Step 1 — Install the plugin
 
 Pass `audit.New()` to `records.WithPlugins`. `Migrate` creates `fs_audits` next to the core tables.
 
 <!-- ds:block id=newstore-4az2gwj7 -->
-**newStore** · [`examples/records-audit/main.go:97-107`](../../examples/records-audit/main.go#L97-L107)
+**newStore** · [`examples/records-audit/main.go:99-109`](../../examples/records-audit/main.go#L99-L109)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *audit.Plugin) (*records.Store, error) {
@@ -39,7 +39,7 @@ An entry's actor is whatever the context carries. Set it once, in the middleware
 If your app already keeps the signed-in user under its own context key, read it from there instead with `WithActorFunc`:
 
 <!-- ds:block id=newpluginwithownkey-ss59fp5h -->
-**newPluginWithOwnKey** · [`examples/records-audit/main.go:116-123`](../../examples/records-audit/main.go#L116-L123)
+**newPluginWithOwnKey** · [`examples/records-audit/main.go:118-125`](../../examples/records-audit/main.go#L118-L125)
 
 ```go
 func newPluginWithOwnKey() *audit.Plugin {
@@ -58,7 +58,7 @@ With `WithActorFunc`, the plugin ignores `records.WithActor`, but the Store stil
 An actor longer than `audit.MaxActorBytes` (191 bytes, the indexed width of the column) fails the change with `invalid_argument` instead of being cut short: a trail with truncated actors could not be trusted.
 
 <!-- ds:block id=toolongactor-vjp5uu4w -->
-**tooLongActor** · [`examples/records-audit/main.go:212-216`](../../examples/records-audit/main.go#L212-L216)
+**tooLongActor** · [`examples/records-audit/main.go:210-214`](../../examples/records-audit/main.go#L210-L214)
 
 ```go
 func tooLongActor(ctx context.Context, s *records.Store) error {
@@ -76,7 +76,7 @@ Check: the program prints `long actor: invalid_argument`, and no file was record
 This function makes one change of each kind; the comments name the event each call emits.
 
 <!-- ds:block id=everychange-aq6m25az -->
-**everyChange** · [`examples/records-audit/main.go:128-167`](../../examples/records-audit/main.go#L128-L167)
+**everyChange** · [`examples/records-audit/main.go:130-165`](../../examples/records-audit/main.go#L130-L165)
 
 ```go
 func everyChange(ctx context.Context, s *records.Store, actor string) (records.File, error) {
@@ -90,56 +90,52 @@ func everyChange(ctx context.Context, s *records.Store, actor string) (records.F
 	if err != nil {
 		return records.File{}, err
 	}
-	if err := s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}); err != nil { // attachments.reordered
-		return records.File{}, err
+	steps := []func() error{
+		func() error { return s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}) }, // attachments.reordered
+		func() error { // file.replaced
+			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy)
+			return err
+		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "minutes.txt"); return err }, // file.renamed
+		func() error { // file.status_changed
+			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
+			return err
+		},
+		func() error { _, err := s.PassScan(ctx, tenant, f.ID); return err },                    // file.status_changed, file.released
+		func() error { return s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic) }, // file.visibility_changed
+		func() error { _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); return err },       // file.moved
+		func() error { return s.Detach(ctx, tenant, a.ID) },                                     // attachment.deleted
+		func() error { return s.Trash(ctx, tenant, f.ID) },                                      // file.trashed
+		func() error { return s.Restore(ctx, tenant, f.ID) },                                    // file.restored
 	}
-	if _, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy); err != nil { // file.replaced
-		return records.File{}, err
-	}
-	if _, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan"); err != nil { // file.status_changed
-		return records.File{}, err
-	}
-	if _, err := s.PassScan(ctx, tenant, f.ID); err != nil { // file.status_changed, file.released
-		return records.File{}, err
-	}
-	if err := s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic); err != nil { // file.visibility_changed
-		return records.File{}, err
-	}
-	if _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); err != nil { // file.moved
-		return records.File{}, err
-	}
-	if err := s.Detach(ctx, tenant, a.ID); err != nil { // attachment.deleted
-		return records.File{}, err
-	}
-	if err := s.Trash(ctx, tenant, f.ID); err != nil { // file.trashed
-		return records.File{}, err
-	}
-	if err := s.Restore(ctx, tenant, f.ID); err != nil { // file.restored
-		return records.File{}, err
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return records.File{}, err
+		}
 	}
 	return f, s.Purge(ctx, tenant, f.ID) // file.purged
 }
 ```
-<!-- /ds:block hash=fbe576 -->
+<!-- /ds:block hash=7283c8 -->
 
 Each entry is a `records.Event` plus the entry ID and the actor. Which fields are filled depends on the kind; the ones a kind does not set are stored as `""`:
 
 | Kind | `FileID` | `AttachmentID`, `Owner`, `Role` |
 |---|---|---|
-| `file.created`, `file.trashed`, `file.restored`, `file.replaced`, `file.visibility_changed`, `file.purged` | set | empty |
+| `file.created`, `file.trashed`, `file.restored`, `file.replaced`, `file.renamed`, `file.visibility_changed`, `file.status_changed`, `file.released`, `file.moved`, `file.purged` | set | empty |
 | `attachment.created`, `attachment.deleted` | set | set |
 | `attachments.reordered` | empty | `Owner` and `Role` set, `AttachmentID` empty |
 
-A plugin's event is logged the same way, with two more fields kept: `Subject`, the ID of what it is about when that is not a file (a folder, a share link), and `Detail`, its particulars (a folder's old and new name, the tag added). An entry for `folders.renamed` has `Subject` set to the folder and `Detail` `{"name": "new", "from": "old"}`; an entry for `tags.added` has `FileID` and `Detail` `{"tag": "…"}`, so it is in that file's history. The Store's own kinds have neither.
+A plugin's event is logged the same way, with two more fields kept: `Subject`, the ID of what it is about when that is not a file (a folder, a share link), and `Detail`, its particulars (a folder's old and new name, the tag added). An entry for `folders.renamed` has `Subject` set to the folder and `Detail` `{"name": "new", "from": "old"}`; an entry for `tags.added` has `FileID` and `Detail` `{"tag": "…"}`, so it is in that file's history. The Store's own kinds never set `Subject`, and only two set `Detail`: `file.renamed` with `{"name": "new", "from": "old"}` (`records.DetailName`, `records.DetailFrom`), and `file.moved` with the old and new disk (`records.DetailFrom`, `records.DetailTo`).
 
-A purge logs one `file.purged`; the attachments that go with the file get no entries of their own. A change that changes nothing (trashing a trashed file, restoring a live one, detaching an unknown attachment, `SetVisibility` to the current visibility) logs nothing.
+A purge logs one `file.purged`; the attachments that go with the file get no entries of their own. A change that changes nothing (trashing a trashed file, restoring a live one, detaching an unknown attachment, `SetVisibility` to the current visibility, `Rename` to the current name) logs nothing.
 
 ## Step 4 — A file's history
 
 `Entries` with `FileID` set is the history of one file, newest first:
 
 <!-- ds:block id=history-23qsz95p -->
-**history** · [`examples/records-audit/main.go:171-174`](../../examples/records-audit/main.go#L171-L174)
+**history** · [`examples/records-audit/main.go:169-172`](../../examples/records-audit/main.go#L169-L172)
 
 ```go
 func history(ctx context.Context, s *records.Store, au *audit.Plugin, fileID string) ([]audit.Entry, error) {
@@ -149,10 +145,10 @@ func history(ctx context.Context, s *records.Store, au *audit.Plugin, fileID str
 ```
 <!-- /ds:block hash=78dc27 -->
 
-Check: the program prints the twelve entries of the purged file; `file.moved` carries the disks it went from and to in its detail:
+Check: the program prints the thirteen entries of the purged file; `file.renamed` carries the old and new name in its detail, and `file.moved` the disks it went from and to:
 
 ```
-history of the purged file (12 entries, newest first):
+history of the purged file (13 entries, newest first):
   file.purged              actor=user:alice owner=/ role=
   file.restored            actor=user:alice owner=/ role=
   file.trashed             actor=user:alice owner=/ role=
@@ -162,19 +158,20 @@ history of the purged file (12 entries, newest first):
   file.released            actor=user:alice owner=/ role=
   file.status_changed      actor=user:alice owner=/ role=
   file.status_changed      actor=user:alice owner=/ role=
+  file.renamed             actor=user:alice owner=/ role= from=notes.txt name=minutes.txt
   file.replaced            actor=user:alice owner=/ role=
   attachment.created       actor=user:alice owner=post/42 role=gallery
   file.created             actor=user:alice owner=/ role=
 ```
 
-Alice's thirteenth entry, `attachments.reordered`, is not in a file's history because it carries no `FileID`. Entries outlive their file: the history is still readable after `file.purged`, which is what an investigation needs.
+Alice's fourteenth entry, `attachments.reordered`, is not in a file's history because it carries no `FileID`. Entries outlive their file: the history is still readable after `file.purged`, which is what an investigation needs.
 
 ## Step 5 — An actor's activity, page by page
 
 `Entries` with `Actor` set is everything one actor did in the scope. Pages use the same keyset cursor as `records.Store.Files`: pass `Page.NextCursor` back as `Query.Cursor` with the same filters until it is empty. Entries are ordered by time, then by ID, and IDs carry the plugin's write sequence, so entries stamped with the same microsecond (several changes in one transaction, or a burst of requests) still list in the order they were written, on every page. Same-microsecond entries written by two different processes have no defined order between them. `Limit` defaults to 50 (`audit.DefaultPageSize`); more than 1000 (`audit.MaxPageSize`), a negative limit or a malformed cursor is `invalid_argument`.
 
 <!-- ds:block id=activity-n7j5jaye -->
-**activity** · [`examples/records-audit/main.go:179-193`](../../examples/records-audit/main.go#L179-L193)
+**activity** · [`examples/records-audit/main.go:177-191`](../../examples/records-audit/main.go#L177-L191)
 
 ```go
 func activity(ctx context.Context, s *records.Store, au *audit.Plugin, actor string) ([]audit.Entry, int, error) {
@@ -195,14 +192,14 @@ func activity(ctx context.Context, s *records.Store, au *audit.Plugin, actor str
 ```
 <!-- /ds:block hash=31cbdc -->
 
-Check: `activity of user:alice: 13 entries in 5 pages` with a page size of 3. The background upload made as `system:cron` is not among them. `FileID` and `Actor` can be combined ("what did Alice do to this file"), and with neither set `Entries` returns the whole scope's feed. Every query is limited to one scope; there is no cross-scope listing.
+Check: `activity of user:alice: 14 entries in 5 pages` with a page size of 3. The background upload made as `system:cron` is not among them. `FileID` and `Actor` can be combined ("what did Alice do to this file"), and with neither set `Entries` returns the whole scope's feed. Every query is limited to one scope; there is no cross-scope listing.
 
 ## Step 6 — Rolled-back changes leave no entry
 
 Entries are written by `OnEvent` inside the change's own transaction. If the transaction rolls back, the entry goes with it; if it commits, the entry is there. The log can never show a change that did not happen or miss one that did.
 
 <!-- ds:block id=rolledback-df6ptbdc -->
-**rolledBack** · [`examples/records-audit/main.go:199-207`](../../examples/records-audit/main.go#L199-L207)
+**rolledBack** · [`examples/records-audit/main.go:197-205`](../../examples/records-audit/main.go#L197-L205)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {
@@ -217,7 +214,7 @@ func rolledBack(ctx context.Context, s *records.Store) error {
 ```
 <!-- /ds:block hash=5ea3a8 -->
 
-Check: `rollback: demo: request failed after the upload`, then `activity after the rollback: 13 entries`: the count did not change. The uploaded object was deleted too (see [Lifecycle](../records/lifecycle.md)).
+Check: `rollback: demo: request failed after the upload`, then `activity after the rollback: 14 entries`: the count did not change. The uploaded object was deleted too (see [Lifecycle](../records/lifecycle.md)).
 
 The reverse holds as well: if the audit insert fails (a database error), the change fails and rolls back. An app that cannot record a change does not make it.
 
@@ -226,7 +223,7 @@ The reverse holds as well: if the audit insert fails (a database error), the cha
 Nothing deletes entries except `Prune`, which deletes the entries of every scope older than a cutoff and returns how many it deleted, and `PruneScope`, which does the same for one scope. The library starts no background work, so schedule it yourself (a cron job, a ticker in a worker):
 
 <!-- ds:block id=prune-vhnhy5ef -->
-**prune** · [`examples/records-audit/main.go:221-223`](../../examples/records-audit/main.go#L221-L223)
+**prune** · [`examples/records-audit/main.go:219-221`](../../examples/records-audit/main.go#L219-L221)
 
 ```go
 func prune(ctx context.Context, s *records.Store, au *audit.Plugin, now time.Time) (int64, error) {
@@ -235,7 +232,7 @@ func prune(ctx context.Context, s *records.Store, au *audit.Plugin, now time.Tim
 ```
 <!-- /ds:block hash=c6ea22 -->
 
-Check: run with a clock past the retention, the program prints `pruned 14 entries`; the test that prunes with today's clock deletes none.
+Check: run with a clock past the retention, the program prints `pruned 15 entries`; the test that prunes with today's clock deletes none.
 
 `PruneScope(ctx, store, scope, cutoff)` applies a retention period to one scope only, for a tenant whose contract keeps its log for a different period. Passed a cutoff after the scope's last entry, it deletes the whole log of a tenant being offboarded; other scopes are never touched. Both run inside the caller's transaction when the context carries one (`store.Tx`), so the log can be deleted together with the tenant's other rows.
 

@@ -25,14 +25,16 @@ CREATE INDEX IF NOT EXISTS "fsfile_scope_sha256" ON "fs_files" ("scope", "sha256
 CREATE INDEX IF NOT EXISTS "fsfile_scope_status" ON "fs_files" ("scope", "status");
 CREATE INDEX IF NOT EXISTS "fsfile_disk_storage_key" ON "fs_files" ("disk", "storage_key");
 CREATE INDEX IF NOT EXISTS "fsfile_expires_at" ON "fs_files" ("expires_at");
-CREATE TABLE IF NOT EXISTS "fs_folder_files" ("file_id" TEXT NOT NULL, "scope" TEXT NOT NULL, "folder_id" TEXT NOT NULL, PRIMARY KEY ("file_id"));
+CREATE TABLE IF NOT EXISTS "fs_folder_files" ("file_id" TEXT NOT NULL, "scope" TEXT NOT NULL, "folder_id" TEXT NOT NULL, "trashed_with" TEXT NOT NULL DEFAULT '', PRIMARY KEY ("file_id"));
 CREATE INDEX IF NOT EXISTS "fsfolderfile_scope_folder_id" ON "fs_folder_files" ("scope", "folder_id");
+CREATE INDEX IF NOT EXISTS "fsfolderfile_scope_trashed_with" ON "fs_folder_files" ("scope", "trashed_with");
 CREATE TABLE IF NOT EXISTS "fs_folder_folder_shortcuts" ("scope" TEXT NOT NULL, "folder_id" TEXT NOT NULL, "target_id" TEXT NOT NULL, "created_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("scope", "folder_id", "target_id"));
 CREATE INDEX IF NOT EXISTS "fsfolderfoldershortcut_scope_target_id" ON "fs_folder_folder_shortcuts" ("scope", "target_id");
 CREATE TABLE IF NOT EXISTS "fs_folder_locks" ("scope" TEXT NOT NULL, "version" BIGINT NOT NULL, PRIMARY KEY ("scope"));
 CREATE TABLE IF NOT EXISTS "fs_folder_shortcuts" ("scope" TEXT NOT NULL, "folder_id" TEXT NOT NULL, "file_id" TEXT NOT NULL, "created_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("scope", "folder_id", "file_id"));
 CREATE INDEX IF NOT EXISTS "fsfoldershortcut_scope_file_id" ON "fs_folder_shortcuts" ("scope", "file_id");
-CREATE TABLE IF NOT EXISTS "fs_folders" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "parent_id" TEXT NOT NULL, "name" TEXT NOT NULL, "created_at" TIMESTAMPTZ NOT NULL, PRIMARY KEY ("id"));
+CREATE TABLE IF NOT EXISTS "fs_folder_trash_paths" ("file_id" TEXT NOT NULL, "scope" TEXT NOT NULL, "path" TEXT NOT NULL, PRIMARY KEY ("file_id"));
+CREATE TABLE IF NOT EXISTS "fs_folders" ("id" TEXT NOT NULL, "scope" TEXT NOT NULL, "parent_id" TEXT NOT NULL, "name" TEXT NOT NULL, "created_at" TIMESTAMPTZ NOT NULL, "trashed_at" TIMESTAMPTZ, "trashed_from" TEXT, "trashed_path" TEXT, PRIMARY KEY ("id"));
 CREATE UNIQUE INDEX IF NOT EXISTS "fsfolder_scope_parent_id_name" ON "fs_folders" ("scope", "parent_id", "name");
 CREATE TABLE IF NOT EXISTS "fs_locks" ("scope" TEXT NOT NULL, "file_id" TEXT NOT NULL, "owner" TEXT NOT NULL, "expires_at" TIMESTAMPTZ NOT NULL, "locked_at" TIMESTAMPTZ NOT NULL, "token" TEXT NOT NULL DEFAULT '', PRIMARY KEY ("scope", "file_id"));
 CREATE INDEX IF NOT EXISTS "fslock_expires_at" ON "fs_locks" ("expires_at");

@@ -228,6 +228,7 @@ func everyKind(ctx context.Context, s *records.Store) (records.File, error) {
 			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("hello again"), "", textPolicy)
 			return err
 		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "greeting.txt"); return err },
 		func() error {
 			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
 			return err

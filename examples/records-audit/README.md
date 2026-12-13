@@ -19,7 +19,7 @@ go run ./records-audit
 ```
 
 ```text
-history of the purged file (12 entries, newest first):
+history of the purged file (13 entries, newest first):
   file.purged              actor=user:alice owner=/ role=
   file.restored            actor=user:alice owner=/ role=
   file.trashed             actor=user:alice owner=/ role=
@@ -29,14 +29,15 @@ history of the purged file (12 entries, newest first):
   file.released            actor=user:alice owner=/ role=
   file.status_changed      actor=user:alice owner=/ role=
   file.status_changed      actor=user:alice owner=/ role=
+  file.renamed             actor=user:alice owner=/ role= from=notes.txt name=minutes.txt
   file.replaced            actor=user:alice owner=/ role=
   attachment.created       actor=user:alice owner=post/42 role=gallery
   file.created             actor=user:alice owner=/ role=
-activity of user:alice: 13 entries in 5 pages
+activity of user:alice: 14 entries in 5 pages
 rollback: demo: request failed after the upload
-activity after the rollback: 13 entries
+activity after the rollback: 14 entries
 long actor: invalid_argument
-pruned 14 entries
+pruned 15 entries
 change feed: 1:file.created, 2:file.replaced, 4:file.trashed (reads left out)
 next poll from the stored cursor: 5:file.restored
 verify: 5 entries, err=<nil>
@@ -47,11 +48,11 @@ verify across the rotation: 2 entries, err=<nil>
 ```
 
 1. As `user:alice`, one file goes through upload, attach to post 42, reorder, replace, make public, mark its processing as failed, move to the `archive` disk, detach, trash, restore and purge. A second upload as `system:cron` adds an entry under another actor.
-2. The file's history lists its twelve entries newest first (the rescan's quarantine and release are two status changes and `file.released`) (the move with the disks it went from and to), and stays readable after the file is purged. The reorder is an owner event, so it appears in Alice's activity but not in the file's history.
-3. Alice's activity, read three entries at a time by following `NextCursor`, holds all thirteen of her entries.
-4. An upload inside a transaction that then fails leaves no entry: the activity count is still thirteen.
+2. The file's history lists its thirteen entries newest first (the rescan's quarantine and release are two status changes and `file.released`; the rename with the old and new name; the move with the disks it went from and to), and stays readable after the file is purged. The reorder is an owner event, so it appears in Alice's activity but not in the file's history.
+3. Alice's activity, read three entries at a time by following `NextCursor`, holds all fourteen of her entries.
+4. An upload inside a transaction that then fails leaves no entry: the activity count is still fourteen.
 5. An actor longer than `audit.MaxActorBytes` is refused with `invalid_argument` rather than logged truncated.
-6. `Prune` with a cutoff past the 90-day retention deletes all fourteen entries, Alice's thirteen and the background upload's. The library starts no background work: an app schedules this.
+6. `Prune` with a cutoff past the 90-day retention deletes all fifteen entries, Alice's fourteen and the background upload's. The library starts no background work: an app schedules this.
 7. `chain.go` opens a second Store with a plugin made `WithHashChain` and `WithAccessLog`. Dana uploads, replaces, streams and trashes a file. The change feed returns the three changes in commit order (sequence 3 is the read, left out of the feed), two to a page, and the stored cursor picks up the restore made afterwards.
 8. `Verify` walks the five entries; after one entry's actor is rewritten with SQL it fails with `conflict` wrapping `audit.ErrChainBroken`.
 9. `rotate.go` rotates the chain key on a database of its own. Erin's upload is chained with `WithHashChain(oldKey)`, so its entry carries the key ID `""`. The Store is then opened with `audit.WithHashChainKeyring(ring)`, whose current key is `2026-10` and which still holds the old key under `""`, and with `audit.WithSource()`.
@@ -63,7 +64,7 @@ verify across the rotation: 2 entries, err=<nil>
 Installing the plugin; `Migrate` creates `fs_audits` next to the core tables:
 
 <!-- ds:block id=newstore-4az2gwj7 -->
-**newStore** · [`examples/records-audit/main.go:97-107`](main.go#L97-L107)
+**newStore** · [`examples/records-audit/main.go:99-109`](main.go#L99-L109)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *audit.Plugin) (*records.Store, error) {
@@ -83,7 +84,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, au *au
 For an app that already keeps the user in its own context key, the plugin can read the actor from there instead of `audit.WithActor`:
 
 <!-- ds:block id=newpluginwithownkey-ss59fp5h -->
-**newPluginWithOwnKey** · [`examples/records-audit/main.go:116-123`](main.go#L116-L123)
+**newPluginWithOwnKey** · [`examples/records-audit/main.go:118-125`](main.go#L118-L125)
 
 ```go
 func newPluginWithOwnKey() *audit.Plugin {
@@ -100,7 +101,7 @@ func newPluginWithOwnKey() *audit.Plugin {
 One change of every event kind:
 
 <!-- ds:block id=everychange-aq6m25az -->
-**everyChange** · [`examples/records-audit/main.go:128-167`](main.go#L128-L167)
+**everyChange** · [`examples/records-audit/main.go:130-165`](main.go#L130-L165)
 
 ```go
 func everyChange(ctx context.Context, s *records.Store, actor string) (records.File, error) {
@@ -114,42 +115,38 @@ func everyChange(ctx context.Context, s *records.Store, actor string) (records.F
 	if err != nil {
 		return records.File{}, err
 	}
-	if err := s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}); err != nil { // attachments.reordered
-		return records.File{}, err
+	steps := []func() error{
+		func() error { return s.Reorder(ctx, tenant, post, roleGallery, []string{a.ID}) }, // attachments.reordered
+		func() error { // file.replaced
+			_, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy)
+			return err
+		},
+		func() error { _, err := s.Rename(ctx, tenant, f.ID, "minutes.txt"); return err }, // file.renamed
+		func() error { // file.status_changed
+			_, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan")
+			return err
+		},
+		func() error { _, err := s.PassScan(ctx, tenant, f.ID); return err },                    // file.status_changed, file.released
+		func() error { return s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic) }, // file.visibility_changed
+		func() error { _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); return err },       // file.moved
+		func() error { return s.Detach(ctx, tenant, a.ID) },                                     // attachment.deleted
+		func() error { return s.Trash(ctx, tenant, f.ID) },                                      // file.trashed
+		func() error { return s.Restore(ctx, tenant, f.ID) },                                    // file.restored
 	}
-	if _, err := s.Replace(ctx, tenant, f.ID, strings.NewReader("draft two"), "", textPolicy); err != nil { // file.replaced
-		return records.File{}, err
-	}
-	if _, err := s.SetStatus(ctx, tenant, f.ID, records.StatusQuarantined, "rescan"); err != nil { // file.status_changed
-		return records.File{}, err
-	}
-	if _, err := s.PassScan(ctx, tenant, f.ID); err != nil { // file.status_changed, file.released
-		return records.File{}, err
-	}
-	if err := s.SetVisibility(ctx, tenant, f.ID, filesystem.VisibilityPublic); err != nil { // file.visibility_changed
-		return records.File{}, err
-	}
-	if _, err := s.MoveFile(ctx, tenant, f.ID, archiveDisk); err != nil { // file.moved
-		return records.File{}, err
-	}
-	if err := s.Detach(ctx, tenant, a.ID); err != nil { // attachment.deleted
-		return records.File{}, err
-	}
-	if err := s.Trash(ctx, tenant, f.ID); err != nil { // file.trashed
-		return records.File{}, err
-	}
-	if err := s.Restore(ctx, tenant, f.ID); err != nil { // file.restored
-		return records.File{}, err
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return records.File{}, err
+		}
 	}
 	return f, s.Purge(ctx, tenant, f.ID) // file.purged
 }
 ```
-<!-- /ds:block hash=fbe576 -->
+<!-- /ds:block hash=7283c8 -->
 
 Reading a file's history and walking an actor's feed page by page:
 
 <!-- ds:block id=history-23qsz95p -->
-**history** · [`examples/records-audit/main.go:171-174`](main.go#L171-L174)
+**history** · [`examples/records-audit/main.go:169-172`](main.go#L169-L172)
 
 ```go
 func history(ctx context.Context, s *records.Store, au *audit.Plugin, fileID string) ([]audit.Entry, error) {
@@ -160,7 +157,7 @@ func history(ctx context.Context, s *records.Store, au *audit.Plugin, fileID str
 <!-- /ds:block hash=78dc27 -->
 
 <!-- ds:block id=activity-n7j5jaye -->
-**activity** · [`examples/records-audit/main.go:179-193`](main.go#L179-L193)
+**activity** · [`examples/records-audit/main.go:177-191`](main.go#L177-L191)
 
 ```go
 func activity(ctx context.Context, s *records.Store, au *audit.Plugin, actor string) ([]audit.Entry, int, error) {
@@ -184,7 +181,7 @@ func activity(ctx context.Context, s *records.Store, au *audit.Plugin, actor str
 The guarantees: a rolled-back change is never logged, and an actor that does not fit is refused:
 
 <!-- ds:block id=rolledback-df6ptbdc -->
-**rolledBack** · [`examples/records-audit/main.go:199-207`](main.go#L199-L207)
+**rolledBack** · [`examples/records-audit/main.go:197-205`](main.go#L197-L205)
 
 ```go
 func rolledBack(ctx context.Context, s *records.Store) error {
@@ -200,7 +197,7 @@ func rolledBack(ctx context.Context, s *records.Store) error {
 <!-- /ds:block hash=5ea3a8 -->
 
 <!-- ds:block id=toolongactor-vjp5uu4w -->
-**tooLongActor** · [`examples/records-audit/main.go:212-216`](main.go#L212-L216)
+**tooLongActor** · [`examples/records-audit/main.go:210-214`](main.go#L210-L214)
 
 ```go
 func tooLongActor(ctx context.Context, s *records.Store) error {
@@ -214,7 +211,7 @@ func tooLongActor(ctx context.Context, s *records.Store) error {
 Retention, run from the app's scheduler:
 
 <!-- ds:block id=prune-vhnhy5ef -->
-**prune** · [`examples/records-audit/main.go:221-223`](main.go#L221-L223)
+**prune** · [`examples/records-audit/main.go:219-221`](main.go#L219-L221)
 
 ```go
 func prune(ctx context.Context, s *records.Store, au *audit.Plugin, now time.Time) (int64, error) {

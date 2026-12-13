@@ -70,16 +70,17 @@ An interceptor keyed on `Mutating`, `Key`, `Target` and `Keys` therefore sees ev
 | `file.status_changed` | `EventFileStatusChanged` | `SetStatus`, `PassScan`, `FailScan` | `FileID` |
 | `file.released` | `EventFileReleased` | `PassScan`, `Scan` (a quarantined file whose scan passed), right after its `file.status_changed` | `FileID` |
 | `file.moved` | `EventFileMoved` | `MoveFile` | `FileID`; `Detail` with `records.DetailFrom` and `records.DetailTo` |
+| `file.renamed` | `EventFileRenamed` | `Rename` | `FileID`; `Detail` with `records.DetailName` (new) and `records.DetailFrom` (old) |
 | `file.purged` | `EventFilePurged` | `Purge`, and through it `SweepTrash`, `PurgeOwner` and `SetAttachment` with `PreviousPurge` | `FileID`; also stands for the file's attachments, which go with it without events of their own |
 | `attachment.created` | `EventAttachmentCreated` | `Attach`; `SetAttachment` | `FileID`, `AttachmentID`, `Owner`, `Role` |
 | `attachment.deleted` | `EventAttachmentDeleted` | `Detach`; `SetAttachment` (the previous file); `PurgeOwner` (each attachment) | `FileID`, `AttachmentID`, `Owner`, `Role` |
 | `attachments.reordered` | `EventAttachmentsOrdered` | `Reorder` | `Owner`, `Role` |
 
-No event is emitted for a change that changes nothing: trashing a file already in the trash, restoring a live file, detaching an unknown attachment, or setting the attachment a single role already holds.
+No event is emitted for a change that changes nothing: trashing a file already in the trash, restoring a live file, renaming a file to its current name, detaching an unknown attachment, or setting the attachment a single role already holds.
 
 A compound call emits the events of its parts in order. `PurgeOwner` of a user with one avatar emits `attachment.deleted`, then `file.purged`; `SetAttachment` replacing an avatar with `PreviousPurge` emits `attachment.deleted` (old), `attachment.created` (new), then `file.purged` (old file, when nothing else uses it).
 
-Plugins report their own changes through `Store.Emit`, with kinds named `<plugin>.<action>` and the folder or link in `Subject`: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted`, `folders.file_put`, `folders.shortcut_added`, `folders.shortcut_removed`; `tags.added`, `tags.removed`, `tags.renamed`, `tags.deleted`; `share.created`, `share.downloaded`, `share.revoked`. Each plugin's page lists its `Detail` keys. The `audit` plugin logs every kind, the Store's and the plugins', with the actor from `records.WithActor`.
+Plugins report their own changes through `Store.Emit`, with kinds named `<plugin>.<action>` and the folder or link in `Subject`: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted`, `folders.file_put`, `folders.shortcut_added`, `folders.shortcut_removed`, `folders.trashed`, `folders.restored`, `folders.purged`; `tags.added`, `tags.removed`, `tags.renamed`, `tags.deleted`; `share.created`, `share.downloaded`, `share.revoked`. Each plugin's page lists its `Detail` keys. The `audit` plugin logs every kind, the Store's and the plugins', with the actor from `records.WithActor`.
 
 ## Next
 

@@ -11,7 +11,7 @@ import (
 )
 
 // ChangeOption narrows a change to one file (Replace, ReplaceObject,
-// Trash, Restore, SetVisibility, Purge) to the state the caller read, so
+// Rename, Trash, Restore, SetVisibility, Purge) to the state the caller read, so
 // a decision made on that state cannot be applied to a file that changed
 // since. Each option is checked with the file's row locked, inside the
 // change's transaction.

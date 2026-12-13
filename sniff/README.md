@@ -5,7 +5,7 @@
 The reasons and the rest of the defaults are in [Security](../docs/concepts/security.md#content-type-from-the-bytes).
 
 <!-- ds:block id=detection-cq5kkx8x -->
-**detection** · [`examples/concepts-security/main.go:95-104`](../examples/concepts-security/main.go#L95-L104)
+**detection** · [`examples/concepts-security/main.go:96-105`](../examples/concepts-security/main.go#L96-L105)
 
 ```go
 func detection(out io.Writer) {
