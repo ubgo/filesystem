@@ -408,6 +408,52 @@ func (p *Plugin) TrashedFiles(ctx context.Context, s *records.Store, fq records.
 	return s.Files(ctx, fq)
 }
 
+// FolderOrigin returns the folder names, from the top level down, of the
+// place a folder of scope in the trash goes back into: its parent's path
+// when it was trashed itself, the path of the trashed folder it is in
+// otherwise, by the restore rule (the parent's path then when that parent
+// was deleted since). [] for the top level. For a live folder it is its
+// parent's path. A trash page shows it as "was in".
+func (p *Plugin) FolderOrigin(ctx context.Context, s *records.Store, scope, id string) ([]string, error) {
+	f, err := p.Folder(ctx, s, scope, id)
+	if err != nil {
+		return nil, err
+	}
+	if f.TrashedFrom == nil {
+		names, err := p.names(ctx, s, scope, id)
+		if err != nil || len(names) == 0 {
+			return names, err
+		}
+		return names[:len(names)-1], nil
+	}
+	if _, err := p.Folder(ctx, s, scope, *f.TrashedFrom); filesystem.CodeOf(err) == filesystem.CodeNotFound {
+		return splitPath(deref(f.trashedPath)), nil
+	}
+	return p.names(ctx, s, scope, *f.TrashedFrom)
+}
+
+// FileOrigin returns the folder names, from the top level down, of the
+// folder a file of scope is in or, for a file in the trash, goes back to
+// by the restore rule: through a folder in the trash to its path, or the
+// path remembered when its folder was deleted (WithRestorePaths). [] for
+// the root. A trash page shows it as "was in".
+func (p *Plugin) FileOrigin(ctx context.Context, s *records.Store, scope, fileID string) ([]string, error) {
+	home, err := p.FolderOf(ctx, s, scope, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if home != RootID {
+		return p.names(ctx, s, scope, home)
+	}
+	var path string
+	q := sqlb.NewSelect(s.Dialect()).Columns(sqlb.Bind(TrashPathNames, &path)).From(TrashPaths).
+		Where(sqlb.Eq(TrashPathScope, scope), sqlb.Eq(TrashPathFileID, fileID))
+	if err := s.One(ctx, q); err != nil && !errors.Is(err, sqlb.ErrNoRows) {
+		return nil, err
+	}
+	return splitPath(path), nil
+}
+
 // OnEvent implements records.EventHooks: a file restored with
 // records.Store.Restore (or RestoreMany) whose folder is in the trash, or
 // was deleted with WithRestorePaths, goes back to that folder's path, the

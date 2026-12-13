@@ -769,3 +769,58 @@ func TestSweepTrash(t *testing.T) {
 	}
 	wantTrash(t, e, "")
 }
+
+// TestOrigins: FolderOrigin and FileOrigin name where an item of the trash
+// goes back, through trashed folders and deleted ones.
+func TestOrigins(t *testing.T) {
+	ctx := t.Context()
+	e := newEnv(t, folders.WithRestorePaths())
+	work := e.mkdir(t, folders.RootID, "Work")
+	docs := e.mkdir(t, work.ID, "Docs")
+	tax := e.mkdir(t, docs.ID, "Tax")
+	a := e.put(t, "a.txt", tax.ID)
+	alone := e.put(t, "alone.txt", tax.ID)
+	gone := e.mkdir(t, folders.RootID, "Gone")
+	g := e.put(t, "g.txt", gone.ID)
+	origin := func(names []string, err error) string {
+		t.Helper()
+		must(t, err)
+		return strings.Join(names, "/")
+	}
+	if got := origin(e.p.FolderOrigin(ctx, e.store, scope, tax.ID)); got != "Work/Docs" {
+		t.Fatalf("live folder origin = %q", got)
+	}
+	if got := origin(e.p.FileOrigin(ctx, e.store, scope, a.ID)); got != "Work/Docs/Tax" {
+		t.Fatalf("live file origin = %q", got)
+	}
+	must(t, e.store.Trash(ctx, scope, alone.ID))
+	must(t, e.p.TrashFolder(ctx, e.store, scope, docs.ID))
+	for _, c := range []struct{ name, got, want string }{
+		{"trashed folder", origin(e.p.FolderOrigin(ctx, e.store, scope, docs.ID)), "Work"},
+		{"folder inside it", origin(e.p.FolderOrigin(ctx, e.store, scope, tax.ID)), "Work/Docs"},
+		{"file trashed with it", origin(e.p.FileOrigin(ctx, e.store, scope, a.ID)), "Work/Docs/Tax"},
+		{"file trashed alone", origin(e.p.FileOrigin(ctx, e.store, scope, alone.ID)), "Work/Docs/Tax"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: origin %q, want %q", c.name, c.got, c.want)
+		}
+	}
+	// The place it came from deleted: its path then.
+	must(t, e.p.Rename(ctx, e.store, scope, work.ID, "Job"))
+	must(t, e.p.Delete(ctx, e.store, scope, work.ID))
+	if got := origin(e.p.FolderOrigin(ctx, e.store, scope, docs.ID)); got != "Job" {
+		t.Fatalf("origin once its parent is deleted = %q", got)
+	}
+	if got := origin(e.p.FileOrigin(ctx, e.store, scope, a.ID)); got != "Job/Docs/Tax" {
+		t.Fatalf("file origin once the parent is deleted = %q", got)
+	}
+	// A file whose folder was deleted remembers the path.
+	must(t, e.store.Trash(ctx, scope, g.ID))
+	must(t, e.p.Delete(ctx, e.store, scope, gone.ID))
+	if got := origin(e.p.FileOrigin(ctx, e.store, scope, g.ID)); got != "Gone" {
+		t.Fatalf("file origin of a deleted folder = %q", got)
+	}
+	if got := origin(e.p.FileOrigin(ctx, e.store, scope, e.put(t, "r.txt", folders.RootID).ID)); got != "" {
+		t.Fatalf("root file origin = %q", got)
+	}
+}

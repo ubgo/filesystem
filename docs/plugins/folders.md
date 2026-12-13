@@ -304,6 +304,8 @@ func trashView(ctx context.Context, s *records.Store, fp *folders.Plugin) (strin
 ```
 <!-- /ds:block hash=5bb1ae -->
 
+`FolderOrigin(ctx, store, scope, id)` and `FileOrigin(ctx, store, scope, fileID)` give each item's "was in" column: the folder names, top level down, of where it goes back by the restore rule, also when that folder is in the trash or was deleted (`[]` for the root).
+
 A file restored on its own with `Store.Restore` while its folder is in the trash goes back to the same path by the rule above (the plugin's `OnEvent` hook moves it), so it never hides inside the trash; it no longer comes back with the folder.
 
 `PurgeFolder(ctx, store, scope, id)` deletes a trashed folder for good: its subtree, and the files trashed with it through `Store.Purge`, objects included (deleted once the transaction commits). Files of it that were trashed on their own stay in the trash, as when their folder is deleted. Purging a live folder, or a folder inside a trashed one, is `invalid_argument`. For a trash retention period, schedule `folders.Plugin.SweepTrash(ctx, store, cutoff)` beside `Store.SweepTrash` with the same cutoff, the folder sweep first: each folder then goes with its files in one transaction.
