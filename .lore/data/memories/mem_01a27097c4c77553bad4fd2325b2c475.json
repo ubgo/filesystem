@@ -1,0 +1,30 @@
+{
+  "_hlc": "2026-12-13T18:08:44.363Z/0000/act_eed7179abc3d7c58a0a0613f51dfa322",
+  "_o": {
+    "cmd": "memory add",
+    "git": {
+      "branch": "lore/engine-host-facts",
+      "commit": "f8e4f599bcd8772105252b8a6f1355e30feb0c07",
+      "state": "branch"
+    },
+    "project": "prj_01a0fce71a637e11a34cc611de7d86bb",
+    "store": "repo"
+  },
+  "_table": "memories",
+  "_v": 2,
+  "_w": {
+    "v": "0.1.92"
+  },
+  "body": "task check fails at contrib/audio TestPlugin_UnreadableAudio on a host without ffprobe (ffmpeg not installed); the failure is the missing tool, not the change. task stops at the first failure, so run the remaining check steps by hand (the other modules, nodynamic, docs:wrap, docs:drift) or install ffmpeg first.",
+  "created_at": "2026-12-13T18:08:44.363000000Z",
+  "created_by": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "created_by_actor_id": "act_eed7179abc3d7c58a0a0613f51dfa322",
+  "id": "mem_01a27097c4c77553bad4fd2325b2c475",
+  "kind": "procedural",
+  "project_id": "prj_01a0fce71a637e11a34cc611de7d86bb",
+  "source_kind": "manual",
+  "trust_score": 0.5,
+  "tx_at": "2026-12-13T18:08:44.229784694Z",
+  "updated_at": "2026-12-13T18:08:44.363000000Z",
+  "updated_by": "act_eed7179abc3d7c58a0a0613f51dfa322"
+}
