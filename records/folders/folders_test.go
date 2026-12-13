@@ -466,8 +466,9 @@ func TestEvents(t *testing.T) {
 	}
 	// The five tree kinds are refused above; the two shortcut kinds in
 	// TestShortcutEventsRollBack; the two folder shortcut kinds in
-	// TestFolderShortcutEventsRollBack.
-	if len(folders.EventKindValues) != 9 {
+	// TestFolderShortcutEventsRollBack; the three trash kinds in
+	// TestFolderTrashEventsRollBack.
+	if len(folders.EventKindValues) != 12 {
 		t.Fatalf("EventKindValues = %v", folders.EventKindValues)
 	}
 }

@@ -1,0 +1,5 @@
+func (a *App) trashFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (none, error) {
+		return none{}, a.Folders.TrashFolder(ctx, a.Store, ws, r.PathValue("id"))
+	})
+}

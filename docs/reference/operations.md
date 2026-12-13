@@ -80,7 +80,7 @@ No event is emitted for a change that changes nothing: trashing a file already i
 
 A compound call emits the events of its parts in order. `PurgeOwner` of a user with one avatar emits `attachment.deleted`, then `file.purged`; `SetAttachment` replacing an avatar with `PreviousPurge` emits `attachment.deleted` (old), `attachment.created` (new), then `file.purged` (old file, when nothing else uses it).
 
-Plugins report their own changes through `Store.Emit`, with kinds named `<plugin>.<action>` and the folder or link in `Subject`: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted`, `folders.file_put`, `folders.shortcut_added`, `folders.shortcut_removed`; `tags.added`, `tags.removed`, `tags.renamed`, `tags.deleted`; `share.created`, `share.downloaded`, `share.revoked`. Each plugin's page lists its `Detail` keys. The `audit` plugin logs every kind, the Store's and the plugins', with the actor from `records.WithActor`.
+Plugins report their own changes through `Store.Emit`, with kinds named `<plugin>.<action>` and the folder or link in `Subject`: `folders.created`, `folders.renamed`, `folders.moved`, `folders.deleted`, `folders.file_put`, `folders.shortcut_added`, `folders.shortcut_removed`, `folders.trashed`, `folders.restored`, `folders.purged`; `tags.added`, `tags.removed`, `tags.renamed`, `tags.deleted`; `share.created`, `share.downloaded`, `share.revoked`. Each plugin's page lists its `Detail` keys. The `audit` plugin logs every kind, the Store's and the plugins', with the actor from `records.WithActor`.
 
 ## Next
 

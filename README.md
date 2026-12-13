@@ -202,7 +202,7 @@ A records plugin is any value with a `Name`; each capability is an optional inte
 | `FileHooks` | before a file row is inserted, after it, before a purge | quota, dimensions, share, tags, folders, versions, variants |
 | `ReplaceHooks` | before new content replaces a file's | quota, dimensions |
 | `Versioner` | when content is replaced: keep the old object or let it go | versions |
-| `EventHooks` | after every change, inside its transaction | audit, variants, versions |
+| `EventHooks` | after every change, inside its transaction | audit, folders, variants, versions |
 | `ObjectOwner` | when `SweepOrphans` asks which objects a plugin owns | versions, variants, video, pdf, ocr |
 | `FileDiskMover` | when `MoveFile` moves a file to another disk, for the plugin's own objects | versions, variants, video, pdf, ocr |
 | `DiskRenamer` | when `RenameDisk` renames a disk the plugin recorded | versions, variants, video, pdf, ocr |
@@ -232,7 +232,7 @@ A records plugin is any value with a `Name`; each capability is an optional inte
 | `filesystem/adapters/vercelblob`, `cloudinary` | own modules | Hosted storage APIs: Vercel Blob (compare-and-swap, batch delete) and Cloudinary raw resources (signed reads) |
 | `filesystem/records` | own module | Files as rows (SQLite, Postgres, MySQL via `ubgo/sqlb`), polymorphic attachments, trash and purge, quarantine until scanned (`PassScan`, `FailScan`, `Scan`), migrations, plugins, your own table names (`WithTablePrefix`, `WithTableNames`) |
 | `filesystem/records/audit` | records | Append-only log of every file and attachment change with its actor, written in the change's own transaction; per-file history, per-actor activity, retention, an HMAC hash chain with key rotation (`WithHashChainKeyring`), the request's source (`WithSource`) |
-| `filesystem/records/folders` | records | Virtual folders per scope: create, rename, move (cycle- and depth-checked), delete when empty, file placement, paginated folder listings, case- or Unicode-insensitive sibling names (`WithNameKey`), one file shown in several folders (`WithShortcuts`) |
+| `filesystem/records/folders` | records | Virtual folders per scope: create, rename, move (cycle- and depth-checked), delete when empty, trash a whole folder and restore the same tree, file placement, paginated folder listings, case- or Unicode-insensitive sibling names (`WithNameKey`), one file shown in several folders (`WithShortcuts`) |
 | `filesystem/records/quota` | records | Per-scope byte and file limits, charged race-free in the upload's transaction, plus counters of your own beside the scope's (an organisation's total, a content class) through `WithDimensions` |
 | `filesystem/records/egress` | records | Bytes served per scope per UTC day (or your own buckets, hourly or in each tenant's time zone, with `WithBucket`), optionally broken down per share link or other subject (`WithPerSubject`), reported as `egress.daily_total` events with stable IDs for billing |
 | `filesystem/records/webhooks` | records | Outbound webhooks: an outbox written in the change's own transaction, Standard Webhooks HMAC signatures (or your own `Signer`), secret rotation, global endpoints for every scope, your own payload shape, retries with backoff, an SSRF guard |

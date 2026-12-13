@@ -124,6 +124,41 @@ func TestFoldersVersionsShares(t *testing.T) {
 	}
 }
 
+// TestFolderTrash trashes a folder with a file inside, lets a new folder
+// take its name, and restores it renamed, with its file; another
+// workspace cannot touch it.
+func TestFolderTrash(t *testing.T) {
+	e := setup(t)
+	var folder folderResponse
+	call(e, http.MethodPost, "/folders", "studio", "", strings.NewReader(`{"name":"Contracts"}`), &folder)
+	if code, _ := e.send(http.MethodPost, "/files?folder="+folder.ID, "studio", "offer.txt", "v1"); code != http.StatusCreated {
+		t.Fatalf("upload = %d", code)
+	}
+	if code := call[none](e, http.MethodPost, "/folders/"+folder.ID+"/trash", "other", "", nil, nil); code != http.StatusNotFound {
+		t.Errorf("trash from another workspace = %d", code)
+	}
+	if code := call[none](e, http.MethodPost, "/folders/"+folder.ID+"/trash", "studio", "", nil, nil); code != http.StatusOK {
+		t.Fatalf("trash = %d", code)
+	}
+	var trash trashResponse
+	call(e, http.MethodGet, "/trash", "studio", "", nil, &trash)
+	if len(trash.Folders) != 1 || trash.Folders[0].Name != "Contracts" || len(trash.Files) != 0 {
+		t.Fatalf("trash = %+v", trash)
+	}
+	if code := call[none](e, http.MethodPost, "/folders", "studio", "", strings.NewReader(`{"name":"Contracts"}`), nil); code != http.StatusOK {
+		t.Fatalf("a new folder with the trashed one's name = %d", code)
+	}
+	var back folderResponse
+	if code := call(e, http.MethodPost, "/folders/"+folder.ID+"/restore", "studio", "", nil, &back); code != http.StatusOK || back.Name != "Contracts (restored)" {
+		t.Fatalf("restore = %d %+v", code, back)
+	}
+	var listed []fileResponse
+	call(e, http.MethodGet, "/folders/"+folder.ID+"/files", "studio", "", nil, &listed)
+	if len(listed) != 1 || listed[0].Filename != "offer.txt" {
+		t.Errorf("restored folder lists %+v", listed)
+	}
+}
+
 func TestQuota(t *testing.T) {
 	e := setup(t)
 	half := strings.Repeat("a", int(plans["free"].Bytes)/2+1)

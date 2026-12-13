@@ -195,7 +195,10 @@ Plugins report their own changes through the same hooks, so an audit log or a we
 | `folders.created`, `folders.deleted` | `folders.Create`, `folders.Delete` | `Subject` (the folder); `Detail` `parent`, `name` |
 | `folders.renamed` | `folders.Rename` | `Subject`; `Detail` `name` (new), `from` (old) |
 | `folders.moved` | `folders.Move` | `Subject`; `Detail` `parent` (new), `from` (old parent) |
-| `folders.file_put` | `folders.Put` | `FileID`; `Detail` `folder` (new), `from` (old); the root is `""` |
+| `folders.file_put` | `folders.Put`, and a `Store.Restore` that puts a file back at its folder's path | `FileID`; `Detail` `folder` (new), `from` (old); the root is `""` |
+| `folders.trashed` | `folders.TrashFolder` | `Subject`; `Detail` `parent` (where it was), `name`, `files` (files trashed with it) |
+| `folders.restored` | `folders.RestoreFolder` | `Subject`; `Detail` `parent` (where it is now), `name` (its name now), `files`, and `from` (its name in the trash) when it was renamed |
+| `folders.purged` | `folders.PurgeFolder`, `folders.Plugin.SweepTrash` | `Subject`; `Detail` `name`, `files` (files purged with it) |
 | `folders.shortcut_added`, `folders.shortcut_removed` | `folders.AddShortcut`; `folders.RemoveShortcut`, and a `Put` or `Delete` that removes a shortcut (`WithShortcuts`) | `FileID`; `Detail` `folder` |
 | `tags.added`, `tags.removed` | `tags.Set`, `tags.Add`, `tags.Remove` | `FileID`; `Detail` `tag`; one event per tag |
 | `tags.renamed` | `tags.Rename` | `Detail` `tag` (new), `from` (old) |

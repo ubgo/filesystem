@@ -60,6 +60,10 @@ const (
 	// TableNameShortcuts holds one row per shortcut (WithShortcuts): a
 	// file shown in a folder other than its home.
 	TableNameShortcuts = "fs_folder_shortcuts"
+	// TableNameTrashPaths holds, with WithRestorePaths, the folder path of
+	// each trashed file whose folder was deleted, so restoring it puts it
+	// back there.
+	TableNameTrashPaths = "fs_folder_trash_paths"
 )
 
 // Column names.
@@ -74,6 +78,21 @@ const (
 	// ColVersion counts the changes of shape of a scope's tree; bumping it
 	// is what takes the lock.
 	ColVersion = "version"
+	// ColTrashedAt is set while a folder is in the trash, on the folder
+	// trashed and on every folder inside it (TrashFolder).
+	ColTrashedAt = "trashed_at"
+	// ColTrashedFrom is, on the folder TrashFolder trashed only, the parent
+	// it was trashed from; NULL on every other folder.
+	ColTrashedFrom = "trashed_from"
+	// ColTrashedPath is, on the folder TrashFolder trashed only, the names
+	// of the folders from the top level down to its parent, joined with
+	// "/": where RestoreFolder recreates it when that parent is gone.
+	ColTrashedPath = "trashed_path"
+	// ColTrashedWith is, on a file's place, the folder whose TrashFolder
+	// took the file to the trash ("" for a file trashed on its own).
+	ColTrashedWith = "trashed_with"
+	// ColPath is a remembered folder path, names joined with "/".
+	ColPath = "path"
 )
 
 // Tables and typed columns.
@@ -84,12 +103,20 @@ var (
 	ParentID  = sqlb.Col[string](Folders, ColParentID)
 	Name      = sqlb.Col[string](Folders, ColName)
 	CreatedAt = sqlb.Col[time.Time](Folders, ColCreatedAt)
+	// TrashedAt, TrashedFrom and TrashedPath are the trash state of a
+	// folder (see ColTrashedAt, ColTrashedFrom, ColTrashedPath).
+	TrashedAt   = sqlb.Col[*time.Time](Folders, ColTrashedAt)
+	TrashedFrom = sqlb.Col[*string](Folders, ColTrashedFrom)
+	TrashedPath = sqlb.Col[*string](Folders, ColTrashedPath)
 
 	// Places holds the folder of every file that is not in the root.
 	Places        = sqlb.Table{Name: TableNamePlaces, Alias: "fp"}
 	PlaceScope    = sqlb.Col[string](Places, ColScope)
 	PlaceFileID   = sqlb.Col[string](Places, ColFileID)
 	PlaceFolderID = sqlb.Col[string](Places, ColFolderID)
+	// PlaceTrashedWith is the folder whose TrashFolder trashed the file,
+	// "" otherwise.
+	PlaceTrashedWith = sqlb.Col[string](Places, ColTrashedWith)
 
 	// Locks holds the per-scope lock rows (see lockScope). It has no
 	// alias: the upsert that takes the lock names it in DO UPDATE, and an
@@ -104,6 +131,13 @@ var (
 	ShortcutFolderID  = sqlb.Col[string](Shortcuts, ColFolderID)
 	ShortcutFileID    = sqlb.Col[string](Shortcuts, ColFileID)
 	ShortcutCreatedAt = sqlb.Col[time.Time](Shortcuts, ColCreatedAt)
+
+	// TrashPaths holds the remembered folder paths of trashed files whose
+	// folder was deleted (WithRestorePaths).
+	TrashPaths      = sqlb.Table{Name: TableNameTrashPaths, Alias: "ftp"}
+	TrashPathScope  = sqlb.Col[string](TrashPaths, ColScope)
+	TrashPathFileID = sqlb.Col[string](TrashPaths, ColFileID)
+	TrashPathNames  = sqlb.Col[string](TrashPaths, ColPath)
 )
 
 // Limits.
@@ -154,7 +188,7 @@ const (
 // EventKindValues lists every event kind the plugin emits.
 var EventKindValues = []records.EventKind{
 	EventCreated, EventRenamed, EventMoved, EventDeleted, EventFilePut, EventShortcutAdded, EventShortcutRemoved,
-	EventFolderShortcutAdded, EventFolderShortcutRemoved,
+	EventFolderShortcutAdded, EventFolderShortcutRemoved, EventTrashed, EventRestored, EventPurged,
 }
 
 // Detail keys of the plugin's events.
@@ -163,6 +197,10 @@ const (
 	DetailName   = "name"
 	DetailFolder = "folder"
 	DetailFrom   = "from"
+	// DetailFiles is the number of files a folder took to the trash, back
+	// out of it, or purged with it (EventTrashed, EventRestored,
+	// EventPurged), in decimal.
+	DetailFiles = "files"
 )
 
 // Folder is a folder as stored.
@@ -172,12 +210,28 @@ type Folder struct {
 	ParentID  string // RootID for a top-level folder
 	Name      string
 	CreatedAt time.Time
+	// TrashedAt is set while the folder is in the trash: on the folder
+	// TrashFolder trashed and on every folder inside it. nil for a live
+	// folder.
+	TrashedAt *time.Time
+	// TrashedFrom is, on the folder TrashFolder trashed (the item the trash
+	// lists), the parent it was trashed from, RootID for the top level:
+	// where RestoreFolder puts it back. nil on every other folder. While it
+	// is set, ParentID holds an internal marker, not a folder.
+	TrashedFrom *string
+	// trashedPath is ColTrashedPath.
+	trashedPath *string
 }
+
+// InTrash reports whether the folder is in the trash, trashed itself or
+// inside a trashed folder.
+func (f Folder) InTrash() bool { return f.TrashedAt != nil }
 
 func bindings(f *Folder) []sqlb.Binding {
 	return []sqlb.Binding{
 		sqlb.Bind(ID, &f.ID), sqlb.Bind(Scope, &f.Scope), sqlb.Bind(ParentID, &f.ParentID),
 		sqlb.Bind(Name, &f.Name), sqlb.Bind(CreatedAt, &f.CreatedAt),
+		sqlb.Bind(TrashedAt, &f.TrashedAt), sqlb.Bind(TrashedFrom, &f.TrashedFrom), sqlb.Bind(TrashedPath, &f.trashedPath),
 	}
 }
 
@@ -193,6 +247,8 @@ type Plugin struct {
 	// folderShortcuts is WithFolderShortcuts: AddFolderShortcut is
 	// allowed.
 	folderShortcuts bool
+	// restorePaths is WithRestorePaths.
+	restorePaths bool
 }
 
 // Option configures a Plugin.
@@ -244,6 +300,15 @@ func WithNameKey(fn NameKey) Option { return func(p *Plugin) { p.nameKey = fn } 
 // stay listed and keep being removed with their file or folder.
 func WithShortcuts() Option { return func(p *Plugin) { p.shortcuts = true } }
 
+// WithRestorePaths makes Delete (and PurgeFolder, for the files trashed
+// on their own inside the folder it purges) remember the folder path of
+// each trashed file the folder held, so restoring the file puts it back
+// at that path, recreating the folders that are gone (see RestoreFolder
+// for the rule). Without it those files move to the root, as Delete has
+// always documented. A file whose folder is in the trash (not deleted)
+// always restores to its path; that needs no option.
+func WithRestorePaths() Option { return func(p *Plugin) { p.restorePaths = true } }
+
 // WithClock gives this plugin its own clock, for tests. Without it the
 // plugin reads records.Store.Now, so records.WithClock rules the plugin
 // and the Store alike; times are kept in UTC at microsecond precision
@@ -278,16 +343,19 @@ const MigrationOwner = "ubgo/filesystem/records/folders"
 // Generation is the generation of the plugin's declared tables: 1 for the
 // shape its numbered migrations left, 2 for the naming convention's names
 // (records.IndexName), to which Migrate renames an earlier database in
-// place. Raise it with every change to them; TestGenerations fails the
-// change that forgets.
-const Generation = 2
+// place, 3 for folder trash (the trash columns of fs_folders, trashed_with
+// on fs_folder_files and fs_folder_trash_paths), which Migrate adds to an
+// earlier database. Raise it with every change to them; TestGenerations
+// fails the change that forgets.
+const Generation = 3
 
 // Contribution implements records.Contributor: fs_folders,
-// fs_folder_files, fs_folder_locks, fs_folder_shortcuts and
-// fs_folder_folder_shortcuts, one file each (table_*.go), in the shape
-// migrations 0001 to 0004 left them. The shortcut tables exist whether or
-// not the options that use them are on, so turning one on later needs no
-// change.
+// fs_folder_files, fs_folder_locks, fs_folder_shortcuts,
+// fs_folder_folder_shortcuts and fs_folder_trash_paths, one file each
+// (table_*.go): the shape migrations 0001 to 0004 left them in, plus
+// generation 3's trash columns and table. The shortcut and trash path
+// tables exist whether or not the options that use them are on, so
+// turning one on later needs no change.
 func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 	types := records.TypesFor(s.Engine())
 	return s.Contribute(MigrationOwner, Generation, numbered(s.Engine()),
@@ -296,6 +364,7 @@ func (p *Plugin) Contribution(s *records.Store) (records.Contribution, error) {
 		locksTable(types),
 		shortcutsTable(types),
 		folderShortcutsTable(types),
+		trashPathsTable(types),
 	)
 }
 
@@ -332,9 +401,13 @@ func (p *Plugin) BeforeCreate(context.Context, *records.Store, *records.File) er
 func (p *Plugin) AfterCreate(context.Context, *records.Store, records.File) error { return nil }
 
 // BeforePurge implements records.FileHooks: a purged file leaves its
-// folder, and its shortcuts go.
+// folder, its remembered path (WithRestorePaths) goes, and so do its
+// shortcuts.
 func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.File) error {
 	if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(Places).Where(sqlb.Eq(PlaceScope, f.Scope), sqlb.Eq(PlaceFileID, f.ID))); err != nil {
+		return err
+	}
+	if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(TrashPaths).Where(sqlb.Eq(TrashPathScope, f.Scope), sqlb.Eq(TrashPathFileID, f.ID))); err != nil {
 		return err
 	}
 	_, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(Shortcuts).Where(sqlb.Eq(ShortcutScope, f.Scope), sqlb.Eq(ShortcutFileID, f.ID)))
@@ -342,11 +415,13 @@ func (p *Plugin) BeforePurge(ctx context.Context, s *records.Store, f records.Fi
 }
 
 // PurgeScope implements records.ScopePurger: once Store.PurgeScope has
-// purged every file of scope, the scope's folder tree, the places left in
-// it and its lock row go too.
+// purged every file of scope, the scope's folder tree (trashed folders
+// included), the places and remembered paths left in it and its lock row
+// go too.
 func (p *Plugin) PurgeScope(ctx context.Context, s *records.Store, scope string) error {
 	for _, del := range []records.Statement{
 		sqlb.NewDelete(s.Dialect()).From(Places).Where(sqlb.Eq(PlaceScope, scope)),
+		sqlb.NewDelete(s.Dialect()).From(TrashPaths).Where(sqlb.Eq(TrashPathScope, scope)),
 		sqlb.NewDelete(s.Dialect()).From(Shortcuts).Where(sqlb.Eq(ShortcutScope, scope)),
 		sqlb.NewDelete(s.Dialect()).From(FolderShortcuts).Where(sqlb.Eq(FolderShortcutScope, scope)),
 		sqlb.NewDelete(s.Dialect()).From(Folders).Where(sqlb.Eq(Scope, scope)),
@@ -401,6 +476,22 @@ func noFolder(id string) error {
 	return filesystem.Errorf(filesystem.CodeNotFound, "folders: no folder %q", id)
 }
 
+// inTrash refuses a change to, or into, a folder in the trash: restore it
+// first (RestoreFolder).
+func inTrash(f Folder) error {
+	return filesystem.Errorf(filesystem.CodeInvalidArgument, "folders: %q is in the trash", f.Name)
+}
+
+// liveFolder returns folder id of scope when it is live: CodeNotFound for
+// an unknown folder, and inTrash for one in the trash.
+func (p *Plugin) liveFolder(ctx context.Context, s *records.Store, scope, id string) (Folder, error) {
+	f, err := p.Folder(ctx, s, scope, id)
+	if err == nil && f.TrashedAt != nil {
+		return Folder{}, inTrash(f)
+	}
+	return f, err
+}
+
 // nameTaken maps a violation of the sibling index to CodeExists. On
 // Postgres the failed statement aborts the transaction, so the caller's
 // transaction (if any) must end too.
@@ -425,7 +516,9 @@ func (p *Plugin) Folder(ctx context.Context, s *records.Store, scope, id string)
 }
 
 // Path returns the folders from the top level down to id, for
-// breadcrumbs. The root's path is empty.
+// breadcrumbs. The root's path is empty. For a folder in the trash it
+// starts at the folder that was trashed (the one with TrashedFrom set),
+// the top of what the trash shows.
 func (p *Plugin) Path(ctx context.Context, s *records.Store, scope, id string) ([]Folder, error) {
 	var path []Folder
 	for id != RootID {
@@ -437,6 +530,9 @@ func (p *Plugin) Path(ctx context.Context, s *records.Store, scope, id string) (
 			return nil, err
 		}
 		path = append(path, f)
+		if f.TrashedFrom != nil {
+			break
+		}
 		id = f.ParentID
 	}
 	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
@@ -446,7 +542,8 @@ func (p *Plugin) Path(ctx context.Context, s *records.Store, scope, id string) (
 }
 
 // Create makes a folder named name in parent (RootID for the top level).
-// A sibling with the same name is CodeExists.
+// A sibling with the same name is CodeExists; a parent in the trash is
+// CodeInvalidArgument.
 func (p *Plugin) Create(ctx context.Context, s *records.Store, scope, parent, name string) (Folder, error) {
 	if err := CheckName(name); err != nil {
 		return Folder{}, err
@@ -456,29 +553,39 @@ func (p *Plugin) Create(ctx context.Context, s *records.Store, scope, parent, na
 		if err := lockScope(ctx, s, scope); err != nil {
 			return err
 		}
-		path, err := p.Path(ctx, s, scope, parent)
-		if err != nil {
-			return err
-		}
-		if len(path) == MaxDepth {
-			return filesystem.Errorf(filesystem.CodeInvalidArgument, "folders: folders nest at most %d deep", MaxDepth)
-		}
-		if err := p.checkSiblings(ctx, s, scope, parent, name, ""); err != nil {
-			return err
-		}
-		f = Folder{ID: s.NewID(IDPrefix), Scope: scope, ParentID: parent, Name: name, CreatedAt: p.clock(s)}
-		ins := sqlb.NewInsert(s.Dialect()).Into(Folders).Row(
-			sqlb.Set(ID, f.ID), sqlb.Set(Scope, f.Scope), sqlb.Set(ParentID, f.ParentID), sqlb.Set(Name, f.Name), sqlb.Set(CreatedAt, f.CreatedAt),
-		)
-		if _, err := s.Exec(ctx, ins); err != nil {
-			return nameTaken(err, name)
-		}
-		return s.Emit(ctx, p, records.Event{Kind: EventCreated, Scope: scope, Subject: f.ID, Detail: map[string]string{DetailParent: parent, DetailName: name}})
+		var err error
+		f, err = p.create(ctx, s, scope, parent, name)
+		return err
 	})
 	if err != nil {
 		return Folder{}, err
 	}
 	return f, nil
+}
+
+// create is Create inside a transaction that holds the scope's lock.
+func (p *Plugin) create(ctx context.Context, s *records.Store, scope, parent, name string) (Folder, error) {
+	path, err := p.Path(ctx, s, scope, parent)
+	if err != nil {
+		return Folder{}, err
+	}
+	if n := len(path); n > 0 && path[n-1].TrashedAt != nil {
+		return Folder{}, inTrash(path[n-1])
+	}
+	if len(path) == MaxDepth {
+		return Folder{}, filesystem.Errorf(filesystem.CodeInvalidArgument, "folders: folders nest at most %d deep", MaxDepth)
+	}
+	if err := p.checkSiblings(ctx, s, scope, parent, name, ""); err != nil {
+		return Folder{}, err
+	}
+	f := Folder{ID: s.NewID(IDPrefix), Scope: scope, ParentID: parent, Name: name, CreatedAt: p.clock(s)}
+	ins := sqlb.NewInsert(s.Dialect()).Into(Folders).Row(
+		sqlb.Set(ID, f.ID), sqlb.Set(Scope, f.Scope), sqlb.Set(ParentID, f.ParentID), sqlb.Set(Name, f.Name), sqlb.Set(CreatedAt, f.CreatedAt),
+	)
+	if _, err := s.Exec(ctx, ins); err != nil {
+		return Folder{}, nameTaken(err, name)
+	}
+	return f, s.Emit(ctx, p, records.Event{Kind: EventCreated, Scope: scope, Subject: f.ID, Detail: map[string]string{DetailParent: parent, DetailName: name}})
 }
 
 // Children returns the folders directly inside parent (RootID for the top
@@ -494,8 +601,9 @@ func (p *Plugin) Children(ctx context.Context, s *records.Store, scope, parent s
 	return out, nil
 }
 
-// Rename renames a folder; a sibling with the new name is CodeExists.
-// Renaming to the current name does nothing.
+// Rename renames a folder; a sibling with the new name is CodeExists, and
+// a folder in the trash is CodeInvalidArgument. Renaming to the current
+// name does nothing.
 func (p *Plugin) Rename(ctx context.Context, s *records.Store, scope, id, name string) error {
 	if err := CheckName(name); err != nil {
 		return err
@@ -508,7 +616,7 @@ func (p *Plugin) Rename(ctx context.Context, s *records.Store, scope, id, name s
 				return err
 			}
 		}
-		f, err := p.Folder(ctx, s, scope, id)
+		f, err := p.liveFolder(ctx, s, scope, id)
 		if err != nil || f.Name == name {
 			return err
 		}
@@ -531,20 +639,24 @@ func (p *Plugin) Rename(ctx context.Context, s *records.Store, scope, id, name s
 
 // Move puts folder id, with everything in it, into parent (RootID for the
 // top level). Moving a folder into itself or below itself, or so deep
-// that its subtree would pass MaxDepth, is CodeInvalidArgument. Moving it
-// where it already is does nothing.
+// that its subtree would pass MaxDepth, is CodeInvalidArgument, and so is
+// moving a folder in the trash or into one. Moving it where it already is
+// does nothing.
 func (p *Plugin) Move(ctx context.Context, s *records.Store, scope, id, parent string) error {
 	return s.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		if err := lockScope(ctx, s, scope); err != nil {
 			return err
 		}
-		f, err := p.Folder(ctx, s, scope, id)
+		f, err := p.liveFolder(ctx, s, scope, id)
 		if err != nil || f.ParentID == parent {
 			return err
 		}
 		path, err := p.Path(ctx, s, scope, parent)
 		if err != nil {
 			return err
+		}
+		if n := len(path); n > 0 && path[n-1].TrashedAt != nil {
+			return inTrash(path[n-1])
 		}
 		for _, a := range path {
 			if a.ID == id {
@@ -595,17 +707,21 @@ func (p *Plugin) height(ctx context.Context, s *records.Store, scope, id string)
 }
 
 // Delete removes an empty folder. A folder holding subfolders or live
-// files is CodeInvalidArgument; files of it that are in the trash move to
-// the root, so restoring one never points into a deleted folder; the
-// shortcuts in it go (WithShortcuts), their files staying where they are,
-// and so do the folder shortcuts in it and to it (WithFolderShortcuts).
-// Deleting an unknown folder is CodeNotFound.
+// files is CodeInvalidArgument, and so is a folder in the trash
+// (PurgeFolder deletes those). Files of it that are in the trash move to
+// the root, so restoring one never points into a deleted folder; with
+// WithRestorePaths they remember the folder's path instead, and restoring
+// one recreates it. The shortcuts in it go (WithShortcuts), their files
+// staying where they are, and so do the folder shortcuts in it and to it
+// (WithFolderShortcuts). A folder trashed from inside it stays in the
+// trash and restores to its path. Deleting an unknown folder is
+// CodeNotFound.
 func (p *Plugin) Delete(ctx context.Context, s *records.Store, scope, id string) error {
 	return s.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		if err := lockScope(ctx, s, scope); err != nil {
 			return err
 		}
-		f, err := p.Folder(ctx, s, scope, id)
+		f, err := p.liveFolder(ctx, s, scope, id)
 		if err != nil {
 			return err
 		}
@@ -620,7 +736,7 @@ func (p *Plugin) Delete(ctx context.Context, s *records.Store, scope, id string)
 		if len(children) > 0 || len(live.Files) > 0 {
 			return filesystem.Errorf(filesystem.CodeInvalidArgument, "folders: %q is not empty", f.Name)
 		}
-		if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(Places).Where(sqlb.Eq(PlaceScope, scope), sqlb.Eq(PlaceFolderID, id))); err != nil {
+		if err := p.forget(ctx, s, scope, []string{id}); err != nil {
 			return err
 		}
 		if err := p.removeShortcuts(ctx, s, scope, sqlb.Eq(ShortcutFolderID, id)); err != nil {
@@ -691,8 +807,11 @@ func (p *Plugin) FolderFacet(ctx context.Context, s *records.Store, fq records.F
 }
 
 // Put moves a file of scope into folder (RootID for the root). Putting
-// it where it already is does nothing. A shortcut of the file in folder
-// is removed, the folder now being its home (WithShortcuts).
+// it where it already is does nothing; a folder in the trash is
+// CodeInvalidArgument. A shortcut of the file in folder is removed, the
+// folder now being its home (WithShortcuts). A trashed file put elsewhere
+// no longer goes back with the folder it was trashed with
+// (RestoreFolder).
 func (p *Plugin) Put(ctx context.Context, s *records.Store, scope, fileID, folder string) error {
 	return s.Tx(ctx, func(ctx context.Context, _ *sql.Tx) error {
 		if err := lockScope(ctx, s, scope); err != nil {
@@ -703,24 +822,35 @@ func (p *Plugin) Put(ctx context.Context, s *records.Store, scope, fileID, folde
 			return err
 		}
 		if folder != RootID {
-			if _, err := p.Folder(ctx, s, scope, folder); err != nil {
+			if _, err := p.liveFolder(ctx, s, scope, folder); err != nil {
 				return err
 			}
 		}
-		if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(Places).Where(sqlb.Eq(PlaceScope, scope), sqlb.Eq(PlaceFileID, fileID))); err != nil {
+		return p.place(ctx, s, scope, fileID, folder, from)
+	})
+}
+
+// place makes folder the home of a file that is in from, inside a
+// transaction that holds the scope's lock: its row in Places (none for
+// the root), the shortcut it had there removed, and EventFilePut. Its
+// remembered path (WithRestorePaths) goes: it has a place again.
+func (p *Plugin) place(ctx context.Context, s *records.Store, scope, fileID, folder, from string) error {
+	if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(Places).Where(sqlb.Eq(PlaceScope, scope), sqlb.Eq(PlaceFileID, fileID))); err != nil {
+		return err
+	}
+	if _, err := s.Exec(ctx, sqlb.NewDelete(s.Dialect()).From(TrashPaths).Where(sqlb.Eq(TrashPathScope, scope), sqlb.Eq(TrashPathFileID, fileID))); err != nil {
+		return err
+	}
+	if folder != RootID {
+		ins := sqlb.NewInsert(s.Dialect()).Into(Places).Row(sqlb.Set(PlaceFileID, fileID), sqlb.Set(PlaceScope, scope), sqlb.Set(PlaceFolderID, folder))
+		if _, err := s.Exec(ctx, ins); err != nil {
 			return err
 		}
-		if folder != RootID {
-			ins := sqlb.NewInsert(s.Dialect()).Into(Places).Row(sqlb.Set(PlaceFileID, fileID), sqlb.Set(PlaceScope, scope), sqlb.Set(PlaceFolderID, folder))
-			if _, err := s.Exec(ctx, ins); err != nil {
-				return err
-			}
-			if err := p.removeShortcuts(ctx, s, scope, sqlb.Eq(ShortcutFolderID, folder), sqlb.Eq(ShortcutFileID, fileID)); err != nil {
-				return err
-			}
+		if err := p.removeShortcuts(ctx, s, scope, sqlb.Eq(ShortcutFolderID, folder), sqlb.Eq(ShortcutFileID, fileID)); err != nil {
+			return err
 		}
-		return s.Emit(ctx, p, records.Event{Kind: EventFilePut, Scope: scope, FileID: fileID, Detail: map[string]string{DetailFolder: folder, DetailFrom: from}})
-	})
+	}
+	return s.Emit(ctx, p, records.Event{Kind: EventFilePut, Scope: scope, FileID: fileID, Detail: map[string]string{DetailFolder: folder, DetailFrom: from}})
 }
 
 // FolderOf returns the folder a file of scope is in: RootID for the root.

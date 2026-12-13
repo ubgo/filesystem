@@ -46,6 +46,10 @@ func TestRun(t *testing.T) {
 		"shortcuts restored: Q4 [report.txt], Board pack [report.txt (shortcut)]",
 		"shortcuts after moving its home into Board pack: Q4 [empty], Board pack [report.txt]",
 		"shortcut without WithShortcuts: unsupported",
+		"trash after trashing Clients: Clients/",
+		`restored as "Clients (restored)", Acme holds [invoice.txt contract.txt]`,
+		"trash after the purge: empty",
+		`todo.txt restored into "Notes", a new folder: true`,
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())

@@ -35,6 +35,10 @@ shortcuts in the trash: Q4 [empty], Board pack [empty]
 shortcuts restored: Q4 [report.txt], Board pack [report.txt (shortcut)]
 shortcuts after moving its home into Board pack: Q4 [empty], Board pack [report.txt]
 shortcut without WithShortcuts: unsupported
+trash after trashing Clients: Clients/
+restored as "Clients (restored)", Acme holds [invoice.txt contract.txt]
+trash after the purge: empty
+todo.txt restored into "Notes", a new folder: true
 ```
 
 1. Three nested folders are created, each inside the one before; `folders.RootID` is the parent of a top-level folder, and the breadcrumbs read from the top down.
@@ -45,13 +49,14 @@ shortcut without WithShortcuts: unsupported
 6. `folders.CheckName` accepts an ordinary name and refuses a slash, `..` and leading spaces.
 7. Names are compared byte for byte by default, so `docs` can sit beside `Docs` (and `Docs` cannot be renamed to `DOCS` only because the earlier rename already took that name). A plugin made `folders.WithNameKey(folders.FoldCase)` (`casefold.go`) refuses a case variant of a sibling's name with `exists`, on create and on rename, while a folder may still be renamed to a case variant of its own name.
 8. A plugin made `folders.WithShortcuts()` (`shortcuts.go`) shows one file in two folders: `report.txt` lives in `Q4` and `AddShortcut` links it into `Board pack`. `Files` lists a folder's homes and `Linked` what is linked into it; `ShortcutsOf` names the folders a file is linked into, and a shortcut into the file's own home is `invalid_argument`. Trashing the file takes it out of both listings and restoring brings it back to both. Moving its home into `Board pack` with `Put` removes the shortcut there, so the file is never listed twice in one folder. A plugin without the option answers `AddShortcut` with `unsupported`.
+9. Folder trash (`trash.go`, a plugin made `folders.WithRestorePaths()`): `TrashFolder` takes `Clients`, with `Acme` and its two files, to the trash as one item, which the trash page lists as `Clients/`. A new `Clients` takes the name meanwhile, so `RestoreFolder` brings the old one back as `Clients (restored)` with its subfolder and files. `PurgeFolder` deletes it with its files for good. Last, `todo.txt` is trashed, its folder `Notes` deleted, and the file restored: it comes back into a new `Notes` at the same path.
 
 ## The code
 
 Installing the plugin; `Migrate` creates `fs_folders` and `fs_folder_files`:
 
 <!-- ds:block id=newstore-q3g7kahh -->
-**newStore** · [`examples/records-folders/main.go:72-81`](main.go#L72-L81)
+**newStore** · [`examples/records-folders/main.go:73-82`](main.go#L73-L82)
 
 ```go
 func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, fp *folders.Plugin) (*records.Store, error) {
@@ -70,7 +75,7 @@ func newStore(ctx context.Context, db *sql.DB, disks *filesystem.Manager, fp *fo
 The tree and its breadcrumbs:
 
 <!-- ds:block id=maketree-y2vgw4k8 -->
-**makeTree** · [`examples/records-folders/main.go:89-100`](main.go#L89-L100)
+**makeTree** · [`examples/records-folders/main.go:90-101`](main.go#L90-L101)
 
 ```go
 func makeTree(ctx context.Context, s *records.Store, fp *folders.Plugin) (tree, error) {
@@ -89,7 +94,7 @@ func makeTree(ctx context.Context, s *records.Store, fp *folders.Plugin) (tree, 
 <!-- /ds:block hash=af7d9a -->
 
 <!-- ds:block id=breadcrumbs-v8yjxw4t -->
-**breadcrumbs** · [`examples/records-folders/main.go:104-114`](main.go#L104-L114)
+**breadcrumbs** · [`examples/records-folders/main.go:105-115`](main.go#L105-L115)
 
 ```go
 func breadcrumbs(ctx context.Context, s *records.Store, fp *folders.Plugin, id string) (string, error) {
@@ -109,7 +114,7 @@ func breadcrumbs(ctx context.Context, s *records.Store, fp *folders.Plugin, id s
 Uploading into a folder in one transaction, so a failed placement leaves no file in the root, and listing a folder with the Store's order and cursors:
 
 <!-- ds:block id=uploadinto-dszbu3j3 -->
-**uploadInto** · [`examples/records-folders/main.go:119-129`](main.go#L119-L129)
+**uploadInto** · [`examples/records-folders/main.go:120-130`](main.go#L120-L130)
 
 ```go
 func uploadInto(ctx context.Context, s *records.Store, fp *folders.Plugin, folder, name string) (records.File, error) {
@@ -127,7 +132,7 @@ func uploadInto(ctx context.Context, s *records.Store, fp *folders.Plugin, folde
 <!-- /ds:block hash=938964 -->
 
 <!-- ds:block id=listfolder-9ydubcfn -->
-**listFolder** · [`examples/records-folders/main.go:134-150`](main.go#L134-L150)
+**listFolder** · [`examples/records-folders/main.go:135-151`](main.go#L135-L151)
 
 ```go
 func listFolder(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string) ([]string, int, error) {
@@ -153,7 +158,7 @@ func listFolder(ctx context.Context, s *records.Store, fp *folders.Plugin, folde
 The moves the plugin refuses, deleting a folder, and name checks:
 
 <!-- ds:block id=refusedmoves-2bvp46qf -->
-**refusedMoves** · [`examples/records-folders/main.go:155-162`](main.go#L155-L162)
+**refusedMoves** · [`examples/records-folders/main.go:156-163`](main.go#L156-L163)
 
 ```go
 func refusedMoves(ctx context.Context, s *records.Store, fp *folders.Plugin, t tree) (intoSelf, clash filesystem.Code, err error) {
@@ -168,7 +173,7 @@ func refusedMoves(ctx context.Context, s *records.Store, fp *folders.Plugin, t t
 <!-- /ds:block hash=c8d1f6 -->
 
 <!-- ds:block id=emptyanddelete-9738wmwq -->
-**emptyAndDelete** · [`examples/records-folders/main.go:168-178`](main.go#L168-L178)
+**emptyAndDelete** · [`examples/records-folders/main.go:169-179`](main.go#L169-L179)
 
 ```go
 func emptyAndDelete(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string, f records.File) (refused filesystem.Code, after string, err error) {
@@ -186,7 +191,7 @@ func emptyAndDelete(ctx context.Context, s *records.Store, fp *folders.Plugin, f
 <!-- /ds:block hash=172070 -->
 
 <!-- ds:block id=checknames-etmkda6d -->
-**checkNames** · [`examples/records-folders/main.go:186-196`](main.go#L186-L196)
+**checkNames** · [`examples/records-folders/main.go:187-197`](main.go#L187-L197)
 
 ```go
 func checkNames(names ...string) []string {
@@ -204,7 +209,7 @@ func checkNames(names ...string) []string {
 <!-- /ds:block hash=f4cf22 -->
 
 <!-- ds:block id=demodelete-7zswsmpu -->
-**demoDelete** · [`examples/records-folders/main.go:258-282`](main.go#L258-L282)
+**demoDelete** · [`examples/records-folders/main.go:262-286`](main.go#L262-L286)
 
 ```go
 func demoDelete(ctx context.Context, w io.Writer, s *records.Store, fp *folders.Plugin, t tree, files []records.File) error {

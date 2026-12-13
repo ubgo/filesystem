@@ -1,0 +1,6 @@
+func (a *App) restoreFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (folderResponse, error) {
+		f, err := a.Folders.RestoreFolder(ctx, a.Store, ws, r.PathValue("id"))
+		return folderResponse{ID: f.ID, Parent: f.ParentID, Name: f.Name}, err
+	})
+}

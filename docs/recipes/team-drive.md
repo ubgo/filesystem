@@ -8,7 +8,7 @@ The program is [examples/recipe-team-drive](../../examples/recipe-team-drive). E
 
 - Workspaces as scopes: every query is filtered by the signed-in workspace, so another workspace's folder or file ID is a `404`.
 - A storage quota per plan, enforced in the upload's transaction: two uploads racing for the last megabyte cannot both pass. A full workspace answers `507 Insufficient Storage` with code `quota_exceeded`.
-- Folders, with unique names per parent.
+- Folders, with unique names per parent, and a trash that takes a whole folder and brings the same tree back.
 - Replacing a file keeps up to five previous contents; any of them can be restored, and a restore can itself be undone.
 - Share links that expire and stop after a number of downloads, for people without an account.
 - An activity feed with the user behind every change; a download through a share link is anonymous, so its entry has an empty actor.
@@ -19,7 +19,7 @@ The program is [examples/recipe-team-drive](../../examples/recipe-team-drive). E
 |---|---|
 | Scope = workspace | `records` filters every query by scope. Taking it from the session, never from the URL, is what isolates workspaces. |
 | `quota` plugin with a `LimitFunc` | Limits come from the app (the plan); usage is charged with one conditional `UPDATE` in the transaction that inserts the file row, so a rolled-back upload un-charges itself. |
-| `folders` plugin | Folder rows and file placement, with cycle and depth checks on moves. |
+| `folders` plugin | Folder rows and file placement, with cycle and depth checks on moves; `TrashFolder` and `RestoreFolder` move a whole subtree in and out of the trash as one item. |
 | `versions` plugin | `Store.Replace` keeps the file's ID, so its folder and share links stay; the plugin takes ownership of the old object instead of letting the Store delete it. |
 | `share` plugin + `share.Handler` | Tokens are shown once and stored as SHA-256 hashes; every unusable link looks like the same `404`. |
 | `audit` plugin + `records.WithActor` | Every change is logged in the change's own transaction with the actor the middleware put in the context, so a rolled-back change is never logged. |
@@ -27,7 +27,7 @@ The program is [examples/recipe-team-drive](../../examples/recipe-team-drive). E
 ## Step 1: Plans and the quota
 
 <!-- ds:block id=plans-mjbvbvf8 -->
-**plans** · [`examples/recipe-team-drive/main.go:83-86`](../../examples/recipe-team-drive/main.go#L83-L86)
+**plans** · [`examples/recipe-team-drive/main.go:86-89`](../../examples/recipe-team-drive/main.go#L86-L89)
 
 ```go
 var plans = map[string]quota.Limit{
@@ -38,7 +38,7 @@ var plans = map[string]quota.Limit{
 <!-- /ds:block hash=a8d3b9 -->
 
 <!-- ds:block id=planlimit-cfcrukp2 -->
-**planLimit** · [`examples/recipe-team-drive/main.go:95-100`](../../examples/recipe-team-drive/main.go#L95-L100)
+**planLimit** · [`examples/recipe-team-drive/main.go:98-103`](../../examples/recipe-team-drive/main.go#L98-L103)
 
 ```go
 func planLimit(_ context.Context, workspace string) (quota.Limit, error) {
@@ -55,7 +55,7 @@ The plugin asks for the limit on every upload, so an upgrade applies to the next
 ## Step 2: The plugins and the store
 
 <!-- ds:block id=newplugins-99f3mrb9 -->
-**newPlugins** · [`examples/recipe-team-drive/main.go:124-134`](../../examples/recipe-team-drive/main.go#L124-L134)
+**newPlugins** · [`examples/recipe-team-drive/main.go:127-137`](../../examples/recipe-team-drive/main.go#L127-L137)
 
 ```go
 func newPlugins() (*App, error) {
@@ -73,7 +73,7 @@ func newPlugins() (*App, error) {
 <!-- /ds:block hash=4c122c -->
 
 <!-- ds:block id=app-openstore-uzs4x4gh -->
-**App.openStore** · [`examples/recipe-team-drive/main.go:139-168`](../../examples/recipe-team-drive/main.go#L139-L168)
+**App.openStore** · [`examples/recipe-team-drive/main.go:142-171`](../../examples/recipe-team-drive/main.go#L142-L171)
 
 ```go
 func (a *App) openStore(ctx context.Context, dataDir, base string, secret []byte) (*filesystem.Manager, *signedurl.Signer, error) {
@@ -114,7 +114,7 @@ func (a *App) openStore(ctx context.Context, dataDir, base string, secret []byte
 The policy is the usual one: documents and images, never active content.
 
 <!-- ds:block id=policy-vhwdjca2 -->
-**policy** · [`examples/recipe-team-drive/main.go:104-108`](../../examples/recipe-team-drive/main.go#L104-L108)
+**policy** · [`examples/recipe-team-drive/main.go:107-111`](../../examples/recipe-team-drive/main.go#L107-L111)
 
 ```go
 var policy = upload.Policy{
@@ -128,7 +128,7 @@ var policy = upload.Policy{
 ## Step 3: Who is acting
 
 <!-- ds:block id=withactor-r6bu5mf8 -->
-**withActor** · [`examples/recipe-team-drive/main.go:200-207`](../../examples/recipe-team-drive/main.go#L200-L207)
+**withActor** · [`examples/recipe-team-drive/main.go:206-213`](../../examples/recipe-team-drive/main.go#L206-L213)
 
 ```go
 func withActor(next http.Handler) http.Handler {
@@ -147,7 +147,7 @@ Set the actor once, in the middleware that authenticates. The Store records it a
 Every JSON route goes through one helper that resolves the workspace first:
 
 <!-- ds:block id=handle-ttrqu2ur -->
-**handle** · [`examples/recipe-team-drive/main.go:228-247`](../../examples/recipe-team-drive/main.go#L228-L247)
+**handle** · [`examples/recipe-team-drive/main.go:234-253`](../../examples/recipe-team-drive/main.go#L234-L253)
 
 ```go
 func handle[In, Out any](w http.ResponseWriter, r *http.Request, fn func(ctx context.Context, ws string, in In) (Out, error)) {
@@ -176,7 +176,7 @@ func handle[In, Out any](w http.ResponseWriter, r *http.Request, fn func(ctx con
 ## Step 4: Upload into a folder
 
 <!-- ds:block id=app-store-yfye774s -->
-**App.store** · [`examples/recipe-team-drive/main.go:274-287`](../../examples/recipe-team-drive/main.go#L274-L287)
+**App.store** · [`examples/recipe-team-drive/main.go:327-340`](../../examples/recipe-team-drive/main.go#L327-L340)
 
 ```go
 func (a *App) store(ctx context.Context, ws, folder string, body io.Reader, filename string) (records.File, error) {
@@ -201,7 +201,7 @@ The upload, the quota charge (in the quota plugin's `BeforeCreate` hook) and the
 ## Step 5: Replace, versions, restore
 
 <!-- ds:block id=app-replacefile-3fex6my6 -->
-**App.replaceFile** · [`examples/recipe-team-drive/main.go:336-354`](../../examples/recipe-team-drive/main.go#L336-L354)
+**App.replaceFile** · [`examples/recipe-team-drive/main.go:389-407`](../../examples/recipe-team-drive/main.go#L389-L407)
 
 ```go
 func (a *App) replaceFile(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +229,7 @@ func (a *App) replaceFile(w http.ResponseWriter, r *http.Request) {
 `Store.Replace` runs the new content through the policy, then swaps it in. The quota plugin charges only the size difference (and credits a shrink); the versions plugin records the old content as version N and drops the oldest past the cap. Kept versions are not counted against the quota; `versions.WithKeep` bounds them per file.
 
 <!-- ds:block id=app-restoreversion-czm9ymqs -->
-**App.restoreVersion** · [`examples/recipe-team-drive/main.go:397-402`](../../examples/recipe-team-drive/main.go#L397-L402)
+**App.restoreVersion** · [`examples/recipe-team-drive/main.go:450-455`](../../examples/recipe-team-drive/main.go#L450-L455)
 
 ```go
 func (a *App) restoreVersion(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +246,7 @@ A restore copies the version's object into place as new content, so the content 
 ## Step 6: Share links
 
 <!-- ds:block id=app-sharefile-fgqxyp5e -->
-**App.shareFile** · [`examples/recipe-team-drive/main.go:418-427`](../../examples/recipe-team-drive/main.go#L418-L427)
+**App.shareFile** · [`examples/recipe-team-drive/main.go:471-480`](../../examples/recipe-team-drive/main.go#L471-L480)
 
 ```go
 func (a *App) shareFile(w http.ResponseWriter, r *http.Request) {
@@ -269,7 +269,7 @@ func (a *App) shareFile(w http.ResponseWriter, r *http.Request) {
 The feed lists the audit log newest first: the Store's file events and the plugins' own (a folder created, a file put in a folder, a share link created or spent), which name their folder or link in `subject` and carry their particulars in `detail`.
 
 <!-- ds:block id=app-activity-sjmebe8n -->
-**App.activity** · [`examples/recipe-team-drive/main.go:443-452`](../../examples/recipe-team-drive/main.go#L443-L452)
+**App.activity** · [`examples/recipe-team-drive/main.go:496-505`](../../examples/recipe-team-drive/main.go#L496-L505)
 
 ```go
 func (a *App) activity(w http.ResponseWriter, r *http.Request) {
@@ -286,7 +286,7 @@ func (a *App) activity(w http.ResponseWriter, r *http.Request) {
 <!-- /ds:block hash=ef3d12 -->
 
 <!-- ds:block id=app-usage-amdzfg2p -->
-**App.usage** · [`examples/recipe-team-drive/main.go:463-472`](../../examples/recipe-team-drive/main.go#L463-L472)
+**App.usage** · [`examples/recipe-team-drive/main.go:516-525`](../../examples/recipe-team-drive/main.go#L516-L525)
 
 ```go
 func (a *App) usage(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +305,7 @@ func (a *App) usage(w http.ResponseWriter, r *http.Request) {
 A full workspace is the one server-side status whose message is worth showing, and `fshttp.ClientMessage` passes a `quota_exceeded` message through while it hides the disk and key of every error:
 
 <!-- ds:block id=writeerror-3zdpmjfy -->
-**writeError** · [`examples/recipe-team-drive/main.go:483-486`](../../examples/recipe-team-drive/main.go#L483-L486)
+**writeError** · [`examples/recipe-team-drive/main.go:536-539`](../../examples/recipe-team-drive/main.go#L536-L539)
 
 ```go
 func writeError(w http.ResponseWriter, err error) {
@@ -314,6 +314,63 @@ func writeError(w http.ResponseWriter, err error) {
 }
 ```
 <!-- /ds:block hash=c0bee3 -->
+
+## Step 8: A trash for folders
+
+"Move to trash" on a folder takes everything in it, and "restore" brings back the same tree. `folders.Plugin.TrashFolder` trashes the folder's files with `Store.Trash` (they still count against the plan's quota) and frees its name in its parent; `RestoreFolder` returns it with its files, to its parent or to the same path recreated, renamed `Contracts (restored)` if a new `Contracts` took the name meanwhile:
+
+<!-- ds:block id=app-trashfolder-v5n2k8rq -->
+**App.trashFolder** · [`examples/recipe-team-drive/main.go:278-282`](../../examples/recipe-team-drive/main.go#L278-L282)
+
+```go
+func (a *App) trashFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (none, error) {
+		return none{}, a.Folders.TrashFolder(ctx, a.Store, ws, r.PathValue("id"))
+	})
+}
+```
+<!-- /ds:block hash=8b8712 -->
+
+<!-- ds:block id=app-restorefolder-h7w3c9tx -->
+**App.restoreFolder** · [`examples/recipe-team-drive/main.go:288-293`](../../examples/recipe-team-drive/main.go#L288-L293)
+
+```go
+func (a *App) restoreFolder(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (folderResponse, error) {
+		f, err := a.Folders.RestoreFolder(ctx, a.Store, ws, r.PathValue("id"))
+		return folderResponse{ID: f.ID, Parent: f.ParentID, Name: f.Name}, err
+	})
+}
+```
+<!-- /ds:block hash=2bf6b2 -->
+
+The trash page lists each trashed folder as one item, then the files trashed on their own, not the files inside a trashed folder:
+
+<!-- ds:block id=app-listtrash-b4q8z2mf -->
+**App.listTrash** · [`examples/recipe-team-drive/main.go:304-320`](../../examples/recipe-team-drive/main.go#L304-L320)
+
+```go
+func (a *App) listTrash(w http.ResponseWriter, r *http.Request) {
+	handle(w, r, func(ctx context.Context, ws string, _ none) (trashResponse, error) {
+		out := trashResponse{Folders: []folderResponse{}, Files: []fileResponse{}}
+		dirs, err := a.Folders.TrashedFolders(ctx, a.Store, ws)
+		if err != nil {
+			return out, err
+		}
+		for _, d := range dirs {
+			out.Folders = append(out.Folders, folderResponse{ID: d.ID, Parent: *d.TrashedFrom, Name: d.Name})
+		}
+		page, err := a.Folders.TrashedFiles(ctx, a.Store, records.FileQuery{Scope: ws, Cursor: r.URL.Query().Get("cursor")})
+		for _, f := range page.Files {
+			out.Files = append(out.Files, toResponse(f))
+		}
+		return out, err
+	})
+}
+```
+<!-- /ds:block hash=d9fd7c -->
+
+Another workspace's folder ID is a `404` here as everywhere. The rules (where a restore goes when the parent was deleted, what a purge takes) are in [Folders: Trash a folder](../plugins/folders.md#trash-a-folder).
 
 ## Try it
 
@@ -419,7 +476,8 @@ The refused upload is not in the feed: its transaction rolled back, and the audi
 
 - Replace the header-based session with your own; take the workspace and user from it, never from the request.
 - Check roles in the handlers: here every member may do everything. Use `audit.Query{Actor: …}` for a per-user activity page.
-- Schedule the maintenance the library never starts on its own: `Store.SweepTrash` for trash retention, `audit.Plugin.Prune` for log retention, and `quota.Plugin.Recount` after any manual repair of `fs_files`.
+- Schedule the maintenance the library never starts on its own: `folders.Plugin.SweepTrash` then `Store.SweepTrash`, with the same cutoff, for trash retention (trashed folders, then files trashed on their own), `audit.Plugin.Prune` for log retention, and `quota.Plugin.Recount` after any manual repair of `fs_files`.
+- Add a purge button for admins: `folders.Plugin.PurgeFolder` for a trashed folder, `Store.Purge` for a file.
 - Move the disk to S3 and drop the signer and `fshttp.Signed`; share links then redirect to SigV4 URLs.
 - Add [virus scanning](virus-scanning.md): a drive is how files travel between people.
 - Offer a list of a file's share links (`share.Plugin.Shares`) and a revoke button (`share.Plugin.Revoke`).

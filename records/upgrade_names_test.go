@@ -59,8 +59,9 @@ func renamedTo(table, prefix string) string {
 // TestUpgrade_NamingConventionRenamesInPlace is the first start of this release on a
 // database records v0.1.11 made, on every engine, plain and prefixed: it
 // renames each table and index to the convention's name in place and changes nothing
-// else (every applied change is a rename, or acl's one-time drop of the
-// narrower key under its convention name, which finds nothing), keeps every row,
+// else (every applied change is a rename, an addition of a later generation
+// (isLaterAddition), or acl's one-time drop of the narrower key under its
+// convention name, which finds nothing), keeps every row,
 // leaves the database exactly as a fresh install of this release makes it
 // (recordstest.Schema), and a second start writes nothing.
 func TestUpgrade_NamingConventionRenamesInPlace(t *testing.T) {
@@ -103,7 +104,7 @@ func TestUpgrade_NamingConventionRenamesInPlace(t *testing.T) {
 				t.Errorf("the upgrade left findings: %+v", res.Findings)
 			}
 			for _, c := range res.Applied {
-				if renames[c.Owner+": "+c.Object] || c.Object == `statement "acl_grants_drop_named_resource_key"` {
+				if renames[c.Owner+": "+c.Object] || isLaterAddition(c) || c.Object == `statement "acl_grants_drop_named_resource_key"` {
 					continue
 				}
 				t.Errorf("the upgrade changed more than names: %s: %s (%s)", c.Owner, c.Object, c.Detail)

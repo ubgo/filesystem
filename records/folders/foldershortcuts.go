@@ -63,8 +63,9 @@ func WithFolderShortcuts() Option { return func(p *Plugin) { p.folderShortcuts =
 // (RootID for the top level) too, besides its parent (WithFolderShortcuts;
 // see it for what it means). Adding one that exists does nothing. The
 // target's own parent, the target itself or a folder inside it is
-// CodeInvalidArgument; an unknown folder is CodeNotFound. Without
-// WithFolderShortcuts it is CodeUnsupported.
+// CodeInvalidArgument, and so is either folder in the trash; an unknown
+// folder is CodeNotFound. Without WithFolderShortcuts it is
+// CodeUnsupported.
 func (p *Plugin) AddFolderShortcut(ctx context.Context, s *records.Store, scope, target, into string) error {
 	if !p.folderShortcuts {
 		return filesystem.Errorf(filesystem.CodeUnsupported, "folders: folder shortcuts need WithFolderShortcuts")
@@ -73,7 +74,7 @@ func (p *Plugin) AddFolderShortcut(ctx context.Context, s *records.Store, scope,
 		if err := lockScope(ctx, s, scope); err != nil {
 			return err
 		}
-		f, err := p.Folder(ctx, s, scope, target)
+		f, err := p.liveFolder(ctx, s, scope, target)
 		if err != nil {
 			return err
 		}
@@ -83,6 +84,9 @@ func (p *Plugin) AddFolderShortcut(ctx context.Context, s *records.Store, scope,
 		path, err := p.Path(ctx, s, scope, into)
 		if err != nil {
 			return err
+		}
+		if n := len(path); n > 0 && path[n-1].TrashedAt != nil {
+			return inTrash(path[n-1])
 		}
 		for _, a := range path {
 			if a.ID == target {
@@ -115,14 +119,15 @@ func (p *Plugin) RemoveFolderShortcut(ctx context.Context, s *records.Store, sco
 
 // FolderShortcutsIn returns the folders shown in folder into through a
 // shortcut, by name in byte order (records.ByteOrder): a folder view
-// lists them beside Children.
+// lists them beside Children. A shortcut to a folder in the trash is not
+// listed while it is there, and is again once it is restored.
 func (p *Plugin) FolderShortcutsIn(ctx context.Context, s *records.Store, scope, into string) ([]Folder, error) {
 	var f Folder
 	var out []Folder
 	linked := sqlb.NewSelect(s.Dialect()).Exprs(FolderShortcutTargetID).From(FolderShortcuts).
 		Where(sqlb.Eq(FolderShortcutScope, scope), sqlb.Eq(FolderShortcutFolderID, into))
 	q := sqlb.NewSelect(s.Dialect()).Columns(bindings(&f)...).From(Folders).
-		Where(sqlb.Eq(Scope, scope), sqlb.InSubquery(ID, linked)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), Name), sqlb.SortAsc), sqlb.OrderBy(records.ByteOrder(s.Dialect(), ID), sqlb.SortAsc))
+		Where(sqlb.Eq(Scope, scope), sqlb.InSubquery(ID, linked), sqlb.IsNull(TrashedAt)).Order(sqlb.OrderBy(records.ByteOrder(s.Dialect(), Name), sqlb.SortAsc), sqlb.OrderBy(records.ByteOrder(s.Dialect(), ID), sqlb.SortAsc))
 	if err := s.Each(ctx, q, func() error { out = append(out, f); return nil }); err != nil {
 		return nil, err
 	}

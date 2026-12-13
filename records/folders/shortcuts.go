@@ -17,9 +17,9 @@ type shortcut struct {
 // AddShortcut shows a live file of scope in folder too, besides its home
 // (WithShortcuts; see it for what moving, trashing and deleting mean).
 // Adding one that exists does nothing. The file's home folder is
-// CodeInvalidArgument (it is there already); an unknown or trashed file,
-// or an unknown folder, is CodeNotFound. Without WithShortcuts it is
-// CodeUnsupported.
+// CodeInvalidArgument (it is there already), and so is a folder in the
+// trash; an unknown or trashed file, or an unknown folder, is
+// CodeNotFound. Without WithShortcuts it is CodeUnsupported.
 func (p *Plugin) AddShortcut(ctx context.Context, s *records.Store, scope, fileID, folder string) error {
 	if !p.shortcuts {
 		return filesystem.Errorf(filesystem.CodeUnsupported, "folders: shortcuts need WithShortcuts")
@@ -39,7 +39,7 @@ func (p *Plugin) AddShortcut(ctx context.Context, s *records.Store, scope, fileI
 			return filesystem.Errorf(filesystem.CodeNotFound, "folders: file %q is in the trash", fileID)
 		}
 		if folder != RootID {
-			if _, err := p.Folder(ctx, s, scope, folder); err != nil {
+			if _, err := p.liveFolder(ctx, s, scope, folder); err != nil {
 				return err
 			}
 		}

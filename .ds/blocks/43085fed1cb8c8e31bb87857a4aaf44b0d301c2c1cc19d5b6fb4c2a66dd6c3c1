@@ -1,0 +1,16 @@
+func restoreIntoDeleted(ctx context.Context, s *records.Store, fp *folders.Plugin, folder string, f records.File) ([]folders.Folder, error) {
+	if err := s.Trash(ctx, tenant, f.ID); err != nil {
+		return nil, err
+	}
+	if err := fp.Delete(ctx, s, tenant, folder); err != nil {
+		return nil, err
+	}
+	if err := s.Restore(ctx, tenant, f.ID); err != nil {
+		return nil, err
+	}
+	home, err := fp.FolderOf(ctx, s, tenant, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	return fp.Path(ctx, s, tenant, home)
+}

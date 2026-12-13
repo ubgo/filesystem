@@ -282,6 +282,7 @@ Files as rows in your database, attached to your models.
 | The actor from your own session type | `filesystem/records` | [Files: Who uploaded it, when, and the original filename](../records/files.md#who-uploaded-it-when-and-the-original-filename) | [records-files](../../examples/records-files) |
 | Listings sorted by name, size or age | `filesystem/records` | [Files: Step 7 — List a scope, page by page](../records/files.md#step-7--list-a-scope-page-by-page) | [records-files](../../examples/records-files) |
 | Case-insensitive folder names | `filesystem/records/folders` | [Folders: Case-insensitive names](../plugins/folders.md#case-insensitive-names) | [records-folders](../../examples/records-folders) |
+| Trash a whole folder and restore it | `filesystem/records/folders` | [Folders: Trash a folder](../plugins/folders.md#trash-a-folder) | [records-folders](../../examples/records-folders) |
 
 ## Image processing
 
