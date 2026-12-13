@@ -199,7 +199,8 @@ type ChunkProgress struct {
 //
 // A first chunk whose type the policy refuses is refused at once; a
 // declared total size over the policy's MaxSize, chunks that would stage
-// more than the declared size, or that do not add up to it, are refused
+// more than the declared size, or that do not add up to it (the bytes
+// the chunks hold, whatever Process makes of them), are refused
 // too, as is a new upload past the owner's MaxUploadsPerOwner. A new
 // upload (the first of its chunks to arrive) is put to Policy.Admit with
 // the declared total size before anything of it is staged.
@@ -722,8 +723,17 @@ func (c *chunkRequest) storeWhole(r *http.Request, filename string, generation i
 	if err != nil {
 		return Result{}, err
 	}
-	if res.Size != c.size {
-		return Result{}, reject(ctx, c.disk, res.Key, filesystem.Errorf(filesystem.CodeInvalidArgument, "the chunks add up to %d bytes, not the declared %d", res.Size, c.size))
+	// The declared size is the client's file, so it is checked against
+	// the bytes the chunks hold, never res.Size: that is the stored file,
+	// which a Policy.Process (an SVG sanitizer, a re-encoder) may have
+	// made larger or smaller. What the processor left unread is counted
+	// too, so a short upload is refused even when the stored file happens
+	// to match the declared size.
+	if _, err := io.Copy(io.Discard, whole); err != nil {
+		return Result{}, reject(ctx, c.disk, res.Key, err)
+	}
+	if whole.read != c.size {
+		return Result{}, reject(ctx, c.disk, res.Key, filesystem.Errorf(filesystem.CodeInvalidArgument, "the chunks add up to %d bytes, not the declared %d", whole.read, c.size))
 	}
 	if c.opts.OnStored != nil {
 		if err := c.opts.OnStored(ctx, r, res); err != nil {
@@ -742,6 +752,8 @@ type chunkStream struct {
 	total int
 	next  int
 	cur   io.ReadCloser
+	// read counts the bytes the chunks gave, for the declared-size check.
+	read int64
 }
 
 func (s *chunkStream) Read(p []byte) (int, error) {
@@ -757,6 +769,7 @@ func (s *chunkStream) Read(p []byte) (int, error) {
 			s.cur, s.next = rc, s.next+1
 		}
 		n, err := s.cur.Read(p)
+		s.read += int64(n)
 		if errors.Is(err, io.EOF) {
 			_ = s.cur.Close()
 			s.cur = nil

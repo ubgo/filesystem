@@ -4,6 +4,14 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## core v0.1.5 (2026-12-13)
+
+upload: **[bug fix]** **[security]** A chunked upload (`upload.Chunked`, Dropzone or Resumable.js chunks) is checked against the size the client declared by the bytes its chunks hold, not by the stored file. Use case: an app that accepts SVG logos through `contrib/svg` (whose `Process` sanitizes and rewrites the file) and uploads them with a chunking widget refused every SVG with "the chunks add up to 298 bytes, not the declared 250", because the check compared the sanitized file with the client's file. Any `Policy.Process` that changes the size (a sanitizer, a re-encoder, a converter) hit the same refusal for chunked uploads, while single-request uploads worked.
+
+- The check now counts the bytes read from the staged chunks, including any a processor left unread, so a processor that grows, shrinks or reads only part of the file keeps the upload.
+- It also closes the opposite case: chunks short of the declared size were accepted when a processor happened to produce exactly the declared number of bytes (for example by padding). They are now refused as `invalid_argument`.
+- Single-request uploads (`Handler`, `Receive`), tus, presigned and Uppy uploads are unchanged: none of them compared the processed size with a declared one.
+
 ## core v0.1.4, records v0.1.13, contrib/tus v0.1.2 (2026-12-13)
 
 records: `Store.Rename(ctx, scope, id, filename, opts...)` changes a live file's display name (`File.Filename`) and emits the new event kind `file.renamed`. Use case: a team drive or file manager (a workspace's files in folders) lets a user rename a file, but records had no way to change a file's name after upload: the folders plugin renames folders, `Replace` changes content, and nothing renamed a file, so an application had to write `fs_files` behind the Store's back, skipping events and with them the audit log, webhooks and search indexes.
