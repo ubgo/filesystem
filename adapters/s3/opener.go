@@ -48,6 +48,9 @@ const (
 	ParamStorageClasses = "storage_classes"
 	// ParamPartSize sets Config.PartSize in bytes.
 	ParamPartSize = "part_size"
+	// ParamMaxSinglePut sets Config.MaxSinglePut in bytes: the largest
+	// request body, above which writes go up as multipart uploads.
+	ParamMaxSinglePut = "max_single_put"
 	// ParamConcurrency sets Config.Concurrency, the parts of one upload
 	// in flight at once.
 	ParamConcurrency = "concurrency"
@@ -148,7 +151,7 @@ func Opener(ctx context.Context, u *url.URL) (filesystem.Driver, error) {
 	if err := filesystem.RejectParams(u, ParamRegion, ParamEndpoint, ParamPathStyle, ParamACL, ParamConditionalWrite, ParamSSE, ParamSSEKMSKeyID, ParamStorageClass, ParamPartSize, ParamPruneEmptyPrefixes,
 		ParamPresignHeaders, ParamSweepUploads, ParamProfile, ParamAccessKeyEnv, ParamSecretKeyEnv, ParamSessionTokenEnv,
 		ParamStorageClasses, ParamTagging, ParamObjectLock, ParamObjectLockMode, ParamObjectLockDays, ParamVersioning, ParamRestore, ParamRestoreTier, ParamSSECKeyEnv, ParamChecksum, ParamMaxRetentionDays, ParamPresignCustomerKey, ParamPresignWithoutChecksum,
-		ParamRoleARN, ParamExternalID, ParamRoleSessionName, ParamRoleDuration, ParamConcurrency, ParamExpectedBucketOwner, ParamRequestPayer); err != nil {
+		ParamRoleARN, ParamExternalID, ParamRoleSessionName, ParamRoleDuration, ParamConcurrency, ParamMaxSinglePut, ParamExpectedBucketOwner, ParamRequestPayer); err != nil {
 		return nil, err
 	}
 	if u.User != nil {
@@ -171,7 +174,7 @@ func Opener(ctx context.Context, u *url.URL) (filesystem.Driver, error) {
 		}
 	}
 	numbers := make(map[string]int64, 2)
-	for _, p := range []string{ParamPartSize, ParamObjectLockDays, ParamMaxRetentionDays, ParamConcurrency} {
+	for _, p := range []string{ParamPartSize, ParamObjectLockDays, ParamMaxRetentionDays, ParamConcurrency, ParamMaxSinglePut} {
 		if raw := q.Get(p); raw != "" {
 			n, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil {
@@ -224,6 +227,7 @@ func Opener(ctx context.Context, u *url.URL) (filesystem.Driver, error) {
 		StorageClass:            types.StorageClass(q.Get(ParamStorageClass)),
 		PartSize:                numbers[ParamPartSize],
 		Concurrency:             int(numbers[ParamConcurrency]),
+		MaxSinglePut:            numbers[ParamMaxSinglePut],
 		ExpectedBucketOwner:     q.Get(ParamExpectedBucketOwner),
 		RequestPayer:            types.RequestPayer(q.Get(ParamRequestPayer)),
 		PruneEmptyPrefixes:      flags[ParamPruneEmptyPrefixes],

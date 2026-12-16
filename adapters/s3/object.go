@@ -123,15 +123,17 @@ func rangeHeader(rng filesystem.ByteRange) string {
 	return "bytes=" + strconv.FormatInt(rng.Offset, 10) + "-" + strconv.FormatInt(rng.Offset+rng.Length-1, 10)
 }
 
-// maxSinglePut is S3's limit on one PutObject: 5 GiB.
+// maxSinglePut is S3's limit on one PutObject: 5 GiB, the largest
+// Config.MaxSinglePut.
 const maxSinglePut = 5 << 30
 
 // Write implements filesystem.Driver through the transfer manager, which
 // sends small bodies as one PUT and streams large or unknown-length bodies
-// as a multipart upload. A write with WriteOptions.SHA256 and a known size
-// (SizeHint, up to maxSinglePut) is one PutObject that S3 verifies (see
+// as a multipart upload in Config.PartSize parts. A write with
+// WriteOptions.SHA256 and a known size (SizeHint, up to
+// Config.MaxSinglePut) is one PutObject that S3 verifies (see
 // putVerified); S3's multipart checksums are per part, so a body of
-// unknown size or over 5 GiB is checked by the Disk alone, as is a write
+// unknown size or over MaxSinglePut is checked by the Disk alone, as is a write
 // whose ChecksumAlgorithm is another one (S3 keeps one checksum per
 // object). The context's RequestOptions add tags, storage class, object
 // lock and checksum settings (see writeSettings). With Config.ObjectLock
@@ -148,7 +150,7 @@ func (d *Driver) Write(ctx context.Context, key string, body io.Reader, opts fil
 	if err != nil {
 		return filesystem.Entry{}, err
 	}
-	if opts.SHA256 != "" && opts.SizeHint > 0 && opts.SizeHint <= maxSinglePut && (ws.checksum == "" || ws.checksum == types.ChecksumAlgorithmSha256) {
+	if opts.SHA256 != "" && opts.SizeHint > 0 && opts.SizeHint <= d.cfg.MaxSinglePut && (ws.checksum == "" || ws.checksum == types.ChecksumAlgorithmSha256) {
 		return d.putVerified(ctx, key, body, opts, ws)
 	}
 	in := &transfermanager.UploadObjectInput{

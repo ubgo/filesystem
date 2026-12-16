@@ -20,7 +20,8 @@ go get github.com/ubgo/filesystem/adapters/s3
 | `SSEKMSKeyFor` | `func(key string) string` | nil | The KMS key per object (by tenant prefix, under a scoped disk's prefix); `""` falls back to `SSEKMSKeyID`; same rules |
 | `ServerSideEncryption` | `types.ServerSideEncryption` | none | Sent on every write, copy and multipart upload |
 | `StorageClass` | `types.StorageClass` | none | Sent on every write, copy and multipart upload |
-| `PartSize` | `int64` | 0 (SDK default, 8 MiB) | Transfer-manager part size |
+| `PartSize` | `int64` | 0 (8 MiB, or `MaxSinglePut` when that is smaller) | Multipart part size; at least 5 MiB and at most `MaxSinglePut` |
+| `MaxSinglePut` | `int64` | 0 (`DefaultMaxSinglePut`, 64 MiB) | The largest request body: a write of a known size up to it is one PutObject (verified by S3 against `WriteOptions.SHA256`), anything larger or of unknown size is a multipart upload streamed in `PartSize` parts. Keep it under any proxy's request body cap (Cloudflare: 100 MB, answered with an HTML 413); 5 MiB to 5 GiB |
 | `Concurrency` | `int` | 0 (SDK default, 5) | Parts of one upload in flight at once; each holds `PartSize` bytes |
 | `ExpectedBucketOwner` | `string` | none | 12-digit account ID sent on every request (`x-amz-expected-bucket-owner`, signed into presigned URLs); S3 refuses the call if another account owns the bucket |
 | `RequestPayer` | `types.RequestPayer` | none | `requester`, sent on every request and signed into presigned URLs, for requester-pays buckets |
@@ -43,7 +44,7 @@ go get github.com/ubgo/filesystem/adapters/s3
 | `PresignWithoutChecksum` | `bool` | `false` | Under a `ChecksumAlgorithm`, declare `Presign` anyway; presigned PUTs then carry no checksum |
 | `ChecksumAlgorithm` | `types.ChecksumAlgorithm` | SDK default | CRC32, CRC32C, CRC64NVME, SHA1 or SHA256, stored and verified by S3 |
 
-`New` returns `CodeInvalidArgument` without `Client` or `Bucket`, for an unknown visibility mode, lock mode, restore tier or checksum algorithm, for a negative `PartSize`, `Concurrency` or `ObjectLockDays`, an `ExpectedBucketOwner` that is not a 12-digit account ID, a `RequestPayer` other than `requester`, a public or unknown `PrivateACL`, for `ObjectLockDays` without `ObjectLock`, and for an SSE-C key together with `ServerSideEncryption` or `SSEKMSKeyID`. `New` sends no request; `(*Driver).CheckBucket(ctx)` verifies that the bucket has the versioning and Object Lock the Config declares (the Opener calls it). `VisibilityModeValues` lists the modes.
+`New` returns `CodeInvalidArgument` without `Client` or `Bucket`, for an unknown visibility mode, lock mode, restore tier or checksum algorithm, for a negative `Concurrency` or `ObjectLockDays`, a `MaxSinglePut` outside 5 MiB to 5 GiB, a `PartSize` under 5 MiB or over `MaxSinglePut`, an `ExpectedBucketOwner` that is not a 12-digit account ID, a `RequestPayer` other than `requester`, a public or unknown `PrivateACL`, for `ObjectLockDays` without `ObjectLock`, and for an SSE-C key together with `ServerSideEncryption` or `SSEKMSKeyID`. `New` sends no request; `(*Driver).CheckBucket(ctx)` verifies that the bucket has the versioning and Object Lock the Config declares (the Opener calls it). `VisibilityModeValues` lists the modes.
 
 ## DSN
 
@@ -62,6 +63,7 @@ go get github.com/ubgo/filesystem/adapters/s3
 | `ParamSSEKMSKeyID` | `sse_kms_key_id` | KMS key ID, ARN or alias ARN | `SSEKMSKeyID` (implies `sse=aws:kms`) |
 | `ParamStorageClass` | `storage_class` | storage class | `StorageClass` |
 | `ParamPartSize` | `part_size` | bytes | `PartSize` |
+| `ParamMaxSinglePut` | `max_single_put` | bytes | `MaxSinglePut` |
 | `ParamConcurrency` | `concurrency` | count | `Concurrency` |
 | `ParamExpectedBucketOwner` | `expected_bucket_owner` | 12-digit account ID | `ExpectedBucketOwner` |
 | `ParamRequestPayer` | `request_payer` | `requester` | `RequestPayer` |
@@ -154,3 +156,7 @@ With `SweepUploads`, `SweepAbandoned(ctx, before)` lists the bucket's unfinished
 ## Tests
 
 `go test ./...` runs the conformance suite (default mode, and ACL mode with tags, storage classes and a versioned bucket) against an in-process gofakes3 behind a proxy that adds ACLs, `If-None-Match`, `Cache-Control`, tags, Object Lock, storage classes and restores, stored checksums and versioned HEAD and copy, plus fault injection for every operation. `task test:s3` (SeaweedFS) and `task test:rustfs` (RustFS) run the suite and the `*AgainstARealStore` feature tests in Docker; set `FILESYSTEM_S3_TEST_DSN` to run them against any other store.
+
+## Behind a proxy that caps request bodies
+
+A self-hosted store (RustFS, MinIO, SeaweedFS) is often reached through a proxy, and the proxy may refuse large request bodies: Cloudflare refuses any body over 100 MB with an HTML `413 Request Entity Too Large` page. The driver never sends a body over `MaxSinglePut` (64 MiB by default): a larger write, verified or not, goes up as a multipart upload in `PartSize` parts (8 MiB by default), streamed from the reader, so memory stays at about `Concurrency` × `PartSize` whatever the object's size. When the proxy's cap is lower, set `MaxSinglePut` (DSN `max_single_put`) under it. An answer that is not S3's (an error status whose body is no S3 error document) is reported with its HTTP status instead of the SDK's XML parse error, and a 413 as `too_large`: `s3: PutObject: the request body was refused as too large (HTTP 413 Request Entity Too Large, ...)`.

@@ -24,3 +24,17 @@ func TestEmptyLockDateMiddlewareRegistered(t *testing.T) {
 		t.Fatalf("deserialize step = %v, want %s registered", stack.Deserialize.List(), emptyLockDateMiddlewareID)
 	}
 }
+
+// TestDefaultRequestBodyLimits: with nothing set, no request body exceeds
+// 64 MiB, under the 100 MB a Cloudflare proxy accepts, and parts are the
+// SDK's 8 MiB.
+func TestDefaultRequestBodyLimits(t *testing.T) {
+	d, err := New(Config{Client: s3.New(s3.Options{Region: "us-east-1"}), Bucket: "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const cloudflareLimit = 100 * 1000 * 1000
+	if d.cfg.MaxSinglePut != DefaultMaxSinglePut || DefaultMaxSinglePut >= cloudflareLimit || d.cfg.PartSize != DefaultPartSize {
+		t.Fatalf("MaxSinglePut %d, PartSize %d; want %d (under %d) and %d", d.cfg.MaxSinglePut, d.cfg.PartSize, DefaultMaxSinglePut, cloudflareLimit, DefaultPartSize)
+	}
+}
