@@ -3,6 +3,8 @@
 
 # Project knowledge (full)
 
+_Pinned rows as of 2026-10-08 17:51 UTC; a row's current text: `lore show --id <id>`._
+
 ## Must rules
 
 <rule id="rul_01a11ca46fc17121804053841d9e30d1" severity="must" trust="0.50">
