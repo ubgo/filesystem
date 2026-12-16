@@ -4,6 +4,13 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+adapters/s3: **[bug fix]** **[behaviour change]** No request body is larger than the new `Config.MaxSinglePut` (DSN `max_single_put`, default `DefaultMaxSinglePut`, 64 MiB): a larger write goes up as a multipart upload. Use case: an app stores database backups in a self-hosted RustFS reached through Cloudflare, which refuses any request body over 100 MB. A write with `WriteOptions.SHA256` and a known size (how an app stores a backup or a content-addressed file) was one PutObject up to S3's 5 GiB, so every backup over 100 MB failed with `StatusCode: 413 ... XML syntax error on line 6: element <hr> closed by </body>` and never reached the bucket.
+
+- A verified write over `MaxSinglePut` is a multipart upload streamed in `PartSize` parts and checked by the Disk's SHA-256 (as a write of unknown size already was); up to `MaxSinglePut` it stays one PutObject that S3 verifies. A write of unknown size is a single PUT only below the smaller of 16 MiB and `MaxSinglePut`.
+- `PartSize` 0 is now 8 MiB or `MaxSinglePut` when smaller (new constants `DefaultPartSize`, `MinPartSize`). `New` refuses a `MaxSinglePut` outside 5 MiB to 5 GiB and a `PartSize` under 5 MiB or over `MaxSinglePut` (a part under 5 MiB failed at upload time before).
+- An error status whose body is not an S3 error document (a proxy's HTML page) is reported as `s3: <operation>: HTTP <status> <text> with a body that is not an S3 error ...` instead of the SDK's XML parse error; the SDK error stays in the chain. HTTP 413 maps to `too_large` with the text `the request body was refused as too large (HTTP 413 Request Entity Too Large ...)`.
+- Tests: a proxy that answers bodies over a limit with Cloudflare's 413 page, in front of the in-process fake and, under `task test:rustfs`, in front of RustFS (multipart, a conditional completion, the content read back).
+
 ## core v0.1.5 (2026-12-13)
 
 upload: **[bug fix]** **[security]** A chunked upload (`upload.Chunked`, Dropzone or Resumable.js chunks) is checked against the size the client declared by the bytes its chunks hold, not by the stored file. Use case: an app that accepts SVG logos through `contrib/svg` (whose `Process` sanitizes and rewrites the file) and uploads them with a chunking widget refused every SVG with "the chunks add up to 298 bytes, not the declared 250", because the check compared the sanitized file with the client's file. Any `Policy.Process` that changes the size (a sanitizer, a re-encoder, a converter) hit the same refusal for chunked uploads, while single-request uploads worked.

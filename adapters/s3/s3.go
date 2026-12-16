@@ -106,6 +106,17 @@ type Config struct {
 	// on a fast link; lower it to bound memory on a small machine, since
 	// each part in flight holds PartSize bytes.
 	Concurrency int
+	// MaxSinglePut is the largest request body the driver sends: a write
+	// of a known size up to it is one PutObject (checked by S3 against
+	// WriteOptions.SHA256 when that is set), and anything larger or of
+	// unknown size goes up as a multipart upload streamed in parts no
+	// larger than it, so the whole body is never held in memory. 0 means
+	// DefaultMaxSinglePut (64 MiB), under the 100 MB request body limit of
+	// a Cloudflare proxy in front of a self-hosted store, which answers a
+	// larger body with an HTML 413 page. It must be at least MinPartSize
+	// and at most 5 GiB, and PartSize may not exceed it. Raise it only
+	// when nothing between the driver and the store caps request bodies.
+	MaxSinglePut int64
 	// ExpectedBucketOwner is the AWS account ID that must own the bucket:
 	// sent on every request (x-amz-expected-bucket-owner, which a
 	// presigned URL carries in its signed query), so S3 refuses the call
@@ -250,6 +261,9 @@ func New(cfg Config) (*Driver, error) {
 	if cfg.PartSize < 0 || cfg.Concurrency < 0 {
 		return nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "s3: negative PartSize or Concurrency")
 	}
+	if err := requestBodyLimits(&cfg); err != nil {
+		return nil, err
+	}
 	if err := validateRequestHeaders(&cfg); err != nil {
 		return nil, err
 	}
@@ -275,14 +289,51 @@ func New(cfg Config) (*Driver, error) {
 		client:    client,
 		presigner: s3.NewPresignClient(client, clockSigning(client, cfg.Clock)),
 		transfer: transfermanager.New(client, func(o *transfermanager.Options) {
-			if cfg.PartSize > 0 {
-				o.PartSizeBytes = cfg.PartSize
-			}
+			o.PartSizeBytes = cfg.PartSize
+			// A body below the threshold is one PutObject: never above
+			// MaxSinglePut, never above the SDK's default either, since
+			// the transfer manager buffers that much before it decides.
+			o.MultipartUploadThreshold = min(cfg.MaxSinglePut, multipartThreshold)
 			if cfg.Concurrency > 0 {
 				o.Concurrency = cfg.Concurrency
 			}
 		}),
 	}, nil
+}
+
+// Request body sizes of Config.MaxSinglePut and Config.PartSize.
+const (
+	// DefaultMaxSinglePut is Config.MaxSinglePut when it is 0: 64 MiB,
+	// well under the 100 MB request body limit of a Cloudflare proxy.
+	DefaultMaxSinglePut int64 = 64 << 20
+	// MinPartSize is S3's smallest multipart part (all but the last).
+	MinPartSize int64 = 5 << 20
+	// DefaultPartSize is Config.PartSize when it is 0 and MaxSinglePut
+	// allows it: the SDK's 8 MiB.
+	DefaultPartSize int64 = 8 << 20
+	// multipartThreshold is the transfer manager's own threshold (16
+	// MiB): a smaller MaxSinglePut lowers it.
+	multipartThreshold int64 = 16 << 20
+)
+
+// requestBodyLimits fills the defaults of cfg.MaxSinglePut and
+// cfg.PartSize and checks that no request body can exceed MaxSinglePut.
+func requestBodyLimits(cfg *Config) error {
+	switch {
+	case cfg.MaxSinglePut == 0:
+		cfg.MaxSinglePut = DefaultMaxSinglePut
+	case cfg.MaxSinglePut < MinPartSize || cfg.MaxSinglePut > maxSinglePut:
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "s3: MaxSinglePut %d is outside %d (5 MiB, S3's smallest part) to %d (5 GiB)", cfg.MaxSinglePut, MinPartSize, int64(maxSinglePut))
+	}
+	switch {
+	case cfg.PartSize == 0:
+		cfg.PartSize = min(DefaultPartSize, cfg.MaxSinglePut)
+	case cfg.PartSize < MinPartSize:
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "s3: PartSize %d is under S3's smallest part, %d (5 MiB)", cfg.PartSize, MinPartSize)
+	case cfg.PartSize > cfg.MaxSinglePut:
+		return filesystem.Errorf(filesystem.CodeInvalidArgument, "s3: PartSize %d exceeds MaxSinglePut %d: each part is one request body", cfg.PartSize, cfg.MaxSinglePut)
+	}
+	return nil
 }
 
 // DefaultMaxRetention is Config.MaxRetention when it is 0: ten years, above
@@ -418,6 +469,9 @@ func mapErr(err error) error {
 	code := filesystem.CodeUnknown
 	var api smithy.APIError
 	var resp *awshttp.ResponseError
+	if foreign := foreignAnswer(err); foreign != nil {
+		err = foreign
+	}
 	switch {
 	case errors.As(err, &api) && api.ErrorCode() == errInvalidObjectState:
 		return filesystem.NewError(filesystem.CodeConflict, fmt.Errorf("%w: %w", ErrArchived, err))
@@ -445,6 +499,52 @@ func mapErr(err error) error {
 	return e
 }
 
+// foreignAnswer is the error for an answer that is not S3's: an error
+// status whose body is no S3 error document, such as the HTML page a proxy
+// in front of the store sends (Cloudflare answers a request body over 100
+// MB with an HTML 413), so the SDK found no S3 error code in it and
+// reports an XML syntax error instead; this
+// names the HTTP status instead, and a 413 as a body refused as too large
+// (codeForStatus makes it CodeTooLarge). It is nil for any other error.
+// The SDK error stays in the chain (errors.As), only its text is replaced.
+func foreignAnswer(err error) error {
+	var resp *awshttp.ResponseError
+	var api smithy.APIError
+	if !errors.As(err, &resp) || errors.As(err, &api) {
+		return nil
+	}
+	r := httpResponse(resp)
+	if r == nil || r.StatusCode < http.StatusMultipleChoices {
+		return nil
+	}
+	op := "request"
+	var oe *smithy.OperationError
+	if errors.As(err, &oe) {
+		op = oe.Operation()
+	}
+	status := fmt.Sprintf("HTTP %d %s", r.StatusCode, http.StatusText(r.StatusCode))
+	if r.StatusCode == http.StatusRequestEntityTooLarge {
+		return &answerError{
+			msg: "s3: " + op + ": the request body was refused as too large (" + status + ", answered by something in front of the store, not by S3); " +
+				"a proxy such as Cloudflare caps request bodies (100 MB), so keep Config.MaxSinglePut and PartSize under its limit",
+			err: err,
+		}
+	}
+	return &answerError{
+		msg: "s3: " + op + ": " + status + " with a body that is not an S3 error (answered by something in front of the store, such as a proxy)",
+		err: err,
+	}
+}
+
+// answerError replaces the text of an SDK error and keeps it in the chain.
+type answerError struct {
+	msg string
+	err error
+}
+
+func (e *answerError) Error() string { return e.msg }
+func (e *answerError) Unwrap() error { return e.err }
+
 // httpResponse is the HTTP response behind an SDK response error, or nil
 // when the SDK's wrapper carries none (an error built by middleware rather
 // than from a real answer). resp and its inner smithy error are non-nil:
@@ -464,6 +564,8 @@ func codeForStatus(status int) filesystem.Code {
 		return filesystem.CodeExists
 	case status == http.StatusForbidden:
 		return filesystem.CodePermission
+	case status == http.StatusRequestEntityTooLarge:
+		return filesystem.CodeTooLarge
 	case status == http.StatusTooManyRequests || status >= http.StatusInternalServerError:
 		return filesystem.CodeUnavailable
 	}
