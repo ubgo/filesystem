@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## adapters/s3 v0.1.2 (2026-12-16)
+
 adapters/s3: **[bug fix]** **[behaviour change]** No request body is larger than the new `Config.MaxSinglePut` (DSN `max_single_put`, default `DefaultMaxSinglePut`, 64 MiB): a larger write goes up as a multipart upload. Use case: an app stores database backups in a self-hosted RustFS reached through Cloudflare, which refuses any request body over 100 MB. A write with `WriteOptions.SHA256` and a known size (how an app stores a backup or a content-addressed file) was one PutObject up to S3's 5 GiB, so every backup over 100 MB failed with `StatusCode: 413 ... XML syntax error on line 6: element <hr> closed by </body>` and never reached the bucket.
 
 - A verified write over `MaxSinglePut` is a multipart upload streamed in `PartSize` parts and checked by the Disk's SHA-256 (as a write of unknown size already was); up to `MaxSinglePut` it stays one PutObject that S3 verifies. A write of unknown size is a single PUT only below the smaller of 16 MiB and `MaxSinglePut`.
