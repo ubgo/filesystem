@@ -2,6 +2,14 @@
 
 A records plugin that stores a focal point per file (the face in a portrait, the product in a scene) as two fractions in its metadata, so variants declared with `imaging.GravityFocal` crop around it. The guide is [Image variants: focal points](../../../docs/plugins/variants.md#focal-points-and-format-negotiation).
 
+## Install
+
+```sh
+go get github.com/ubgo/filesystem/contrib/imaging/focal
+```
+
+The package is its own module (since `contrib/imaging` v0.1.7), which requires the core module, `contrib/imaging` v0.1.7 or later, `contrib/imaging/variants`, the `records` module and `github.com/ubgo/sqlb`. Until v0.1.6 it was part of the `contrib/imaging` module, which made every application that only resizes images require sqlb and a SQL driver too; see [Upgrading from contrib/imaging v0.1.6](../README.md#upgrading-from-contribimaging-v016).
+
 ## Wire it
 
 ```go

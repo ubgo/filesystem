@@ -4,6 +4,16 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## contrib/imaging v0.1.7, contrib/imaging/variants v0.1.0, contrib/imaging/dimensions v0.1.0, contrib/imaging/focal v0.1.0, contrib/imaging/webp v0.1.2, avif v0.1.2, heic v0.1.2, icc v0.1.2, contrib/svg/raster v0.1.2 (2026-12-28)
+
+contrib/imaging: the records plugins `variants`, `dimensions` and `focal` are Go modules of their own, with the same import paths, so `contrib/imaging` no longer requires `records`, sqlb, sqlb's migrate module or any SQL driver. Use case: an app that keeps its own data in SQLite through sqlb v0.1.1 and modernc.org/sqlite v1.42.2 adds image resizing and WebP thumbnails with `contrib/imaging` and `contrib/imaging/webp`. Nothing of the image code touches a database, but `contrib/imaging` v0.1.6's `go.mod` required sqlb v0.1.11, sqlb's migrate module and modernc.org/sqlite v1.60.1 for its plugin packages, so `go get` moved the app's own database library and driver to those versions, and the codec modules (which require `contrib/imaging`) did the same.
+
+- **Upgrade, `go.mod` only, no code change:** an app that uses only the image code moves `contrib/imaging` to v0.1.7 (and the codec modules to the versions above) and runs `go mod tidy`; an app that imports `variants`, `dimensions` or `focal` also adds those modules at v0.1.0, which `go mod tidy` finds by itself. Each plugin module requires `contrib/imaging` v0.1.7 or later, so the package is never in two modules of one build (an ambiguous import). Versions that v0.1.6 raised in an app's own `go.mod` stay raised until the app moves them back. Details: [Upgrading from contrib/imaging v0.1.6](contrib/imaging/README.md#upgrading-from-contribimaging-v016).
+- The codec modules `webp`, `avif`, `heic` and `icc`, and `contrib/svg/raster`, require `contrib/imaging` v0.1.7: they required v0.1.1 or v0.1.6, which brought the database modules with them.
+- Guards: `contrib/imaging`'s `deps_test.go` fails when its `go.mod` requires sqlb, `records` or a SQL driver (direct or indirect) or when any file of the module, tests included, imports one; the codec modules' guards also fail when their `go.mod` requires a `contrib/imaging` older than v0.1.7.
+- `task test:engines` runs the three plugin modules on SQLite, Postgres and MySQL in place of `contrib/imaging`.
+- webp: the README and package doc say when the system libwebp is loaded: once at program start on Linux, macOS and Windows, also with `CGO_ENABLED=0`, and only `-tags nodynamic` turns it off.
+
 ## adapters/s3 v0.1.3 (2026-12-28)
 
 adapters/s3: `OpenWithKeys(ctx, u, Keys)` opens an S3 DSN with an access key pair the application holds itself, and `Keys.Provider()` gives the same keys as an `aws.CredentialsProvider` for a client built by hand. Use case: a notes app lets each workspace connect its own Cloudflare R2, S3 or MinIO bucket and keeps each workspace's key pair encrypted in its database. The opener only read keys from environment variables named in the DSN, which cannot hold one pair per workspace, so the app had to rebuild the opener's DSN parsing (region, endpoint, path style, flags) around its own `*s3.Client`, and the SDK's static provider prints its keys when the client is logged.

@@ -24,7 +24,8 @@ The core module holds everything that needs only the standard library: the `Disk
 | Azure Blob Storage (and Azurite) | `github.com/ubgo/filesystem/adapters/azure` |
 | SFTP servers | `github.com/ubgo/filesystem/adapters/sftp` |
 | Files as database rows, attachments, trash, and the plugins (audit, folders, quota, share, tags, versions, HTTP endpoints) | `github.com/ubgo/filesystem/records`, plus `github.com/ubgo/sqlb` and a SQL driver (step 4) |
-| Image resizing, variants, dimensions, stripping EXIF and GPS | `github.com/ubgo/filesystem/contrib/imaging` |
+| Image resizing, cropping, stripping EXIF and GPS (no database module) | `github.com/ubgo/filesystem/contrib/imaging` |
+| Image variants, stored dimensions, focal points (records plugins) | `github.com/ubgo/filesystem/contrib/imaging/variants`, `.../dimensions`, `.../focal` |
 | OpenTelemetry traces and metrics | `github.com/ubgo/filesystem/contrib/otel` |
 | Resumable uploads (tus) | `github.com/ubgo/filesystem/contrib/tus` |
 | The `fs` command-line tool | `go install github.com/ubgo/filesystem/cmd/fs@latest` (see [the CLI page](../integrations/cli.md)) |

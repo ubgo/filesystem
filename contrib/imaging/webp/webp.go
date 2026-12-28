@@ -10,7 +10,9 @@
 //     .dll), the library uses it instead of the compiled-in Go code, so
 //     output bytes can differ between machines. Build with
 //     -tags nodynamic to always use the pure-Go code; Native reports
-//     which one runs.
+//     which one runs. The attempt is made once, in the codec's init, on
+//     Linux, macOS and Windows, even with CGO_ENABLED=0 (purego makes the
+//     program dynamically linked); no setting in code turns it off.
 //   - Importing it registers "webp" with the standard image package
 //     (image.Decode), as most codec packages do.
 package webp

@@ -101,8 +101,9 @@ flowchart LR
     sftp["adapters/sftp"] --> core
     records["records<br/>+ audit, folders, quota, share, tags,<br/>versions, recordshttp"] --> core
     records --> sqlb["github.com/ubgo/sqlb"]
-    imaging["contrib/imaging<br/>+ variants, dimensions"] --> core
-    imaging --> records
+    imaging["contrib/imaging"] --> core
+    imgplugins["contrib/imaging/variants,<br/>dimensions, focal"] --> imaging
+    imgplugins --> records
     codecs["contrib/imaging/webp, avif, heic<br/>(pure Go by default)"] --> imaging
     media["contrib/video, pdf<br/>(ffmpeg, Poppler)"] --> records
     svg["contrib/svg"] --> core
@@ -243,7 +244,8 @@ A records plugin is any value with a `Name`; each capability is an optional inte
 | `filesystem/records/acl` | records | Read, write and admin grants (or your own levels, `WithLevels`) on files, folders and your own containers (`WithContainers`), inherited down a folder tree, optionally expiring, deny grants (`WithDeny`), with an authorizer for recordshttp |
 | `filesystem/records/uploadsessions` | records | Upload sessions kept in the database (only a hash of each token's secret), so they survive a restart and are shared by every instance |
 | `filesystem/records/locks` | records | Check-out locks with expiry: only the holder may replace, trash or purge a locked file until it unlocks, the lock expires or it is broken; WebDAV-style lock tokens (`TokenHolder`); shared locks with several holders (`WithSharedLocks`) |
-| `filesystem/contrib/imaging` | own module | Safe pure-Go resizing (pixel-bomb guard, EXIF orientation, re-encoding), fit, fill (with gravity), pad and user-chosen crops, header-only `Probe`, `Sanitize` (an upload processor that strips EXIF and GPS), and records plugins for named, cached image variants (generated on first request, or eagerly after an upload commits, with 2x/3x densities and their `srcset`) and for stored image dimensions; variants on any disk (`WithLocation`) |
+| `filesystem/contrib/imaging` | own module | Safe pure-Go resizing (pixel-bomb guard, EXIF orientation, re-encoding), fit, fill (with gravity), pad and user-chosen crops, header-only `Probe`, `Sanitize` (an upload processor that strips EXIF and GPS); requires no database module |
+| `filesystem/contrib/imaging/variants`, `dimensions`, `focal` | own modules | Records plugins for named, cached image variants (generated on first request, or eagerly after an upload commits, with 2x/3x densities and their `srcset`, on any disk with `WithLocation`), stored image dimensions and focal points |
 | `filesystem/contrib/otel` | own module | OpenTelemetry tracing and metrics interceptors |
 | `filesystem/contrib/keynorm` | own module | Unicode NFC key normalisation for `WithKeyNormalizer`, so composed and decomposed spellings name one object |
 | `filesystem/contrib/imaging/placeholder` | contrib/imaging | Generated fallback avatars: initials or an identicon, with a cache-friendly handler |

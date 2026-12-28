@@ -15,12 +15,12 @@ require (
 	github.com/johannesboyne/gofakes3 v1.2.0
 	github.com/ncruces/go-sqlite3/gormlite v0.34.0
 	github.com/pkg/sftp v1.13.11
-	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem v0.1.4
 	github.com/ubgo/filesystem/adapters/azure v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/adapters/gcs v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/adapters/s3 v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/adapters/sftp v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/imaging v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/imaging v0.1.7
 	github.com/ubgo/filesystem/contrib/otel v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/tus v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/jobs v0.0.0-00010101000000-000000000000
@@ -136,6 +136,9 @@ require (
 	github.com/ubgo/filesystem/contrib/crypt v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/ent v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/gorm v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/imaging/dimensions v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/imaging/focal v0.0.0-00010101000000-000000000000
+	github.com/ubgo/filesystem/contrib/imaging/variants v0.1.0
 	github.com/ubgo/filesystem/contrib/keynorm v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/notify v0.1.0
 	github.com/ubgo/filesystem/contrib/notify/eventgrid v0.0.0-00010101000000-000000000000
@@ -225,3 +228,9 @@ replace github.com/ubgo/filesystem/contrib/notify/sqs => ../contrib/notify/sqs
 replace github.com/ubgo/filesystem/contrib/notify/pubsub => ../contrib/notify/pubsub
 
 replace github.com/ubgo/filesystem/contrib/notify/eventgrid => ../contrib/notify/eventgrid
+
+replace github.com/ubgo/filesystem/contrib/imaging/variants => ../contrib/imaging/variants
+
+replace github.com/ubgo/filesystem/contrib/imaging/dimensions => ../contrib/imaging/dimensions
+
+replace github.com/ubgo/filesystem/contrib/imaging/focal => ../contrib/imaging/focal

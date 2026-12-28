@@ -5,7 +5,7 @@ You will have the width and height of every uploaded image stored on its file ro
 ## Before you start
 
 - A [records Store](../records/README.md). The plugin has no table: it writes two keys, `width` and `height`, into the file's `Metadata` (the `metadata` column of `fs_files`).
-- The plugin is in the `contrib/imaging` module: `go get github.com/ubgo/filesystem/contrib/imaging`.
+- The plugin is its own module and brings `contrib/imaging`: `go get github.com/ubgo/filesystem/contrib/imaging/dimensions`. Up to `contrib/imaging` v0.1.6 it was part of that module; [upgrading](../../contrib/imaging/README.md#upgrading-from-contribimaging-v016) needs only `go.mod` changes.
 - The example is [`examples/records-dimensions`](../../examples/records-dimensions): a SQLite Store over a memory disk. `go run ./records-dimensions` in `examples/` prints every step below; `go test ./records-dimensions` runs them.
 
 What it measures: files whose content type is one of `dimensions.RasterTypes` (`image/jpeg`, `image/png`, `image/gif`, `image/webp`, `image/bmp`, `image/tiff`). SVG and every other type are left alone. Only the first `imaging.ProbeBytes` (128 KiB) of the object are read, and the header is parsed without decoding pixels, so a pixel bomb costs nothing. Dimensions are as displayed: a portrait phone photo stored sideways with an EXIF rotation reports its portrait size.
