@@ -61,7 +61,7 @@ tasks:
         cmd: cd {{.ITEM}} && testlock go test ./...
       # The codec modules use a system library when one is installed; this
       # run forces their built-in pure-Go code, so both backends are tested.
-      - for: [contrib/imaging/webp, contrib/imaging/avif, contrib/imaging/heic]
+      - for: [contrib/imaging/avif, contrib/imaging/heic]
         cmd: cd {{.ITEM}} && testlock go test -tags nodynamic ./...
 
   vet:

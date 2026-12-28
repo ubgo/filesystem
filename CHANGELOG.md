@@ -4,6 +4,16 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## contrib/imaging/webp v0.1.3 (2026-12-28)
+
+contrib/imaging/webp: **[bug fix]** **[behaviour change]** The module no longer imports `github.com/gen2brain/webp` or `github.com/ebitengine/purego`: it carries gen2brain/webp's pure-Go codec (libwebp translated to Go) in `internal/codec`, without the part that loads a system libwebp. Use case: an app built with `CGO_ENABLED=0` and `go install`, run in an Alpine or scratch container, makes WebP thumbnails. With v0.1.2 the binary was dynamically linked anyway, because purego links the dynamic loader into every program that imports it, so it exited with `exec /app: no such file or directory` (status 255) before `main`. Only `-tags nodynamic` avoided that, and a module cannot set build tags for the programs that use it.
+
+- Output is unchanged from v0.1.2 built with `-tags nodynamic`: `golden_test.go` pins the SHA-256 of 51 outputs (opaque, transparent and noisy images through every encoder setting, and an animated and an EXIF-rotated file decoded) recorded from that build. A machine that had a system libwebp installed got that library's output from v0.1.2 and gets the built-in codec's from v0.1.3.
+- `Native()` stays and is always `false`; `-tags nodynamic` changes nothing for this module.
+- The copy is gen2brain/webp v0.6.4 (commit `3dcf526886104be4bfe266de93ebcd22923bcc70`), recorded in `internal/codec/upstream.go`; `internal/scripts/webp-vendor.sh <version>` makes the next one. Its MIT licence and libwebp's BSD licence are in `internal/codec` and `NOTICE`.
+- Guards (`static_test.go`): `go list -deps` of the module and of a program using it holds neither purego nor gen2brain/webp, its `go.mod` requires neither, and a `CGO_ENABLED=0` Linux build of that program has no `PT_INTERP` or `PT_DYNAMIC` header and needs no shared library. `deps_test.go` lets the copied codec import only the standard library. The program runs in `alpine:3.21` and in an empty (scratch) image; the v0.1.2 build of it exits 255 in both.
+- `contrib/imaging/avif` and `contrib/imaging/heic` still import purego through their codecs and need `-tags nodynamic` for a static binary; they are unchanged.
+
 ## contrib/imaging v0.1.7, contrib/imaging/variants v0.1.0, contrib/imaging/dimensions v0.1.0, contrib/imaging/focal v0.1.0, contrib/imaging/webp v0.1.2, avif v0.1.2, heic v0.1.2, icc v0.1.2, contrib/svg/raster v0.1.2 (2026-12-28)
 
 contrib/imaging: the records plugins `variants`, `dimensions` and `focal` are Go modules of their own, with the same import paths, so `contrib/imaging` no longer requires `records`, sqlb, sqlb's migrate module or any SQL driver. Use case: an app that keeps its own data in SQLite through sqlb v0.1.1 and modernc.org/sqlite v1.42.2 adds image resizing and WebP thumbnails with `contrib/imaging` and `contrib/imaging/webp`. Nothing of the image code touches a database, but `contrib/imaging` v0.1.6's `go.mod` required sqlb v0.1.11, sqlb's migrate module and modernc.org/sqlite v1.60.1 for its plugin packages, so `go get` moved the app's own database library and driver to those versions, and the codec modules (which require `contrib/imaging`) did the same.

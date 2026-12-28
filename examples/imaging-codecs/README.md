@@ -11,7 +11,7 @@ go test .
 CGO_ENABLED=0 go test .
 ```
 
-It needs no network, no cgo and no environment variables. The WebP and AVIF codecs are WebAssembly builds run by wazero, so the program builds with `CGO_ENABLED=0`. When a system libwebp or libavif is installed, the codecs load it instead (`webp.Native()` and `avif.Native()` report it); build with `-tags nodynamic` to always use the built-in code. The output below is the same either way, because it prints dimensions and colours, not bytes.
+It needs no network, no cgo and no environment variables. The WebP and AVIF codecs are WebAssembly builds run by wazero, so the program builds with `CGO_ENABLED=0`. When a system libavif is installed, the AVIF codec loads it instead (`avif.Native()` reports it); build with `-tags nodynamic` to always use the built-in code. The WebP codec never loads a system libwebp. The output below is the same either way, because it prints dimensions and colours, not bytes.
 
 ## What it does
 

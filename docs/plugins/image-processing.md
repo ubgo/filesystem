@@ -41,13 +41,13 @@ A `Decoder` has a `Name`, a `Match(head []byte)` that recognises the format from
 ## Codec modules: WebP, AVIF, HEIC
 
 > [!IMPORTANT]
-> By default the libraries under these modules load a system libwebp, libavif or libheif when one is installed and use it instead of their built-in pure-Go code, so the same program can produce different bytes on different machines. Build and test with `-tags nodynamic` to always use the pure-Go code; `webp.Native()`, `avif.Native()` and `heic.Native()` report which one is running. The modules' tests pass under both, because they compare decoded pixels within a tolerance.
+> By default the libraries under the AVIF and HEIC modules load a system libavif or libheif when one is installed and use it instead of their built-in pure-Go code, so the same program can produce different bytes on different machines, and they link `github.com/ebitengine/purego`, which makes even a `CGO_ENABLED=0` Linux program dynamically linked (it does not start on Alpine or in a scratch image). Build and test with `-tags nodynamic` to always use the pure-Go code; `avif.Native()` and `heic.Native()` report which one is running. The WebP module (v0.1.3 and later) carries only its pure-Go code: it never loads a system libwebp, needs no tag, and `webp.Native()` is always `false`.
 
 Three modules add formats the standard library cannot handle. Each is its own Go module, so an application that does not import one never downloads its dependency. All three are pure Go: no cgo, no C compiler.
 
 | Module | Adds | Built on |
 |---|---|---|
-| `contrib/imaging/webp` | WebP output (`webp.Encoder(webp.Options{Lossless, Method})`) and a WebP decoder that also reads animated files (first frame) and EXIF-rotated photos | `github.com/gen2brain/webp`, libwebp translated to Go |
+| `contrib/imaging/webp` | WebP output (`webp.Encoder(webp.Options{Lossless, Method})`) and a WebP decoder that also reads animated files (first frame) and EXIF-rotated photos the pure-Go code of `github.com/gen2brain/webp` (libwebp translated to Go), copied into the module without its system-library loader |
 | `contrib/imaging/avif` | AVIF output (`avif.Encoder(avif.Options{Speed, Lossless})`) and input | `github.com/gen2brain/avif`, libavif compiled to WebAssembly and run by wazero |
 | `contrib/imaging/heic` | HEIC input (iPhone photos); there is no HEIC encoder | `github.com/gen2brain/heic`, a decoder compiled to WebAssembly and run by wazero |
 
@@ -136,8 +136,8 @@ Check: each module's `go test` runs these as Go examples. The WebP one prints `i
 
 What to know about the underlying libraries:
 
-- **A system library wins when present.** When the program can load a system libwebp, libavif or libheif (a `.so`, `.dylib` or `.dll`), the library uses it instead of the built-in code, so output bytes can differ between machines. Build with `-tags nodynamic` to always use the built-in code. `webp.Native()`, `avif.Native()` and `heic.Native()` report which one runs.
-- **FreeBSD needs the tag.** On FreeBSD without cgo, the WebP and AVIF modules build only with `-tags nodynamic`.
+- **A system library wins when present (AVIF, HEIC).** When the program can load a system libavif or libheif (a `.so`, `.dylib` or `.dll`), the library uses it instead of the built-in code, so output bytes can differ between machines. Build with `-tags nodynamic` to always use the built-in code. `avif.Native()` and `heic.Native()` report which one runs. The WebP module never loads a system libwebp (since v0.1.3), so its output is the same everywhere without a tag.
+- **FreeBSD needs the tag for AVIF.** On FreeBSD without cgo, the AVIF module builds only with `-tags nodynamic`.
 - **They register with image.Decode.** Importing a module registers its format with the standard `image` package, as most codec packages do. `contrib/imaging` itself registers nothing.
 - **Probe reports the stored size.** AVIF and WebP files decode upright, but `Probe` reports the stored size, before an `irot` box or EXIF rotation turns it. HEIC decodes upright too.
 - **Tolerances.** Lossy WebP, AVIF and HEIC subsample colour, so a flat colour comes back within a few levels. The tests check decoded pixels against the source within such a tolerance, and lossless WebP and AVIF exactly.
@@ -360,7 +360,8 @@ The declared type must be an image type other than SVG and the extension a dot a
 ## Pitfalls
 
 - `unsupported: imaging: no encoder for webp` (or avif): the Pipeline in use lacks the codec. Every place that processes must get the same Pipeline: `variants.WithProcessor`, `dimensions.WithProcessor`, `imaging.WithPipeline` for `Sanitize`, `imaging.WithProber` for `CheckDimensions`. The package-level `imaging.Process` uses the default Pipeline, which never has codec modules.
-- Different bytes on different machines: a system libwebp, libavif or libheif was loaded. Build with `-tags nodynamic` where reproducible output matters (golden tests, content-addressed variants).
+- Different bytes on different machines: a system libavif or libheif was loaded (or a WebP module older than v0.1.3 loaded libwebp). Build with `-tags nodynamic` where reproducible output matters (golden tests, content-addressed variants).
+- A `CGO_ENABLED=0` program exits with `exec ...: no such file or directory` on Alpine or in a scratch image: a module in it links `github.com/ebitengine/purego` (`go list -deps` shows it): the AVIF or HEIC module without `-tags nodynamic`, or a WebP module older than v0.1.3.
 - Phone photos look washed out after a resize: the colour profile was dropped. Add `WithColourManagement(icc.ToSRGB)`.
 - AVIF variants make the first page view slow: encoding takes seconds. Make them eager (`variants.WithEager`).
 - HEIC uploads have no dimensions recorded: give the dimensions plugin the HEIC Pipeline with `dimensions.WithProcessor(p, heic.ContentType)`.

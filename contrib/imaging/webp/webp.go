@@ -1,20 +1,15 @@
 // Package webp adds WebP output (and a WebP decoder with animation-safe
-// EXIF handling) to an imaging.Pipeline, with the libwebp encoder compiled
-// to Go (github.com/gen2brain/webp): no cgo.
+// EXIF handling) to an imaging.Pipeline, with libwebp compiled to Go: no
+// cgo, and no system library.
 //
 //	p := imaging.NewPipeline(imaging.WithEncoder(webp.Encoder()), imaging.WithDecoder(webp.Decoder()))
 //
-// Two properties of the underlying library to know:
-//
-//   - When the program can load a system libwebp (libwebp.so, .dylib or
-//     .dll), the library uses it instead of the compiled-in Go code, so
-//     output bytes can differ between machines. Build with
-//     -tags nodynamic to always use the pure-Go code; Native reports
-//     which one runs. The attempt is made once, in the codec's init, on
-//     Linux, macOS and Windows, even with CGO_ENABLED=0 (purego makes the
-//     program dynamically linked); no setting in code turns it off.
-//   - Importing it registers "webp" with the standard image package
-//     (image.Decode), as most codec packages do.
+// The codec is the pure-Go code of github.com/gen2brain/webp, copied into
+// this module (internal/codec) without its loader for a system libwebp, so
+// a CGO_ENABLED=0 program stays statically linked and the output bytes are
+// the same on every machine, with no build tag. Importing the package
+// registers "webp" with the standard image package (image.Decode), as most
+// codec packages do.
 package webp
 
 import (
@@ -22,14 +17,13 @@ import (
 	"image"
 	"io"
 
-	gowebp "github.com/gen2brain/webp"
-
 	"github.com/ubgo/filesystem/contrib/imaging"
+	"github.com/ubgo/filesystem/contrib/imaging/webp/internal/codec"
 )
 
 // DefaultMethod is the encoder's speed/size trade-off, 0 (fast) to 6
 // (smallest): 4, libwebp's own default.
-const DefaultMethod = gowebp.DefaultMethod
+const DefaultMethod = codec.DefaultMethod
 
 // Options configure the encoder.
 type Options struct {
@@ -66,7 +60,7 @@ func (encoder) Format() imaging.Format { return imaging.FormatWebP }
 
 // Encode writes img as WebP at quality (1 to 100), or lossless.
 func (e encoder) Encode(w io.Writer, img image.Image, quality int) error {
-	return gowebp.Encode(w, img, gowebp.Options{Quality: quality, Lossless: e.o.Lossless, Method: e.o.Method})
+	return codec.Encode(w, img, codec.Options{Quality: quality, Lossless: e.o.Lossless, Method: e.o.Method})
 }
 
 // maxMethod is libwebp's slowest, smallest method.
@@ -76,11 +70,11 @@ const maxMethod = 6
 // adds to the encoder's own (either makes the output lossless), and its
 // Effort, 1 to imaging.MaxEffort, replaces Method, scaled onto 0..6.
 func (e encoder) EncodeTuned(w io.Writer, img image.Image, s imaging.EncodeSettings) error {
-	o := gowebp.Options{Quality: s.Quality, Lossless: e.o.Lossless || s.Lossless, Method: e.o.Method}
+	o := codec.Options{Quality: s.Quality, Lossless: e.o.Lossless || s.Lossless, Method: e.o.Method}
 	if s.Effort > 0 {
 		o.Method = methodFor(s.Effort)
 	}
-	return gowebp.Encode(w, img, o)
+	return codec.Encode(w, img, o)
 }
 
 // methodFor scales an effort of 1..imaging.MaxEffort onto WebP's methods
@@ -102,12 +96,13 @@ func (decoder) Match(head []byte) bool {
 	return len(head) >= headerBytes && bytes.HasPrefix(head, []byte(riffTag)) && string(head[webpTagAt:headerBytes]) == webpTag
 }
 
-func (decoder) DecodeConfig(r io.Reader) (image.Config, error) { return gowebp.DecodeConfig(r) }
+func (decoder) DecodeConfig(r io.Reader) (image.Config, error) { return codec.DecodeConfig(r) }
 
 func (decoder) Decode(r io.Reader) (image.Image, error) {
-	return gowebp.Decode(r, gowebp.Options{AutoRotate: true})
+	return codec.Decode(r, codec.Options{AutoRotate: true})
 }
 
-// Native reports whether the library uses a system libwebp rather than
-// its compiled-in Go code (see the package documentation).
-func Native() bool { return gowebp.Dynamic() == nil }
+// Native reports whether a system libwebp is in use. It is always false
+// since v0.1.3: the module carries only the compiled-in Go code. It stays
+// so that programs which check it keep building.
+func Native() bool { return false }
