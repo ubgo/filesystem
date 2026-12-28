@@ -20,13 +20,13 @@ replace (
 )
 
 require (
-	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem v0.1.4
 	github.com/ubgo/filesystem/contrib/audio v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/imaging v0.1.1
+	github.com/ubgo/filesystem/contrib/imaging v0.1.7
 	github.com/ubgo/filesystem/contrib/pdf v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/contrib/svg v0.1.0
 	github.com/ubgo/filesystem/contrib/svg/raster v0.0.0-00010101000000-000000000000
-	github.com/ubgo/filesystem/contrib/video v0.1.3
+	github.com/ubgo/filesystem/contrib/video v0.1.4
 	github.com/ubgo/filesystem/contrib/videoplatform v0.0.0-00010101000000-000000000000
 	github.com/ubgo/filesystem/records v0.1.12
 	github.com/ubgo/sqlb v0.1.11
@@ -41,6 +41,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c // indirect
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
+	github.com/ubgo/filesystem/contrib/imaging/dimensions v0.0.0-00010101000000-000000000000
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25 // indirect
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
@@ -50,3 +51,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/ubgo/filesystem/contrib/imaging/dimensions => ../../contrib/imaging/dimensions

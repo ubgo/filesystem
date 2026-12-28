@@ -16,7 +16,7 @@ set: [pipefail]
 # one module always builds against the working tree of the others; every
 # task that builds or tests depends on it. GOWORK=off builds as a user does.
 vars:
-  MODULES: '. adapters/s3 adapters/gcs adapters/azure adapters/sftp adapters/ftp adapters/sqlblob adapters/webdav adapters/dropbox adapters/onedrive adapters/gdrive adapters/vercelblob adapters/cloudinary records contrib/imaging contrib/imaging/webp contrib/imaging/avif contrib/imaging/heic contrib/imaging/icc contrib/archive contrib/crypt contrib/remote contrib/pickers contrib/cloudfront contrib/cloudflare contrib/notify contrib/notify/eventgrid contrib/notify/sqs contrib/notify/pubsub contrib/otel contrib/keynorm contrib/tus cmd/fs examples examples/frameworks examples/gqlgen examples/media examples/remote-media examples/imaging-codecs examples/documents examples/pickers-import contrib/internal/fwtest contrib/gin contrib/echo contrib/fiber contrib/chi contrib/gqlgen contrib/video contrib/audio contrib/videoplatform contrib/pdf contrib/office contrib/ocr contrib/vision contrib/svg contrib/svg/raster contrib/sqlc contrib/gorm contrib/ent jobs jobs/diskjobs jobs/river jobs/asynq'
+  MODULES: '. adapters/s3 adapters/gcs adapters/azure adapters/sftp adapters/ftp adapters/sqlblob adapters/webdav adapters/dropbox adapters/onedrive adapters/gdrive adapters/vercelblob adapters/cloudinary records contrib/imaging contrib/imaging/variants contrib/imaging/dimensions contrib/imaging/focal contrib/imaging/webp contrib/imaging/avif contrib/imaging/heic contrib/imaging/icc contrib/archive contrib/crypt contrib/remote contrib/pickers contrib/cloudfront contrib/cloudflare contrib/notify contrib/notify/eventgrid contrib/notify/sqs contrib/notify/pubsub contrib/otel contrib/keynorm contrib/tus cmd/fs examples examples/frameworks examples/gqlgen examples/media examples/remote-media examples/imaging-codecs examples/documents examples/pickers-import contrib/internal/fwtest contrib/gin contrib/echo contrib/fiber contrib/chi contrib/gqlgen contrib/video contrib/audio contrib/videoplatform contrib/pdf contrib/office contrib/ocr contrib/vision contrib/svg contrib/svg/raster contrib/sqlc contrib/gorm contrib/ent jobs jobs/diskjobs jobs/river jobs/asynq'
   SEAWEED_PORT: '8333'
   CLAMD_ADDR: 127.0.0.1:3310
   # Azurite's documented development account; not a secret.
@@ -224,7 +224,7 @@ tasks:
       - 'PGPASSWORD=root psql -h localhost -U postgres -d postgres -Atc "select 1 from pg_database where datname=''filesystem_test''" | grep -q 1 || PGPASSWORD=root psql -h localhost -U postgres -d postgres -c "CREATE DATABASE filesystem_test"'
 
   test:engines:
-    desc: Run the records module (core, its plugins and recordshttp), adapters/sqlblob, contrib/imaging (variants, dimensions) and contrib/videoplatform on SQLite, Postgres 17 (the host's), a throwaway Postgres 18 and a throwaway MySQL; each test gets its own schema or database (records/recordstest), and the containers are removed afterwards
+    desc: Run the records module (core, its plugins and recordshttp), adapters/sqlblob, contrib/imaging/variants, dimensions and focal, and contrib/videoplatform on SQLite, Postgres 17 (the host's), a throwaway Postgres 18 and a throwaway MySQL; each test gets its own schema or database (records/recordstest), and the containers are removed afterwards
     deps: [work, engines:pg]
     cmds:
       - defer: docker compose --profile mysql --profile pg18 down -v
@@ -232,15 +232,15 @@ tasks:
         vars: {PROFILE: mysql}
       - task: services:up
         vars: {PROFILE: pg18}
-      - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
+      - for: [records, adapters/sqlblob, contrib/imaging/variants, contrib/imaging/dimensions, contrib/imaging/focal, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && testlock go test -count=1 ./...
-      - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
+      - for: [records, adapters/sqlblob, contrib/imaging/variants, contrib/imaging/dimensions, contrib/imaging/focal, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=postgres FILESYSTEM_RECORDS_PG_DSN='{{.PG_DSN}}' testlock go test -count=1 ./...
       # River's integration test migrates River into a schema of its own on the host Postgres and drops it.
       - cd jobs/river && FILESYSTEM_RIVER_PG_DSN='{{.PG_DSN}}' testlock go test -count=1 ./...
-      - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
+      - for: [records, adapters/sqlblob, contrib/imaging/variants, contrib/imaging/dimensions, contrib/imaging/focal, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=postgres FILESYSTEM_RECORDS_PG_DSN='{{.PG18_DSN}}' testlock go test -count=1 ./...
-      - for: [records, adapters/sqlblob, contrib/imaging, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
+      - for: [records, adapters/sqlblob, contrib/imaging/variants, contrib/imaging/dimensions, contrib/imaging/focal, contrib/videoplatform, contrib/sqlc, contrib/gorm, contrib/ent]
         cmd: cd {{.ITEM}} && FILESYSTEM_RECORDS_ENGINE=mysql FILESYSTEM_RECORDS_MYSQL_DSN='{{.MYSQL_DSN}}' testlock go test -count=1 ./...
 
   cover:records:

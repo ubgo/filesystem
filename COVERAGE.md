@@ -21,7 +21,7 @@ Statement coverage per package, measured on 2026-10-08 (uncommitted work on top 
 | `adapters/vercelblob`, `cloudinary` | 99.2%, 100% | `task cover` (in-process fakes of each HTTP API); the remaining vercelblob lines are listed below |
 | `records` and its plugins (`acl`, `audit`, `egress`, `folders`, `locks`, `quota`, `share`, `tags`, `uploadsessions`, `versions`, `webhooks`, `recordshttp`) | 99.9% merged, re-measured 2026-10-09 after round 3's gaps were closed with tests (the lines listed below: share's, webhooks', the shared-lock race and the two fixed-statement errors never; the egress ones in a run where their race fires) | `task cover:records` (SQLite, Postgres, MySQL; each engine covers its own branches, `internal/testdb` and `recordstest` excluded as test infrastructure) |
 | `records/uploadsessions` | 100% | `task cover` (SQLite), and in the merged records run |
-| `contrib/imaging`, `contrib/imaging/dimensions`, `contrib/imaging/focal`, `contrib/imaging/icc` | 100% | `task cover`; `task test:engines` also runs `contrib/imaging` and dimensions on Postgres and MySQL through `records/recordstest` |
+| `contrib/imaging`, `contrib/imaging/dimensions`, `contrib/imaging/focal`, `contrib/imaging/icc` | 100% | `task cover`; `task test:engines` also runs dimensions and focal on Postgres and MySQL through `records/recordstest` |
 | `contrib/imaging/variants` | 99.7% | `task cover`, and on Postgres and MySQL under `task test:engines`; the remaining line is listed below |
 | `contrib/imaging/placeholder` | 96.5% | `task cover`; the remaining lines are listed below |
 | `contrib/otel`, `contrib/keynorm`, `contrib/cloudflare`, `contrib/notify` | 100% | `task cover` |

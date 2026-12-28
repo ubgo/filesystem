@@ -1,6 +1,6 @@
 # contrib/imaging
 
-`github.com/ubgo/filesystem/contrib/imaging` resizes and re-encodes images in pure Go, safely enough to run on user uploads. It reads an image's dimensions from its header before decoding it (a 1 KB file can declare a 100,000 × 100,000 image and exhaust memory when decoded), applies the EXIF orientation phones write, and re-encodes every output, which drops EXIF, GPS and anything smuggled after the image. It is its own module because it depends on `golang.org/x/image`.
+`github.com/ubgo/filesystem/contrib/imaging` resizes and re-encodes images in pure Go, safely enough to run on user uploads. It reads an image's dimensions from its header before decoding it (a 1 KB file can declare a 100,000 × 100,000 image and exhaust memory when decoded), applies the EXIF orientation phones write, and re-encodes every output, which drops EXIF, GPS and anything smuggled after the image. It is its own module because it depends on `golang.org/x/image`; it requires nothing else outside the standard library and the core module, and never a database module (`deps_test.go` fails otherwise), so adding it to an application leaves the application's own sqlb and SQL driver versions alone.
 
 ```sh
 go get github.com/ubgo/filesystem/contrib/imaging
@@ -8,19 +8,30 @@ go get github.com/ubgo/filesystem/contrib/imaging
 
 Inputs: JPEG, PNG, GIF (first frame), WebP, BMP and TIFF. Outputs: JPEG and PNG; WebP and AVIF output and HEIC input come from the codec modules under this directory. Resampling is Catmull-Rom from `golang.org/x/image/draw`. The work is done by a `Processor`; the built-in `*Pipeline` is pure Go, and the guide [Image processing](../../docs/plugins/image-processing.md) explains how to add codecs or swap the backend.
 
-Two records plugins build on it, and one standalone package sits beside it, each with its own reference README:
+Three records plugins build on it, each its own Go module (they need `records` and sqlb; the image code does not), and the codec modules and one standalone package sit beside it, each with its own reference README:
 
 | Package | Does |
 |---|---|
-| [`contrib/imaging/variants`](variants/README.md) | named, cached image variants of stored files ("thumb", "avatar-64"), generated on first request or eagerly after an upload commits, served by an HTTP handler; only declared names can be generated |
-| [`contrib/imaging/dimensions`](dimensions/README.md) | stores the width and height of every raster image in its file's metadata, from the header only |
+| [`contrib/imaging/variants`](variants/README.md) | its own module: named, cached image variants of stored files ("thumb", "avatar-64"), generated on first request or eagerly after an upload commits, served by an HTTP handler; only declared names can be generated |
+| [`contrib/imaging/dimensions`](dimensions/README.md) | its own module: stores the width and height of every raster image in its file's metadata, from the header only |
 | [`contrib/imaging/webp`](webp/README.md), [`avif`](avif/README.md), [`heic`](heic/README.md) | codec modules, each its own Go module: WebP output, AVIF output and input, HEIC input, added to a `Pipeline` with `WithEncoder` and `WithDecoder`; pure Go (no cgo) |
-| [`contrib/imaging/focal`](focal/README.md) | stores a focal point per file (`Set`, `Of`); variants declared with `GravityFocal` crop around it (`variants.WithFocal`) |
+| [`contrib/imaging/focal`](focal/README.md) | its own module: stores a focal point per file (`Set`, `Of`); variants declared with `GravityFocal` crop around it (`variants.WithFocal`) |
 | [`contrib/imaging/icc`](icc/README.md) | its own module, standard library only: converts RGB matrix/TRC ICC profiles (Display P3, Adobe RGB) to sRGB for `WithColourManagement` |
 | [`contrib/imaging/imagingtest`](imagingtest/README.md) | golden-image tests by perceptual difference, with `-update` |
 | [`contrib/imaging/placeholder`](placeholder/README.md) | the fallback image for a user without an avatar: initials on a seeded colour, or an identicon, as deterministic PNGs, with a cache-friendly HTTP handler |
 
 Guides: [strip photo metadata](../../docs/recipes/strip-photo-metadata.md) (`Sanitize`), [avatars](../../docs/recipes/avatars.md) and [product images](../../docs/recipes/product-images.md) (crops and variants), [variants](../../docs/plugins/variants.md), [dimensions](../../docs/plugins/dimensions.md).
+
+## Upgrading from contrib/imaging v0.1.6
+
+Since v0.1.7 the packages that need a database, `variants`, `dimensions` and `focal`, are modules of their own, with the same import paths. `contrib/imaging` itself no longer requires `records`, sqlb, sqlb's migrate module or any SQL driver. Before, an application that only resized images or encoded WebP had its sqlb and SQLite driver moved to the versions `contrib/imaging` named (sqlb v0.1.11 and modernc.org/sqlite v1.60.1 for v0.1.6).
+
+No code changes; only `go.mod`:
+
+- **You use only the image code** (`contrib/imaging`, `imagingtest`, `placeholder`, the codec modules): `go get github.com/ubgo/filesystem/contrib/imaging@v0.1.7` (and the modules built on it at their new versions: `webp` v0.1.2, `avif` v0.1.2, `heic` v0.1.2, `icc` v0.1.2, `contrib/svg/raster` v0.1.2), then `go mod tidy`. Indirect requirements that came only from `contrib/imaging` leave your `go.mod`. A version that v0.1.6 raised and your `go.mod` now lists stays where it is: Go never lowers a requirement on its own, so move it back yourself if you want your earlier one (`go get github.com/ubgo/sqlb@<your version> modernc.org/sqlite@<your version>`).
+- **You use `variants`, `dimensions` or `focal`**: `go get github.com/ubgo/filesystem/contrib/imaging/variants@v0.1.0` (and `dimensions@v0.1.0`, `focal@v0.1.0` for the ones you import), or just `go mod tidy` after moving `contrib/imaging` to v0.1.7, which finds the new modules. Each of them requires `contrib/imaging` v0.1.7 or later, so `contrib/imaging` and the plugin never both hold the package (Go refuses that as an ambiguous import).
+- Keeping `contrib/imaging` at v0.1.6 keeps working as before: v0.1.6 still holds the three packages.
+
 
 ## API
 

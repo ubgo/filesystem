@@ -5,7 +5,7 @@ You will serve resized copies of uploaded images (a square thumbnail for a list,
 ## Before you start
 
 - A [records Store](../records/README.md). The plugin works on recorded files (`records.File`), not on raw keys.
-- The plugin lives in the `contrib/imaging` module, which brings the image decoders: `go get github.com/ubgo/filesystem/contrib/imaging`. It decodes JPEG, PNG, GIF, WebP, BMP and TIFF, and writes JPEG or PNG.
+- The plugin is its own module and brings `contrib/imaging`, with its image decoders: `go get github.com/ubgo/filesystem/contrib/imaging/variants` (focal points: `contrib/imaging/focal`). Up to `contrib/imaging` v0.1.6 it was part of that module; [upgrading](../../contrib/imaging/README.md#upgrading-from-contribimaging-v016) needs only `go.mod` changes. It decodes JPEG, PNG, GIF, WebP, BMP and TIFF, and writes JPEG or PNG.
 - The example is [`examples/records-variants`](../../examples/records-variants): a SQLite Store over a memory disk with two declared variants. `go run ./records-variants` in `examples/` prints every step below; `go test ./records-variants` runs them.
 - Only declared names exist. A client cannot ask for `?w=5000`, so there is no open transform endpoint to abuse for denial of service.
 

@@ -5,10 +5,10 @@ A records plugin that stores the width and height of every raster image in its f
 ## Install
 
 ```sh
-go get github.com/ubgo/filesystem/contrib/imaging
+go get github.com/ubgo/filesystem/contrib/imaging/dimensions
 ```
 
-The package is in the `contrib/imaging` module, which requires the core module, the `records` module and `golang.org/x/image`.
+The package is its own module (since `contrib/imaging` v0.1.7), which requires the core module, `contrib/imaging` v0.1.7 or later, the `records` module and `github.com/ubgo/sqlb`. Until v0.1.6 it was part of the `contrib/imaging` module, which made every application that only resizes images require sqlb and a SQL driver too; see [Upgrading from contrib/imaging v0.1.6](../README.md#upgrading-from-contribimaging-v016).
 
 ## Wire it
 
