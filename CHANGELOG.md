@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## adapters/s3 v0.1.3 (2026-12-28)
+
 adapters/s3: `OpenWithKeys(ctx, u, Keys)` opens an S3 DSN with an access key pair the application holds itself, and `Keys.Provider()` gives the same keys as an `aws.CredentialsProvider` for a client built by hand. Use case: a notes app lets each workspace connect its own Cloudflare R2, S3 or MinIO bucket and keeps each workspace's key pair encrypted in its database. The opener only read keys from environment variables named in the DSN, which cannot hold one pair per workspace, so the app had to rebuild the opener's DSN parsing (region, endpoint, path style, flags) around its own `*s3.Client`, and the SDK's static provider prints its keys when the client is logged.
 
 - Every DSN parameter of `Opener` applies; `profile` and the `*_env` credential parameters are refused next to held keys (`invalid_argument`), as are keys in the URL and a pair with a missing half. `role_arn` works: the held keys then only assume the role.
