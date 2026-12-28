@@ -4,6 +4,12 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+adapters/s3: `OpenWithKeys(ctx, u, Keys)` opens an S3 DSN with an access key pair the application holds itself, and `Keys.Provider()` gives the same keys as an `aws.CredentialsProvider` for a client built by hand. Use case: a notes app lets each workspace connect its own Cloudflare R2, S3 or MinIO bucket and keeps each workspace's key pair encrypted in its database. The opener only read keys from environment variables named in the DSN, which cannot hold one pair per workspace, so the app had to rebuild the opener's DSN parsing (region, endpoint, path style, flags) around its own `*s3.Client`, and the SDK's static provider prints its keys when the client is logged.
+
+- Every DSN parameter of `Opener` applies; `profile` and the `*_env` credential parameters are refused next to held keys (`invalid_argument`), as are keys in the URL and a pair with a missing half. `role_arn` works: the held keys then only assume the role.
+- `Keys` prints as `s3.Keys{[redacted]}` with every `fmt` verb, `String`, `GoString` and `slog`; the disk, its client and the client's options keep the keys behind the same redacting provider as the `*_env` keys. No refusal names a value.
+- The S3-compatible guide's new section "Keys the application holds" runs from `examples/adapters-s3-compatible` against the in-process fake; tests sign two tenants' disks with their own keys and plant the values to prove nothing formats them.
+
 ## adapters/s3 v0.1.2 (2026-12-16)
 
 adapters/s3: **[bug fix]** **[behaviour change]** No request body is larger than the new `Config.MaxSinglePut` (DSN `max_single_put`, default `DefaultMaxSinglePut`, 64 MiB): a larger write goes up as a multipart upload. Use case: an app stores database backups in a self-hosted RustFS reached through Cloudflare, which refuses any request body over 100 MB. A write with `WriteOptions.SHA256` and a known size (how an app stores a backup or a content-addressed file) was one PutObject up to S3's 5 GiB, so every backup over 100 MB failed with `StatusCode: 413 ... XML syntax error on line 6: element <hr> closed by </body>` and never reached the bucket.

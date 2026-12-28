@@ -101,7 +101,7 @@ func run(ctx context.Context, out io.Writer) error {
 The round trip against the in-process S3.
 
 <!-- ds:block id=roundtrip-866uha3a -->
-**roundTrip** · [`examples/adapters-s3-compatible/roundtrip.go:69-96`](roundtrip.go#L69-L96)
+**roundTrip** · [`examples/adapters-s3-compatible/roundtrip.go:72-99`](roundtrip.go#L72-L99)
 
 ```go
 func roundTrip(ctx context.Context, out io.Writer, endpoint string) error {

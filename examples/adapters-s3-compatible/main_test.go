@@ -48,6 +48,7 @@ func TestFakeRoundTrip(t *testing.T) {
 	for _, want := range []string{
 		`round trip: read back "meow"`,
 		"listed: photos/cat.txt 4 bytes",
+		"held keys: wrote reports/q1.txt, keys print as s3.Keys{[redacted]}",
 		"if-not-exists without conditional_write: unsupported",
 		"refused DSN (keys in the URL): invalid_argument",
 		"refused DSN (access_key_env alone): invalid_argument",

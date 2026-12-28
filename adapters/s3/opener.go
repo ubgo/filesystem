@@ -148,6 +148,29 @@ const (
 // DSN only ever names where a secret lives, never holds one, so it can be
 // logged; errors name the variable, never its value.
 func Opener(ctx context.Context, u *url.URL) (filesystem.Driver, error) {
+	return open(ctx, u, nil)
+}
+
+// OpenWithKeys opens an "s3://bucket?region=…&endpoint=…" DSN like Opener,
+// signing with keys the application holds itself instead of keys read from
+// the environment: one disk per tenant whose access key pair is stored
+// encrypted in the application's database or a secret manager, where an
+// environment variable per tenant is not possible. Every DSN parameter of
+// Opener applies except the credential ones (profile, *_env), which are
+// refused next to held keys, as are credentials in the URL. role_arn still
+// works: the held keys then only assume the role. The keys are kept behind
+// the same redacting provider as the *_env keys, so formatting the disk,
+// its client or the client's options never prints them, and no error
+// carries them.
+func OpenWithKeys(ctx context.Context, u *url.URL, k Keys) (filesystem.Driver, error) {
+	if err := k.validate(); err != nil {
+		return nil, err
+	}
+	return open(ctx, u, &k)
+}
+
+// open is Opener with optional keys held by the application (OpenWithKeys).
+func open(ctx context.Context, u *url.URL, held *Keys) (filesystem.Driver, error) {
 	if err := filesystem.RejectParams(u, ParamRegion, ParamEndpoint, ParamPathStyle, ParamACL, ParamConditionalWrite, ParamSSE, ParamSSEKMSKeyID, ParamStorageClass, ParamPartSize, ParamPruneEmptyPrefixes,
 		ParamPresignHeaders, ParamSweepUploads, ParamProfile, ParamAccessKeyEnv, ParamSecretKeyEnv, ParamSessionTokenEnv,
 		ParamStorageClasses, ParamTagging, ParamObjectLock, ParamObjectLockMode, ParamObjectLockDays, ParamVersioning, ParamRestore, ParamRestoreTier, ParamSSECKeyEnv, ParamChecksum, ParamMaxRetentionDays, ParamPresignCustomerKey, ParamPresignWithoutChecksum,
@@ -187,7 +210,7 @@ func Opener(ctx context.Context, u *url.URL) (filesystem.Driver, error) {
 	if err != nil {
 		return nil, err
 	}
-	loadOpts, static, err := credentialOptions(q)
+	loadOpts, static, err := credentialOptions(q, held)
 	if err != nil {
 		return nil, err
 	}
@@ -305,14 +328,22 @@ func roleFromQuery(ctx context.Context, awsCfg aws.Config, q url.Values) (aws.Cr
 }
 
 // credentialOptions turns the DSN's credential parameters into config load
-// options: none (the default chain), a shared-config profile, or static
-// keys read from the named environment variables, which it also returns so
-// the client can use them directly. Errors name parameters and variables,
+// options: none (the default chain), a shared-config profile, static
+// keys read from the named environment variables, or the keys the
+// application holds (OpenWithKeys, exclusive with the others); the static
+// provider is also returned so the client can use it directly. Errors name parameters and variables,
 // never values.
-func credentialOptions(q url.Values) ([]func(*config.LoadOptions) error, aws.CredentialsProvider, error) {
+func credentialOptions(q url.Values, held *Keys) ([]func(*config.LoadOptions) error, aws.CredentialsProvider, error) {
 	profile := q.Get(ParamProfile)
 	akEnv, skEnv, tokEnv := q.Get(ParamAccessKeyEnv), q.Get(ParamSecretKeyEnv), q.Get(ParamSessionTokenEnv)
 	static := akEnv != "" || skEnv != "" || tokEnv != ""
+	if held != nil {
+		if profile != "" || static {
+			return nil, nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "s3 DSN: %s and the *_env credential parameters cannot be used with keys the application holds (OpenWithKeys)", ParamProfile)
+		}
+		p := held.Provider()
+		return []func(*config.LoadOptions) error{config.WithCredentialsProvider(p)}, p, nil
+	}
 	switch {
 	case profile != "" && static:
 		return nil, nil, filesystem.Errorf(filesystem.CodeInvalidArgument, "s3 DSN: %s and the *_env credential parameters are exclusive", ParamProfile)

@@ -1,0 +1,24 @@
+func heldKeysRoundTrip(ctx context.Context, out io.Writer, endpoint string, keys fss3.Keys) error {
+	q := url.Values{}
+	q.Set(fss3.ParamRegion, "auto")
+	q.Set(fss3.ParamEndpoint, endpoint)
+	q.Set(fss3.ParamPathStyle, "true")
+	u, err := url.Parse(fss3.Scheme + "://" + demoBucket + "?" + q.Encode())
+	if err != nil {
+		return err
+	}
+	drv, err := fss3.OpenWithKeys(ctx, u, keys)
+	if err != nil {
+		return err
+	}
+	disk, err := filesystem.NewDisk("tenant-files", drv)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = disk.Close() }()
+	if _, err := disk.Write(ctx, "reports/q1.txt", strings.NewReader("ok"), filesystem.WriteOptions{}); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "held keys: wrote reports/q1.txt, keys print as %v\n", keys)
+	return nil
+}

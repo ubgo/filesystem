@@ -1,4 +1,4 @@
-# docsync ledger format=2 extract=6 repo=filesystem commit=c11c61f scanned_at=2026-12-13T17:24:45Z
+# docsync ledger format=2 extract=6 repo=filesystem commit=36db8a8 scanned_at=2026-12-28T09:39:39Z
 id	repo	kind	file	symbol	lines	hash	owner	stability	env	args
 abandoned-hkvv4ks7	filesystem	func	examples/concepts-uploads/more.go	abandoned	255-277	f34cc8765553e050c3db47a03789c7f0b0fae3d2b15bab0a963de4029fd00f2e		stable		id=abandoned-hkvv4ks7
 acceptfaststorelater-ezzbbkyu	filesystem	func	examples/concepts-jobs/main.go	acceptFastStoreLater	81-111	b08f76986dff06dc0a0b4186c54d3b3d580c324f50acc71bb5bfa4a9c6e64a3a		stable		id=acceptfaststorelater-ezzbbkyu
@@ -332,6 +332,7 @@ headerinjection-4se5g2gk	filesystem	func	examples/concepts-security/main.go	head
 headrequests-ng53kc7b	filesystem	func	examples/concepts-serving/main.go	headRequests	415-432	813942296b5394acff2a0132cdf9f9f1b682122ba96181afecc4a20dee8bbec2		stable		id=headrequests-ng53kc7b
 hedge-v7agwz6w	filesystem	func	examples/concepts-interceptors/main.go	hedge	381-396	9775fec0e9035dca23ad37faf0eae3c3e75ddb0415423913a4a990850037f955		stable		id=hedge-v7agwz6w
 heicpolicy-6698j5h6	filesystem	func	contrib/imaging/heic/example_test.go	heicPolicy	19-26	d6d9d35a367f21409f302b905c9c156a79c90dadaa07b3d780630b558f460192		stable		id=heicpolicy-6698j5h6
+heldkeys-4k2qv8xd	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	heldKeysRoundTrip	125-148	d962af1855019c9cf6b3ccfd3b417b7e7122abcb347096e7a0cc6b54dc32ebf8		stable		id=heldkeys-4k2qv8xd
 history-23qsz95p	filesystem	func	examples/records-audit/main.go	history	169-172	78dc272d6b86462855eabbed169fe75ea714ef533cb73add55f7fb6601e01025		stable		id=history-23qsz95p
 history-nvyew4ud	filesystem	func	examples/records-versions/main.go	history	114-124	59d572aae217129dac107f25d186ee690f1b55cce117504ff3272abed49547c9		stable		id=history-nvyew4ud
 hlsladder-b8r4w6ny	filesystem	func	examples/media/video/hls.go	hlsLadder	35-48	6f8cd98a039d5df1dd4833edba2de27b6139cdee35a3f5ff8387eecc41b76b19		stable		id=hlsladder-b8r4w6ny
@@ -671,7 +672,7 @@ prod-uploadpolicy-qfzpymft	filesystem	func	examples/start-production/main.go	upl
 progress-cy4jj5kf	filesystem	func	examples/concepts-upload-clients/steps.go	progress	98-116	66faa7379df7dc58c7a4ee4b28ae900ed8806840f556fc686976bfbe9a6266d0		stable		id=progress-cy4jj5kf
 promote-4a2sna36	filesystem	func	examples/records-move/main.go	promote	70-90	bf5901cd60f72e6cd3bac05abced4a71322f95e9863629863283307b9007378b		stable		id=promote-4a2sna36
 protect-c3w7t9nk	filesystem	func	examples/records-share/collections.go	protect	41-43	0321a247aeccf37ec70554ca75e5fc720f5ba44179073da3ef0534b3c0a37776		stable		id=protect-c3w7t9nk
-providerdsn-m32nvg78	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	providerDSN	56-64	41ae87aa75af5d871d9961cc137766364b253a1a508599bcc1ffb0831587e1ef		stable		id=providerdsn-m32nvg78
+providerdsn-m32nvg78	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	providerDSN	59-67	41ae87aa75af5d871d9961cc137766364b253a1a508599bcc1ffb0831587e1ef		stable		id=providerdsn-m32nvg78
 providers-8brajey9	filesystem	const	examples/adapters-s3-compatible/main.go	providers	40-50	6411594a6163d3f3596b15362f6a6f392881513b4f6bf3150a61710d8f0c30ea		stable		id=providers-8brajey9
 proxied-j3t9n5xa	filesystem	func	examples/records-variants/proxy.go	proxied	51-96	f0dc2d32d25519b20af7181f3cdecc5b78e2c140b79fc678d82634bdb5f23bee		stable		id=proxied-j3t9n5xa
 prune-vhnhy5ef	filesystem	func	examples/records-audit/main.go	prune	219-221	c6ea2252251b55ef12e411840143a887607be7e327877b5276d76345f3c97233		stable		id=prune-vhnhy5ef
@@ -730,7 +731,7 @@ refusals-jn55w6u7	filesystem	func	examples/adapters-consumer-drives/main.go	refu
 refusedconfig-wbkq5hk3	filesystem	func	examples/concepts-jobs/main.go	refusedConfig	175-187	bac78eefe265e9494382369bc6b7e373b47a0623955d3b8c006a85733cfee604		stable		id=refusedconfig-wbkq5hk3
 refuseddsns-2pq3n5d3	filesystem	func	examples/adapters-webdav/main.go	refusedDSNs	218-230	dd7fcca6d48a2a78f4111c3d430313eb29d0f316869989240d8feb2be96b1332		stable		id=refuseddsns-2pq3n5d3
 refuseddsns-j46sn7gr	filesystem	func	examples/adapters-ftp/main.go	refusedDSNs	279-291	34181297837cdbaa8f072ca8176ccefccee5ecd3b43014429c118ff91c30294e		stable		id=refuseddsns-j46sn7gr
-refuseddsns-wayhqjk7	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	refusedDSNs	102-114	be736aa8a0d0caddbbf18223fb7a7df8de78bada222983e4247c1ce3daaa361d		stable		id=refuseddsns-wayhqjk7
+refuseddsns-wayhqjk7	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	refusedDSNs	105-117	be736aa8a0d0caddbbf18223fb7a7df8de78bada222983e4247c1ce3daaa361d		stable		id=refuseddsns-wayhqjk7
 refusedkeysandoptions-2u29xn83	filesystem	func	examples/adapters-local/main.go	refusedKeysAndOptions	187-195	8e6c813dd24bd70762e4d4d2b2ed2db39b9de574aaf9937b5803da2266159ef0		stable		id=refusedkeysandoptions-2u29xn83
 refusedmoves-2bvp46qf	filesystem	func	examples/records-folders/main.go	refusedMoves	156-163	c8d1f6fb07fbb346af1681ec4673b279a005f22b237b3a8c7c6bd094f1bd68c2		stable		id=refusedmoves-2bvp46qf
 refusedoptions-5dwdvy3h	filesystem	func	examples/adapters-s3/main.go	refusedOptions	295-301	8f11947ed4629591813e2642bf3205b33f7593bd79b0bcf21a8edf047f3d6484		stable		id=refusedoptions-5dwdvy3h
@@ -771,7 +772,7 @@ rotatedemo-b2m7x4kc	filesystem	func	examples/records-webhooks/models.go	rotateDe
 rotatedring-m5c9x2hq	filesystem	func	examples/records-audit/rotate.go	rotatedRing	30-38	976e7927ee92f8576a8ce3d7b9b6735c29a7690ba661d68a6b6c9cb062820205		stable		id=rotatedring-m5c9x2hq
 rotatetenant-ns8jhjmy	filesystem	func	examples/security-crypt/main.go	rotateTenant	87-100	e0b4daaa3436e746dfd829d32474e107d100c5956f828ff647122129d1a83241		stable		id=rotatetenant-ns8jhjmy
 rotation-dzyj6rqc	filesystem	func	examples/concepts-serving/main.go	rotation	222-237	6f20d1f841c129bb9ebf31fd1abe037276d5bb540a1b41f7a27c8e51c5e3ee62		stable		id=rotation-dzyj6rqc
-roundtrip-866uha3a	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	roundTrip	69-96	cee2593533bfb8d9d4992337028dd9ac0a4a1f75aa485892dda8121d220c68ef		stable		id=roundtrip-866uha3a
+roundtrip-866uha3a	filesystem	func	examples/adapters-s3-compatible/roundtrip.go	roundTrip	72-99	cee2593533bfb8d9d4992337028dd9ac0a4a1f75aa485892dda8121d220c68ef		stable		id=roundtrip-866uha3a
 routebyprefix-2p8jrm5h	filesystem	func	examples/concepts-composing/main.go	routeByPrefix	101-127	fbd5d0018ef263d298b8b35aca2ebee2e38e64cb3cbc3d8b0a184a48638fbf78		stable		id=routebyprefix-2p8jrm5h
 run-3mvatpcw	filesystem	func	examples/media/svg/main.go	run	58-89	b7b37e703a4736889a76c72c94f2e88b0d554d8e800c1405fb1878570fc95951		stable		id=run-3mvatpcw
 run-78w52jn4	filesystem	func	examples/adapters-s3-compatible/main.go	run	66-80	b29a12cb598d5257078891753f2f400a09377cd8c371deb94065fe9c898b7156		stable		id=run-78w52jn4
