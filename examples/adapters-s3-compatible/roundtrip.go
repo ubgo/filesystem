@@ -44,6 +44,9 @@ func runFake(ctx context.Context, out io.Writer) error {
 	if err := roundTrip(ctx, out, srv.URL); err != nil {
 		return err
 	}
+	if err := heldKeysRoundTrip(ctx, out, srv.URL, fss3.Keys{AccessKeyID: "tenant-key", SecretAccessKey: "tenant-secret"}); err != nil {
+		return err
+	}
 	refusedDSNs(ctx, out)
 	return nil
 }
@@ -111,4 +114,35 @@ func refusedDSNs(ctx context.Context, out io.Writer) {
 		_, err := mux.Open(ctx, "refused", c.dsn)
 		fmt.Fprintf(out, "refused DSN (%s): %s\n", c.why, filesystem.CodeOf(err))
 	}
+}
+
+// heldKeysRoundTrip opens a tenant's bucket with keys the application
+// holds itself (here a literal; in an app, the tenant's pair decrypted
+// from its own database): the DSN carries everything but the keys, and
+// OpenWithKeys signs with the pair it is given. The keys print as a
+// placeholder.
+// ds:def id=heldkeys-4k2qv8xd
+func heldKeysRoundTrip(ctx context.Context, out io.Writer, endpoint string, keys fss3.Keys) error {
+	q := url.Values{}
+	q.Set(fss3.ParamRegion, "auto")
+	q.Set(fss3.ParamEndpoint, endpoint)
+	q.Set(fss3.ParamPathStyle, "true")
+	u, err := url.Parse(fss3.Scheme + "://" + demoBucket + "?" + q.Encode())
+	if err != nil {
+		return err
+	}
+	drv, err := fss3.OpenWithKeys(ctx, u, keys)
+	if err != nil {
+		return err
+	}
+	disk, err := filesystem.NewDisk("tenant-files", drv)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = disk.Close() }()
+	if _, err := disk.Write(ctx, "reports/q1.txt", strings.NewReader("ok"), filesystem.WriteOptions{}); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "held keys: wrote reports/q1.txt, keys print as %v\n", keys)
+	return nil
 }

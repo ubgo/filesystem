@@ -62,7 +62,7 @@ MinIO                    visibility=false conditional=false
 `access_key_env` and `secret_key_env` name the environment variables holding a provider's key pair, so the keys stay out of the DSN and two providers can share a process. `path_style=true` is needed whenever the endpoint's host is `localhost` or an IP, as with the stand-in server here. `conditional_write` stays off, as it should on any provider not checked to honour `If-None-Match`:
 
 <!-- ds:block id=providerdsn-m32nvg78 -->
-**providerDSN** · [`examples/adapters-s3-compatible/roundtrip.go:56-64`](../../examples/adapters-s3-compatible/roundtrip.go#L56-L64)
+**providerDSN** · [`examples/adapters-s3-compatible/roundtrip.go:59-67`](../../examples/adapters-s3-compatible/roundtrip.go#L59-L67)
 
 ```go
 func providerDSN(endpoint string) string {
@@ -77,12 +77,47 @@ func providerDSN(endpoint string) string {
 ```
 <!-- /ds:block hash=41ae87 -->
 
+### Keys the application holds
+
+When each tenant brings its own bucket and the application keeps the tenant's key pair itself (encrypted in its database or a secret manager), an environment variable per tenant is not possible. `s3.OpenWithKeys` opens the same DSN with an `s3.Keys` the application passes in; every other parameter works as with the opener, the credential parameters (`profile`, `*_env`) are refused next to held keys, and `role_arn` still makes the keys only assume a role. An `s3.Keys` value prints as `s3.Keys{[redacted]}` with every `fmt` verb and in `slog`, and so do the disk, its client and the client's options; no refusal names a value. `Keys.Provider()` gives the same redacting provider for a client built by hand:
+
+<!-- ds:block id=heldkeys-4k2qv8xd -->
+**heldKeysRoundTrip** · [`examples/adapters-s3-compatible/roundtrip.go:125-148`](../../examples/adapters-s3-compatible/roundtrip.go#L125-L148)
+
+```go
+func heldKeysRoundTrip(ctx context.Context, out io.Writer, endpoint string, keys fss3.Keys) error {
+	q := url.Values{}
+	q.Set(fss3.ParamRegion, "auto")
+	q.Set(fss3.ParamEndpoint, endpoint)
+	q.Set(fss3.ParamPathStyle, "true")
+	u, err := url.Parse(fss3.Scheme + "://" + demoBucket + "?" + q.Encode())
+	if err != nil {
+		return err
+	}
+	drv, err := fss3.OpenWithKeys(ctx, u, keys)
+	if err != nil {
+		return err
+	}
+	disk, err := filesystem.NewDisk("tenant-files", drv)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = disk.Close() }()
+	if _, err := disk.Write(ctx, "reports/q1.txt", strings.NewReader("ok"), filesystem.WriteOptions{}); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "held keys: wrote reports/q1.txt, keys print as %v\n", keys)
+	return nil
+}
+```
+<!-- /ds:block hash=d962af -->
+
 ## Step 3: Open the disk and use it
 
 Register the S3 opener once and open the DSN. From here the disk is the same as on AWS: only the endpoint differs. The example stores, reads back and lists an object, then asks for a create-only write the DSN did not declare:
 
 <!-- ds:block id=roundtrip-866uha3a -->
-**roundTrip** · [`examples/adapters-s3-compatible/roundtrip.go:69-96`](../../examples/adapters-s3-compatible/roundtrip.go#L69-L96)
+**roundTrip** · [`examples/adapters-s3-compatible/roundtrip.go:72-99`](../../examples/adapters-s3-compatible/roundtrip.go#L72-L99)
 
 ```go
 func roundTrip(ctx context.Context, out io.Writer, endpoint string) error {
@@ -150,7 +185,7 @@ Each case runs under a random prefix that is deleted afterwards. If the `Conditi
 The opener refuses a DSN that would leak or half-configure the keys, and a flag that does not parse, before any request:
 
 <!-- ds:block id=refuseddsns-wayhqjk7 -->
-**refusedDSNs** · [`examples/adapters-s3-compatible/roundtrip.go:102-114`](../../examples/adapters-s3-compatible/roundtrip.go#L102-L114)
+**refusedDSNs** · [`examples/adapters-s3-compatible/roundtrip.go:105-117`](../../examples/adapters-s3-compatible/roundtrip.go#L105-L117)
 
 ```go
 func refusedDSNs(ctx context.Context, out io.Writer) {
@@ -282,6 +317,7 @@ After the nine provider lines of Step 1 it prints:
 ```text
 round trip: read back "meow"
 listed: photos/cat.txt 4 bytes
+held keys: wrote reports/q1.txt, keys print as s3.Keys{[redacted]}
 if-not-exists without conditional_write: unsupported
 refused DSN (keys in the URL): invalid_argument
 refused DSN (access_key_env alone): invalid_argument

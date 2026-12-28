@@ -607,6 +607,7 @@ Tenants, customer buckets, exports and partner drops.
 |---|---|---|---|
 | A bucket or prefix per tenant | `filesystem` | [SaaS tenants](../recipes/saas-tenants.md) | [recipe-saas-tenants](../../examples/recipe-saas-tenants) |
 | Bring your own bucket (assume a role) | `filesystem/adapters/s3` | [Amazon S3: Bring your own bucket: a role in the customer's account](../adapters/s3.md#bring-your-own-bucket-a-role-in-the-customers-account) | [adapters-s3](../../examples/adapters-s3) |
+| Keys the application holds, one pair per tenant (OpenWithKeys) | `filesystem/adapters/s3` | [S3-compatible stores: Keys the application holds](../adapters/s3-compatible.md#keys-the-application-holds) | [adapters-s3-compatible](../../examples/adapters-s3-compatible) |
 | Generated exports and reports | `filesystem/jobs`, `filesystem` | [Exports](../recipes/exports.md) | [recipe-exports](../../examples/recipe-exports) |
 | Bulk import intake | `filesystem/upload`, `filesystem/jobs` | [Bulk import: Step 2: Accept and queue](../recipes/bulk-import.md#step-2-accept-and-queue) | [recipe-mobile-uploads](../../examples/recipe-mobile-uploads) |
 | Tenant branding assets | `filesystem/records` | [Tenant branding: Step 1: The slots](../recipes/tenant-branding.md#step-1-the-slots) | [recipe-tenant-branding](../../examples/recipe-tenant-branding) |

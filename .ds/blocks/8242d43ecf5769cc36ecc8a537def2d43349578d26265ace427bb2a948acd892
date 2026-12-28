@@ -1,0 +1,7 @@
+func admitPolicy(s *records.Store, q *quota.Plugin) upload.Policy {
+	p := textPolicy
+	p.Admit = func(ctx context.Context, d upload.Declared) error {
+		return q.Fits(ctx, s, scopeOf(ctx), d.Size)
+	}
+	return p
+}
