@@ -29,7 +29,7 @@ Statement coverage per package, measured on 2026-10-08 (uncommitted work on top 
 | `contrib/cloudfront` | 100% | `task cover` |
 | `contrib/archive`, `contrib/crypt` | 100%, 98.3% | `task cover`; the remaining crypt lines are listed below |
 | `contrib/remote`, `contrib/pickers` | 98.8% (measured 2026-10-09), 99.5% | `task cover` (in-process HTTP servers); the remaining lines are listed below |
-| `contrib/imaging/webp`, `avif`, `heic` | 100% | `task test`, which runs them twice: with the system library allowed and with `-tags nodynamic` |
+| `contrib/imaging/webp`, `avif`, `heic` | 100% | `task test`; `avif` and `heic` run twice, with the system library allowed and with `-tags nodynamic` (`webp` has no system library; its copied codec in `internal/codec` is upstream code, pinned by `golden_test.go`) |
 | `contrib/video`, `contrib/audio` | 99.3% (measured 2026-10-09, with the HLS ladder), 100% | `task cover` (ffmpeg and ffprobe on the machine, plus fake programs for the failure cases); the remaining video line is listed below |
 | `contrib/video/ffmpeg`, `contrib/pdf` | 98.3%, 99.8% | `task cover` (ffmpeg, ffprobe and Poppler on the machine, plus fake programs for the failure cases); the remaining lines are listed below |
 | `contrib/videoplatform` (`cfstream`, `mux`, `internal/rest`) | 99.1% (98.4%, 98.6%, 100%) | `task cover` (in-process fakes of each API); the remaining lines are listed below |

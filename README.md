@@ -249,7 +249,7 @@ A records plugin is any value with a `Name`; each capability is an optional inte
 | `filesystem/contrib/otel` | own module | OpenTelemetry tracing and metrics interceptors |
 | `filesystem/contrib/keynorm` | own module | Unicode NFC key normalisation for `WithKeyNormalizer`, so composed and decomposed spellings name one object |
 | `filesystem/contrib/imaging/placeholder` | contrib/imaging | Generated fallback avatars: initials or an identicon, with a cache-friendly handler |
-| `filesystem/contrib/imaging/webp`, `avif`, `heic` | own modules | WebP and AVIF encoding and decoding, HEIC decoding, behind the imaging processor; pure Go by default, a system library when one is installed (`-tags nodynamic` forces pure Go) |
+| `filesystem/contrib/imaging/webp`, `avif`, `heic` | own modules | WebP and AVIF encoding and decoding, HEIC decoding, behind the imaging processor; pure Go; AVIF and HEIC use a system library when one is installed (`-tags nodynamic` forces pure Go), WebP never does |
 | `filesystem/contrib/imaging/icc` | own module | ICC colour profiles: parsing and conversion to sRGB, standard library only |
 | `filesystem/contrib/video` | own module | Video metadata, poster frames and metadata stripping through ffprobe and ffmpeg, plus transcoding to a browser-ready MP4 and storyboards with WebVTT, as upload hooks and a records plugin; posters on any disk (`WithLocation`); an HLS ladder for adaptive streaming (`Tool.HLS`) |
 | `filesystem/contrib/audio` | own module | Audio metadata, waveforms and Opus or AAC transcoding through ffprobe and ffmpeg, as upload hooks and a records plugin |

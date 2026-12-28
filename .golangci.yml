@@ -34,6 +34,13 @@ linters:
       - path: ^adapters/s3/(lifecycle|replication)\.go$
         linters: [staticcheck]
         text: "SA1019: .*Rule\\)\\.Prefix is deprecated"
+      # contrib/imaging/webp/internal/codec is github.com/gen2brain/webp's
+      # code, copied by internal/scripts/webp-vendor.sh and never edited by
+      # hand, so each update is a plain copy of the next release (its tests
+      # and golden bytes are what check it). The wasm2go output is marked as
+      # generated already; this covers the Go upstream wrote around it.
+      - path: ^contrib/imaging/webp/internal/codec/
+        linters: [errcheck, govet, ineffassign, staticcheck, unused, revive, misspell, unconvert, gocritic]
 
 issues:
   max-issues-per-linter: 0

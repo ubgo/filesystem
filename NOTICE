@@ -4,3 +4,11 @@ Copyright 2026 ubgo
 This product includes software developed at ubgo (https://github.com/ubgo/filesystem).
 
 Licensed under the Apache License, Version 2.0. See the LICENSE file for terms.
+
+contrib/imaging/webp/internal/codec contains code copied from github.com/gen2brain/webp
+(Copyright (c) 2024 gen2brain, MIT License, contrib/imaging/webp/internal/codec/LICENSE),
+which includes libwebp compiled to WebAssembly and translated to Go
+(Copyright (c) 2010, Google Inc., BSD 3-Clause License,
+contrib/imaging/webp/internal/codec/LICENSE.libwebp).
+The test images contrib/imaging/webp/testdata/anim.webp and exif.webp are
+from github.com/gen2brain/webp, under the same MIT License.

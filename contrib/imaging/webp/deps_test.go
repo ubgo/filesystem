@@ -12,10 +12,11 @@ import (
 )
 
 // allowedImports are the only non-standard imports production code of this
-// module may have: the imaging package it plugs into and the one codec it
-// wraps. An application adding WebP output must not inherit records, a
-// SQL driver or a second codec.
-var allowedImports = []string{"github.com/ubgo/filesystem/contrib/imaging", "github.com/gen2brain/webp"}
+// module may have: the imaging package it plugs into and its own copy of
+// the codec. An application adding WebP output must not inherit records, a
+// SQL driver, a second codec or a loader for system libraries. The copied
+// codec (internal/codec) may import only the standard library.
+var allowedImports = []string{"github.com/ubgo/filesystem/contrib/imaging", "github.com/ubgo/filesystem/contrib/imaging/webp/internal/codec"}
 
 func foreignImports(t *testing.T, file string) []string {
 	t.Helper()
@@ -29,7 +30,7 @@ func foreignImports(t *testing.T, file string) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(strings.SplitN(p, "/", 2)[0], ".") && !slices.Contains(allowedImports, p) {
+		if strings.Contains(strings.SplitN(p, "/", 2)[0], ".") {
 			out = append(out, p)
 		}
 	}
@@ -37,22 +38,26 @@ func foreignImports(t *testing.T, file string) []string {
 }
 
 func TestGuard_ProductionCodeImportsOnlyImagingAndTheCodec(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	scanned := 0
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
+	for _, dir := range []string{".", "internal/codec"} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
 		}
-		scanned++
-		for _, bad := range foreignImports(t, f) {
-			t.Errorf("%s imports %s; contrib/imaging/webp may import only the standard library, contrib/imaging and its codec", f, bad)
+		scanned := 0
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			scanned++
+			for _, bad := range foreignImports(t, f) {
+				if dir != "." || !slices.Contains(allowedImports, bad) {
+					t.Errorf("%s imports %s; contrib/imaging/webp may import only the standard library, contrib/imaging and its codec, and the codec only the standard library", f, bad)
+				}
+			}
 		}
-	}
-	if scanned == 0 {
-		t.Fatal("scanned no file; the guard would pass vacuously")
+		if scanned == 0 {
+			t.Fatalf("scanned no file in %s; the guard would pass vacuously", dir)
+		}
 	}
 }
 
