@@ -4,6 +4,15 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## core v0.1.6, adapters/s3 v0.1.4 (2026-12-30)
+
+core, adapters/s3: **[bug fix]** A write that the store answers with SlowDown (or another 5xx) is resent by the S3 client instead of failing. Use case: an app moves many files into a bucket with a request rate limit, each with `WriteOptions.SHA256` and `SizeHint`, from a `bytes.Reader`. The Disk handed the driver a counting reader without `Seek`, so the SDK could not rewind the body for its own retry and the write failed with `failed to rewind transport stream for retry, request stream is not seekable`, an error with no code that hid the store's SlowDown.
+
+- core: a body that can seek reaches the driver seekable (unless an interceptor wraps it with `Op.WrapBody`). A seek back to the start counts and hashes the body again, so the entry's `Size` and `SHA256` and the `SizeHint`, `MaxSize` and digest checks describe one copy; a read after a seek anywhere else is refused with `CodeInvalidArgument`, and a size or digest refusal stays refused after a rewind.
+- adapters/s3: a single verified `PutObject` and `UploadPart` with a body that cannot seek are sent once, so their failure is the store's own answer (a SlowDown is a `smithy.APIError` reachable with `errors.As` and maps to `CodeUnavailable`, which a retry interceptor acts on), never the rewind error. A seekable body keeps the client's retries. The transfer manager path (no `SHA256`, or over `MaxSinglePut`) already buffered each part and resent it.
+- adapters/s3 v0.1.4 requires the core version with this fix: its resend test fails against an older core.
+- Guards: `TestWriteRewindableByDriver` (a driver that measures the body and resends it once or twice after a partial read stores one whole copy with the declared size and SHA-256), `TestWriteStreamNotSeekable`, `TestWriteReadAfterSeekRefused`; adapters/s3 `TestVerifiedWriteResendsAfterSlowDown` (one and two SlowDown answers, then stored, with 2 and 3 PUTs), `TestStreamWriteKeepsSlowDown` and `TestPartResendsAfterSlowDown`.
+
 ## contrib/imaging/webp v0.1.3 (2026-12-28)
 
 contrib/imaging/webp: **[bug fix]** **[behaviour change]** The module no longer imports `github.com/gen2brain/webp` or `github.com/ebitengine/purego`: it carries gen2brain/webp's pure-Go codec (libwebp translated to Go) in `internal/codec`, without the part that loads a system libwebp. Use case: an app built with `CGO_ENABLED=0` and `go install`, run in an Alpine or scratch container, makes WebP thumbnails. With v0.1.2 the binary was dynamically linked anyway, because purego links the dynamic loader into every program that imports it, so it exited with `exec /app: no such file or directory` (status 255) before `main`. Only `-tags nodynamic` avoided that, and a module cannot set build tags for the programs that use it.
