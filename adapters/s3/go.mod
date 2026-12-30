@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.51.1
 	github.com/aws/smithy-go v1.28.2
 	github.com/johannesboyne/gofakes3 v1.2.0
-	github.com/ubgo/filesystem v0.1.0
+	github.com/ubgo/filesystem v0.1.6
 )
 
 require (

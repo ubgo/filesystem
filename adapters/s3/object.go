@@ -222,7 +222,7 @@ func (d *Driver) putVerified(ctx context.Context, key string, body io.Reader, op
 	if opts.IfNotExists {
 		in.IfNoneMatch = aws.String("*")
 	}
-	if _, err := d.client.PutObject(ctx, in, withPayloadHash(opts.SHA256)); err != nil {
+	if _, err := d.client.PutObject(ctx, in, withPayloadHash(opts.SHA256), sendOnceUnlessRewindable(body)); err != nil {
 		return filesystem.Entry{}, mapErr(err)
 	}
 	return d.Stat(ctx, key)
@@ -253,6 +253,23 @@ func withPayloadHash(hexSHA256 string) func(*s3.Options) {
 			return err
 		})
 	}
+}
+
+// sendOnceUnlessRewindable makes one call send its body once when the body
+// cannot seek back. The SDK resends a request after a SlowDown or a 5xx by
+// rewinding the body; a stream it cannot rewind would end the call with
+// "failed to rewind transport stream for retry" in place of the store's own
+// answer. Sent once, the call fails with that answer (a SlowDown stays
+// reachable with errors.As as a smithy.APIError, and maps to
+// filesystem.CodeUnavailable), which a retry interceptor above the Disk can
+// act on. A seekable body keeps the client's retries.
+func sendOnceUnlessRewindable(body io.Reader) func(*s3.Options) {
+	if sk, ok := body.(io.Seeker); ok {
+		if _, err := sk.Seek(0, io.SeekCurrent); err == nil {
+			return func(*s3.Options) {}
+		}
+	}
+	return func(o *s3.Options) { o.Retryer = aws.NopRetryer{} }
 }
 
 // headerPointers converts headers to the SDK's optional fields, leaving

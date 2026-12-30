@@ -76,7 +76,7 @@ func (d *Driver) UploadPart(ctx context.Context, key, uploadID string, number in
 		SSECustomerAlgorithm: c.algorithm,
 		SSECustomerKey:       c.key,
 		SSECustomerKeyMD5:    c.keyMD5,
-	})
+	}, sendOnceUnlessRewindable(body))
 	if err != nil {
 		return filesystem.Part{}, mapErr(err)
 	}
