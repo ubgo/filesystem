@@ -26,6 +26,10 @@ import (
 // A write is retried by a retry interceptor only when body implements
 // io.Seeker and can actually seek (a pipe's *os.File cannot, so it is
 // written once as a stream), because a consumed stream cannot be replayed.
+// Such a body also reaches the driver seekable (unless an interceptor
+// wraps it), so a driver whose client resends a request itself, as the S3
+// SDK does after a SlowDown, can rewind it; a rewind to the start counts
+// and hashes the body again from its first byte.
 func (d *Disk) Write(ctx context.Context, key string, body io.Reader, opts WriteOptions) (Entry, error) {
 	k, err := d.CleanKey(key)
 	if err != nil {
@@ -51,7 +55,7 @@ func (d *Disk) Write(ctx context.Context, key string, body io.Reader, opts Write
 		if err != nil {
 			return err
 		}
-		e, err := d.driver.Write(ctx, k, op.wrapBody(r), opts)
+		e, err := d.driver.Write(ctx, k, op.wrapBody(src.forDriver(r)), opts)
 		if r.tooLarge {
 			if err == nil {
 				// The driver ignored the reader's error and committed a
@@ -229,6 +233,74 @@ func (s *writeSource) open() (*meteredReader, error) {
 	return &meteredReader{r: r, max: s.maxSize, hint: s.hint, want: s.sha256, hash: sha256.New(), extra: startChecksums(s.sums)}, nil
 }
 
+// forDriver returns what the driver reads for the attempt r meters: r
+// itself for a stream, and for a seekable body a rewindable reader that
+// keeps Seek, so the driver's own client can resend the request.
+func (s *writeSource) forDriver(r *meteredReader) io.Reader {
+	if s.seeker == nil {
+		return r
+	}
+	return &rewindable{meteredReader: r, src: s}
+}
+
+// errReadAfterSeek is what a driver reads from a rewindable body after a
+// seek to anywhere but the start or the end of what it has read: the
+// count and the digests describe the bytes from the start, so a read
+// from elsewhere would store a body they do not describe.
+var errReadAfterSeek = Errorf(CodeInvalidArgument, "write body read after a seek away from where its count stands")
+
+// rewindable is the meteredReader of a seekable body with Seek kept.
+// Offsets are from where the body started. A seek back to the start
+// begins the count and the digests again (a refused size or digest stays
+// refused); a seek elsewhere is allowed, as a client measuring the length
+// does (to the end and back), but a read before returning is refused.
+type rewindable struct {
+	*meteredReader
+	src *writeSource
+	pos int64 // the body's offset from src.start
+}
+
+// Seek implements io.Seeker over the caller's body.
+func (r *rewindable) Seek(offset int64, whence int) (int64, error) {
+	var abs int64
+	switch whence {
+	case io.SeekStart:
+		abs = r.src.start + offset
+	case io.SeekCurrent:
+		abs = r.src.start + r.pos + offset
+	case io.SeekEnd:
+		end, err := r.src.seeker.Seek(0, io.SeekEnd)
+		if err != nil {
+			return 0, err
+		}
+		abs = end + offset
+	default:
+		return 0, Errorf(CodeInvalidArgument, "seek whence %d", whence)
+	}
+	if abs < r.src.start {
+		return 0, Errorf(CodeInvalidArgument, "seek before the start of the write body")
+	}
+	if _, err := r.src.seeker.Seek(abs, io.SeekStart); err != nil {
+		return 0, err
+	}
+	r.pos = abs - r.src.start
+	if r.pos == 0 {
+		r.restart(r.src.sums)
+	}
+	return r.pos, nil
+}
+
+// Read implements io.Reader; it refuses a read from anywhere but where
+// the count stands.
+func (r *rewindable) Read(p []byte) (int, error) {
+	if r.pos != r.n {
+		return 0, errReadAfterSeek
+	}
+	n, err := r.meteredReader.Read(p)
+	r.pos += int64(n)
+	return n, err
+}
+
 // meteredReader counts and hashes what passes through it, fails once the
 // byte count passes max (when max > 0), and fails when the body is longer
 // or shorter than hint (when hint > 0), so a truncated or padded body is
@@ -247,6 +319,15 @@ type meteredReader struct {
 	// checksumMismatch names the digest the body ended without ("SHA-256",
 	// or a Checksum.Name); empty while every declared digest holds.
 	checksumMismatch string
+}
+
+// restart begins the count and the digests again for a body rewound to
+// its start. The refusal flags stay: a body once over the limit or off
+// its declared size or digest is refused even if a resend reads it whole.
+func (m *meteredReader) restart(sums []Checksum) {
+	m.n = 0
+	m.hash.Reset()
+	m.extra = startChecksums(sums)
 }
 
 // checksumSHA256 names the built-in digest in a mismatch error.
