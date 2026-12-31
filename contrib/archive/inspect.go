@@ -24,6 +24,7 @@ import (
 // The stored object is read through ReaderAt, in ranged reads, so the
 // archive is never held in memory.
 func Inspect(limits Limits, check func(Entry) error) upload.Inspector {
+	limits.KeepDuplicates = false // the upload may be extracted by its names later
 	return func(ctx context.Context, disk *filesystem.Disk, r upload.Result) error {
 		ra, err := OpenReaderAt(ctx, disk, r.Key)
 		if err != nil {
