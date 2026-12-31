@@ -26,7 +26,7 @@ func newPolicy() upload.Policy {
 
 | Name | What it is |
 |---|---|
-| `Limits{MaxEntries, MaxTotal, MaxRatio, MaxDepth, MaxNested}` | bounds on one archive, nested archives included; a zero field means its default (10,000 entries, 1 GiB, 100 times, 2 levels, 64 MiB) |
+| `Limits{MaxEntries, MaxTotal, MaxRatio, MaxDepth, MaxNested, NestedAsFiles}` | bounds on one archive, nested archives included; a zero field means its default (10,000 entries, 1 GiB, 100 times, 2 levels, 64 MiB); `NestedAsFiles` keeps a nested archive (a zip, a `.docx`, a `.jar`) as the plain file it is, never opened, counted once against `MaxEntries` and `MaxTotal` |
 | `List(ctx, r io.ReaderAt, size, limits) ([]Entry, error)` | walks the archive and returns every entry without storing anything |
 | `Walk(ctx, r io.ReaderAt, size, limits, fn VisitFunc) error`, `VisitFunc` | the walk under `List` and `Extract`: calls `fn(ctx, entry, content)` for every entry, nested ones included, to send entries elsewhere (one records row each, an `upload.Policy` per entry). Every limit and name rule still runs inside the walk; `fn` may have seen earlier entries when it fails, so a storing `fn` cleans up |
 | `ExtractOptions.Skip func(Entry) bool` | leaves matching top-level files out of the disk and the result (`__MACOSX/`, `.DS_Store`); a skipped entry is still read through the limits, so `Skip` never lets an unsafe archive through |

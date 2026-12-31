@@ -330,9 +330,10 @@ func (w *walker) entry(e *Entry, raw string) error {
 
 // file visits one file entry. A file that starts like an archive is read
 // whole (up to MaxNested bytes), walked one level deeper, then visited
-// from memory. Any other file streams to visit while its last bytes are
-// kept, and is refused afterwards if they hold a zip directory: a zip
-// hidden behind other content would otherwise pass unwalked.
+// from memory; with NestedAsFiles it streams as the plain file it is.
+// Any other file streams to visit while its last bytes are kept, and is
+// refused afterwards if they hold a zip directory: a zip hidden behind
+// other content would otherwise pass unwalked.
 func (w *walker) file(ctx context.Context, e Entry, content io.Reader) error {
 	br := bufio.NewReaderSize(content, headSize)
 	head, err := br.Peek(headSize)
@@ -340,7 +341,8 @@ func (w *walker) file(ctx context.Context, e Entry, content io.Reader) error {
 		return classify(err)
 	}
 	e.Executable = isProgram(head)
-	if mayBeArchive(head) {
+	archiveHead := mayBeArchive(head)
+	if archiveHead && !w.limits.NestedAsFiles {
 		b, err := io.ReadAll(io.LimitReader(br, w.limits.MaxNested+1))
 		if err != nil {
 			return classify(err)
@@ -364,7 +366,7 @@ func (w *walker) file(ctx context.Context, e Entry, content io.Reader) error {
 	if _, err := io.Copy(io.Discard, t); err != nil {
 		return classify(err)
 	}
-	if t.endsLikeZip() {
+	if t.endsLikeZip() && !archiveHead {
 		return rejected(ErrUnsafeEntry, "%q hides a zip archive after other content", e.Path())
 	}
 	return nil
