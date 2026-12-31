@@ -36,6 +36,10 @@ const (
 	tailSize      = zipEndSize + zipMaxComment
 )
 
+// zipFlagEncrypted is bit 0 of a zip entry's general purpose flags: the
+// entry is encrypted (PKWARE or AES), which archive/zip cannot read.
+const zipFlagEncrypted = 0x1
+
 // gzipContentName names the content of a gzip file whose header records
 // no name and whose own name does not end in ".gz".
 const gzipContentName = "content"
@@ -223,6 +227,12 @@ func (w *walker) zip(ctx context.Context, zr *zip.Reader, in string, depth int) 
 			}
 			continue
 		}
+		// archive/zip does not decrypt: an encrypted entry would read as
+		// corrupt data ("flate: corrupt input") or, stored, as its cipher
+		// text. Bit 0 of the general purpose flags marks it.
+		if f.Flags&zipFlagEncrypted != 0 {
+			return rejected(ErrEncrypted, "%q is encrypted; unpack it with its password and upload it again without one", f.Name)
+		}
 		rc, err := f.Open()
 		if err != nil {
 			return classify(err)
@@ -321,7 +331,7 @@ func (w *walker) entry(e *Entry, raw string) error {
 		return nil
 	}
 	folded := strings.ToLower(e.Path())
-	if w.seen[folded] {
+	if w.seen[folded] && !w.limits.KeepDuplicates {
 		return rejected(ErrUnsafeEntry, "duplicate name %q", raw)
 	}
 	w.seen[folded] = true

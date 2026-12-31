@@ -89,7 +89,9 @@ func Extract(ctx context.Context, disk *filesystem.Disk, prefix string, r io.Rea
 		stored  []Entry
 		created []string
 	)
-	err = walkArchive(ctx, r, size, opts.Limits, func(ctx context.Context, e Entry, content io.Reader) error {
+	limits := opts.Limits
+	limits.KeepDuplicates = false // stored by their names: a second one would overwrite the first
+	err = walkArchive(ctx, r, size, limits, func(ctx context.Context, e Entry, content io.Reader) error {
 		if e.Depth > 1 || e.IsDir || (opts.Skip != nil && opts.Skip(e)) {
 			return nil
 		}

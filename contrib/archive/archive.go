@@ -100,6 +100,15 @@ type Limits struct {
 	// MaxNested then never apply. For an application that stores an
 	// archive's files rather than reading what is inside them.
 	NestedAsFiles bool
+	// KeepDuplicates hands an entry whose name equals an earlier one's
+	// (byte for byte or by letter case) to the walk's function instead of
+	// refusing the archive with ErrUnsafeEntry. For an application that
+	// stores each entry under a name of its own choosing (a file library
+	// that gives the second "a (2).txt", one records row per entry), never
+	// one that writes entries to a disk by their names: Extract and
+	// Inspect refuse duplicates whatever this says. Every other name rule
+	// still applies.
+	KeepDuplicates bool
 }
 
 // withDefaults fills every zero field with its Default constant.
@@ -178,6 +187,10 @@ var (
 	// ErrFormat: the input is not a zip, tar, tar.gz or gzip file, or is
 	// corrupt.
 	ErrFormat = errors.New("archive: not a readable zip, tar, tar.gz or gzip file")
+	// ErrEncrypted: a zip entry is password protected (encrypted), so its
+	// bytes cannot be read; the archive is refused before any of its
+	// content is handed on as if it were the file.
+	ErrEncrypted = errors.New("archive: password protected")
 )
 
 // rejected wraps a sentinel as the CodeRejected error the walk returns.
