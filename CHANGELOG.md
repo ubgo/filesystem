@@ -4,6 +4,10 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+contrib/archive: `Limits.NestedAsFiles` keeps a nested archive as the plain file it is. Use case: an app unpacks an uploaded zip into a file library, and the zip holds a 70 MB `.pptx` (a zip itself) next to a small `inner.zip`; each should land as one file. Without the switch the walk opens both, and the `.pptx` over `MaxNested` (64 MiB) refuses the whole archive with `ErrLimit` (at `MaxDepth` 1 too, since a nested archive is read before its depth is judged). With it, nothing inside a nested archive is opened, it streams like any other file and counts once against `MaxEntries` and `MaxTotal`; `MaxDepth` and `MaxNested` never apply. The default is unchanged.
+
+- Guards (`nested_files_test.go`): `TestNestedAsFiles` (a small nested zip is one entry with its own bytes; a `.pptx` over `MaxNested` refused without the switch at `MaxDepth` 1 and 2, accepted with it; tar, tar.gz and zip holding archives; a gzip of a zip is one gzip entry), `TestNestedAsFilesKeepsLimits` (`MaxEntries` and `MaxTotal` still refuse, a file with a zip hidden at its end is still `ErrUnsafeEntry`, `Extract` stores the nested zip with its bytes).
+
 ## core v0.1.6, adapters/s3 v0.1.4 (2026-12-30)
 
 core, adapters/s3: **[bug fix]** A write that the store answers with SlowDown (or another 5xx) is resent by the S3 client instead of failing. Use case: an app moves many files into a bucket with a request rate limit, each with `WriteOptions.SHA256` and `SizeHint`, from a `bytes.Reader`. The Disk handed the driver a counting reader without `Seek`, so the SDK could not rewind the body for its own retry and the write failed with `failed to rewind transport stream for retry, request stream is not seekable`, an error with no code that hid the store's SlowDown.

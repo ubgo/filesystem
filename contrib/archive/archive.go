@@ -12,7 +12,7 @@
 // duplicate names are refused (ErrUnsafeEntry) rather than skipped, so an
 // archive built to attack an extractor is never half-extracted. Archives
 // nested inside the archive are walked too, and count against
-// Limits.MaxDepth.
+// Limits.MaxDepth, unless Limits.NestedAsFiles keeps them as plain files.
 //
 // Formats are detected from content, never names: gzip and tar by their
 // magic at the start, zip by its end-of-central-directory record wherever
@@ -93,6 +93,13 @@ type Limits struct {
 	// MaxNested caps the size of one nested archive, which the walk holds
 	// in memory while it walks it.
 	MaxNested int64
+	// NestedAsFiles keeps a nested archive (a zip, tar or gzip inside the
+	// archive, a .docx or .jar included) as the plain file it is: nothing
+	// in it is opened, it streams like any other file, and it counts once
+	// against MaxEntries and MaxTotal as a file of its parent. MaxDepth and
+	// MaxNested then never apply. For an application that stores an
+	// archive's files rather than reading what is inside them.
+	NestedAsFiles bool
 }
 
 // withDefaults fills every zero field with its Default constant.
