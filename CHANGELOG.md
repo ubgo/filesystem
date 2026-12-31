@@ -4,6 +4,8 @@ Every entry that changes a security property is tagged **[security]**, so an app
 
 ## Unreleased
 
+## contrib/archive v0.1.2 (2026-12-31)
+
 contrib/archive: `Limits.KeepDuplicates` and `ErrEncrypted`. Use case: an app unpacks an uploaded zip into a file library that compares names without letter case and gives a clashing file a free name ("pic (2).png"). A zip made on Linux can hold `pic.png` and `PIC.png`; the walk refused the whole archive with `ErrUnsafeEntry` "duplicate name", so none of its files went in. With `KeepDuplicates`, `List` and `Walk` hand both entries on and the app names the second; `Extract` and `Inspect` refuse duplicates whatever it says, since they work by the entries' names. A zip made with a password read as `ErrFormat` "flate: corrupt input" (or, stored, handed on its cipher text as the file); it is now **[behaviour change]** `ErrEncrypted` "archive: password protected", naming the entry, from every path, before any of its bytes are handed on.
 
 - Guards (`names_test.go`): `TestKeepDuplicates` (zip, tar and tar.gz pairs by bytes and by case, folders too: refused by default, both handed on in order with the switch, `Extract` still refuses and leaves nothing), `TestEncrypted` (deflate and stored entries: `ErrEncrypted`, never `ErrFormat`, the message names the entry, `Walk` never sees it, `Extract` leaves nothing).
